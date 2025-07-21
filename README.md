@@ -5,3 +5,4 @@ Uses maple to factorize the differential equations at eps=0 to find a canonical 
 ## Dependencies
 
 - FiniteFlow: https://github.com/peraro/finiteflow
+- maple
