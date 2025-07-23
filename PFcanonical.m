@@ -144,7 +144,7 @@ Begin["`Private`"]
 (*1.1 New definitions*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.1 BlockIndices*)
 
 
@@ -156,16 +156,19 @@ gatherQ=OptionValue["GatherIndependentSectors"];
 
 M01=Map[If[PossibleZeroQ[#],0,1]&,AMatrix,{2}];
 inds=Position[#,1][[All,1]]&/@M01;
+Print[inds];
 sectors=Table[
 subinds=inds[[inds[[ii1]]]];
 subinds=Position[MemberQ[#,ii1]&/@subinds,True][[All,1]];
 subinds=inds[[ii1]][[subinds]];
 subinds
 ,{ii1,Length[inds]}];
+Print[sectors];
 sectorsmerged=Table[temp=Select[sectors,MemberQ[#,ii1]&]//Flatten//Union;
 If[temp==={},temp={ii1}];
 temp,{ii1,Length[AMatrix]}];
 sectorsmerged=sectorsmerged//Union;
+Print[sectorsmerged];
 
 M01Sectors=Table[If[Union[Flatten[M01[[ii1,ii2]]]]==={0},0,1],{ii1,sectorsmerged},{ii2,sectorsmerged}];
 indsSectors=Position[#,1][[All,1]]&/@M01Sectors;
@@ -321,7 +324,7 @@ vars={varsIn}//Flatten;
 elimvars={elimvarsIn}//Flatten;
 ffQ=OptionValue["FiniteFlow"];
 solvars=DeleteCases[vars,Alternatives@@elimvars];
-eq=Union[Flatten[eqs]];
+eq=Union[Flatten[{eqs}]];
 If[ffQ,eq=eq/.{HoldPattern[Complex[a_,b_]]:>a+i b}];
 elimvarsString=ToString[If[Head[#]===Symbol,#,Head[#]]]&/@elimvars//Union;
 eqN=Quiet[Table[Label["newrand"];
@@ -408,8 +411,14 @@ res];
 
 
 (* ::Input::Initialization:: *)
-MessagePrint[verbQ_,Message__]:=If[verbQ,Print[Message];time=SessionTime[]];
-TimePrint[verbQ_,prec_:1]:=If[verbQ,Print[SetPrecision[SessionTime[]-time,prec]," s"]];
+(*MessagePrint[verbQ_,Message__]:=If[verbQ,Print[Message];time=SessionTime[]];
+TimePrint[verbQ_,prec_:1]:=If[verbQ,Print[SetPrecision[SessionTime[]-time,prec]," s"]];*)
+
+
+(* ::Input::Initialization:: *)
+MessagePrint[verbQ_,Message__]:=If[verbQ,WriteString["stdout",Message,"\n"]];
+MessagePrintTime[verbQ_,Message__]:=If[verbQ,WriteString["stdout",Message," "];time=SessionTime[]];
+TimePrint[verbQ_,prec_:1]:=If[verbQ,WriteString["stdout",SetPrecision[SessionTime[]-time,prec]," s","\n"]];
 
 
 (* ::Section:: *)
@@ -736,6 +745,7 @@ indPos=indPos[[All,1]];
 psiMDecouple=FFInverse[psiMDecoupleFull[[indPos]]];
 A0psiDec=PFTransform[A0,psiMDecouple,x];
 inds=BlockIndices[A0psiDec];
+Print[A0psiDec];
 If[(Length[inds]===1)&&(A0psiDec[[1;;-2]]=!=IdentityMatrix[Length[A0psiDec]][[2;;-1]]),
 Print["error"];
 Return[$Failed];
@@ -765,12 +775,14 @@ inds0=BlockIndices[A0];
 TSort0=IdentityMatrix[nn][[Flatten[inds0]]]//Inverse;
 Atemp=Inverse[TSort0] . A0 . TSort0;
 out=IdentityMatrix[nn];
+Catch[
 Do[(*Print[{ii1,ii2,Atemp[[ii1,ii2]]}];*)
 Ttemp=IdentityMatrix[nn];
 Ttemp[[ii1,ii2]]=FindPrimitive[Atemp[[ii1,ii2]],x,ansatzFunctions,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
+If[Ttemp[[ii1,ii2]]===$Failed,Throw[Return[$Failed]]];
 out=out . Ttemp;
 Atemp=PFTransform[Atemp,Ttemp,x];
-,{ii1,nn},{ii2,ii1-1,1,-1}];
+,{ii1,nn},{ii2,ii1-1,1,-1}]];
 out=TSort0 . out;
 {out,Atemp}
 ];
@@ -815,17 +827,17 @@ Atemp=A;
 nn=Length[Atemp];
 out=IdentityMatrix[nn];
 leadEpOrder=If[PossibleZeroQ[#],Infinity,If[Head[#]=!=SeriesData,0,#[[4]]/#[[6]]]]&/@Series[Flatten[Atemp],ep->0]//Min;
-Do[Ttemp=SeriesCoefficient[Atemp,{ep,0,ii1}];
+Catch[Do[Ttemp=SeriesCoefficient[Atemp,{ep,0,ii1}];
 inds0=BlockIndices[Ttemp];
 TSort0=IdentityMatrix[nn][[Flatten[inds0]]]//Inverse;
 Ttemp=Inverse[TSort0] . Ttemp . TSort0;
 Ttemp=PFFuchsify0[Ttemp,x,ansatzFunctions,Sequence@@FilterRules[opt,DeleteCases[Options[PFFuchsify0],"BFunctions"->_]]];
-If[Ttemp===$Failed,Return[$Failed]];
+If[Ttemp===$Failed,Throw[Return[$Failed]]];
 Ttemp=ep^ii1 (Ttemp[[1]]-IdentityMatrix[nn])+IdentityMatrix[nn];
 Ttemp=TSort0 . Ttemp//Together;
 Atemp=PFTransform[Atemp,Ttemp,x];
 out=out . Ttemp;
-,{ii1,leadEpOrder,0}];
+,{ii1,leadEpOrder,0}]];
 {out,Atemp}
 ];
 
@@ -834,49 +846,20 @@ out=out . Ttemp;
 (*4.1 Higher-order terms*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.1 RemoveSubLeading*)
 
 
-(* ::Text:: *)
-(*A=\!\( *)
-(*\*UnderoverscriptBox[\(\[Sum]\), \(k = 1\), \(\[Infinity]\)]\( *)
-(*\*SuperscriptBox[\(\[Epsilon]\), \(k\)] *)
-(*\*SuperscriptBox[\(A\), \((k)\)]\)\),*)
-(*T=1+\!\( *)
-(*\*UnderoverscriptBox[\(\[Sum]\), \(k = 1\), \(\[Infinity]\)]\( *)
-(*\*SuperscriptBox[\(\[Epsilon]\), \(k\)] *)
-(*\*SuperscriptBox[\(T\), \((k)\)]\)\)*)
-
-
-(* ::Text:: *)
-(*A=\[Epsilon] Subscript[A, c]+\!\( *)
-(*\*UnderoverscriptBox[\(\[Sum]\), \(k = 1\), \(\[Infinity]\)]\( *)
-(*\*SuperscriptBox[\(\[Epsilon]\), \(k\)] *)
-(*\*SuperscriptBox[*)
-(*SubscriptBox[\(A\), \(nc\)], \((k)\)]\)\)*)
-(*\[Epsilon] T . Subscript[A, c]=\[Epsilon] Subscript[A, c] . T+(\!\( *)
-(*\*UnderoverscriptBox[\(\[Sum]\), \(k = 1\), \(\[Infinity]\)]\( *)
-(*\*SuperscriptBox[\(\[Epsilon]\), \(k\)] *)
-(*\*SuperscriptBox[*)
-(*SubscriptBox[\(A\), \(nc\)], \((k)\)]\)\)) . T-dT*)
-(*dT^(0)=0,*)
-(*dT^(k)=[Subscript[A, c],T^(k-1)]+\!\( *)
-(*\*UnderoverscriptBox[\(\[Sum]\), \(n = 1\), \(k\)]\( *)
-(*\*SuperscriptBox[*)
-(*SubscriptBox[\(A\), \(nc\)], \((n)\)] . *)
-(*\*SuperscriptBox[\(T\), \((k - n)\)]\)\)*)
-
-
 (* ::Input::Initialization:: *)
-Options[RemoveSubLeading]:=Union[{"Verbose"->1},Options[FindPrimitive]];
-RemoveSubLeading[Ain_,x_,ep_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,verb,ACs,TCs,Ac,nn,An,cs,termCheck,eqcs,eqcsI,eqlcs,csol,TCan,c},
+Options[RemoveSubLeading]:=Union[{"Verbose"->1,"MaxEpsOrder"->20},Options[FindPrimitive]];
+RemoveSubLeading[Ain_,x_,ep_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,verb,ACs,TCs,Ac,nn,An,cs,termCheck,termCheck2,eqcs,eqcsI,eqlcs,csol,TCan,c,Anp1,maxEpsOrder,TCsCheck},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[RemoveSubLeading];
 verb=OptionValue["Verbose"];
+maxEpsOrder=OptionValue["MaxEpsOrder"];
 nn=Length[Ain];
 MessagePrint[verb>0,"Starting order ",1];
 ACs=SeriesCoefficient[Ain,{ep,0,1}];
-MessagePrint[verb>0,"Integrating..."];
+MessagePrintTime[verb>0,"Integrating..."];
 TCs=FindPrimitive[ACs,x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 TimePrint[verb>0];
 Ac=ACs-D[TCs,x]//Factor;
@@ -885,32 +868,45 @@ ACs={ACs};
 TCs={IdentityMatrix[nn],TCs+Array[c[1,#1,#2]&,{nn,nn}]};
 (*k=2;*)
 Do[MessagePrint[verb>0,"Starting order ",k];
-ACs=Append[ACs,SeriesCoefficient[Ain,{ep,0,k}]];
+If[Length[ACs]<k,ACs=Append[ACs,SeriesCoefficient[Ain,{ep,0,k}]]];
 An=Ac . TCs[[k-1+1]]-TCs[[k-1+1]] . Ac+Sum[ACs[[n]] . TCs[[k-n+1]],{n,1,k}];
 
 cs=Union[Cases[An,c[_,_,_],Infinity]];
-MessagePrint[verb>0,"Checking if series terminates..."];
+MessagePrintTime[verb>0,"Checking if series terminates..."];
 termCheck=PFSampleSolve[Flatten[An],cs,{x}];
 TimePrint[verb>0];
-If[Length[termCheck]>0,Print["Done at ",k];Break[]];
+(*If[Length[termCheck]>0,
+Print["Done at ",k];Break[]];*)
+If[Length[termCheck]>0,
+MessagePrintTime[verb>0,"Possibly finished, checking next order..."];
+If[Length[ACs]<(k+1),ACs=Append[ACs,SeriesCoefficient[Ain,{ep,0,k+1}]]];
+TCsCheck=TCs;
+TCsCheck=Append[TCsCheck,ConstantArray[0,{nn,nn}]];
+Anp1=Sum[ACs[[n]] . TCsCheck[[k+1-n+1]],{n,1,k+1}]/.termCheck[[1]];
+termCheck2=PFSampleSolve[Flatten[Anp1],cs,{x}];
+TimePrint[verb>0];
+If[Length[termCheck2]>0,
+MessagePrint[verb>0,"Done at ",k];Break[];
+];
+];
 (*cs=UCases[An,c[k-1,_,_]];*)
 eqcs=Append[Coefficient[An,#]&/@cs,An/.{c[_,_,_]->0}];
 eqcs=eqcs//Factor;
 eqcsI=Union[Flatten[eqcs]];
-MessagePrint[verb>0,"Integrating..."];
+MessagePrintTime[verb>0,"Integrating..."];
 eqcsI=Thread[eqcsI->FindPrimitive[eqcsI,x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]]];
 TimePrint[verb>0];
 eqcs=Append[cs,1] . Replace[eqcs,eqcsI,{3}];
 eqlcs=An-D[eqcs,x];
-MessagePrint[verb>0,"Removing simple poles..."];
+MessagePrintTime[verb>0,"Removing simple poles..."];
 csol=PFSampleSolve[Flatten[eqlcs],cs//Reverse,{x}];
 TimePrint[verb>0];
 If[csol==={},Print["Error: Cannot remove simple poles"],csol=csol[[1]]];
 eqcs=eqcs/.csol;
 eqcs=eqcs+Array[c[k,#1,#2]&,{nn,nn}];
 TCs=Append[TCs/.csol,eqcs];
-,{k,2,20}];
-TCan=Sum[ep^k TCs[[k+1]],{k,0,Length[TCs]-1}]/.termCheck[[1]]//Factor;
+,{k,2,maxEpsOrder}];
+TCan=Sum[ep^k TCs[[k+1]],{k,0,Length[TCs]-1}]/.termCheck[[1]]/.termCheck2[[1]]//Factor;
 TCan
 ];
 
