@@ -150,25 +150,35 @@ Begin["`Private`"]
 
 (* ::Input::Initialization:: *)
 Options[BlockIndices]:={"GatherIndependentSectors"->False};
-BlockIndices[AMatrix_,OptionsPattern[]]:=Module[{opt,M01,M01Sectors,inds,sectors,sectorsmerged,subinds,ii1,ii2,temp,sectorsDone,indsSectors,sectorsRemaining,sectorsSorted,gatherQ},
+BlockIndices[AMatrix_?(((Length[Dimensions[#]]===2)&&(Dimensions[#][[1]]===Dimensions[#][[2]]))&),OptionsPattern[]]:=Module[{opt,M01,M01Sectors,inds,sectors,sectorsmerged,subinds,ii1,ii2,temp,sectorsDone,indsSectors,sectorsRemaining,sectorsSorted,gatherQ,intsremaining,nn,currentInt,coupledInts,coupledSectors,sectorinds,test,s1,s2},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[BlockIndices];
 gatherQ=OptionValue["GatherIndependentSectors"];
 
+nn=Length[AMatrix];
 M01=Map[If[PossibleZeroQ[#],0,1]&,AMatrix,{2}];
+Do[M01[[ii1,ii1]]=0,{ii1,nn}];
 inds=Position[#,1][[All,1]]&/@M01;
-Print[inds];
-sectors=Table[
-subinds=inds[[inds[[ii1]]]];
-subinds=Position[MemberQ[#,ii1]&/@subinds,True][[All,1]];
-subinds=inds[[ii1]][[subinds]];
-subinds
-,{ii1,Length[inds]}];
-Print[sectors];
-sectorsmerged=Table[temp=Select[sectors,MemberQ[#,ii1]&]//Flatten//Union;
-If[temp==={},temp={ii1}];
-temp,{ii1,Length[AMatrix]}];
-sectorsmerged=sectorsmerged//Union;
-Print[sectorsmerged];
+sectors={#}&/@Range[nn];
+Do[
+sectorinds=Table[
+Position[sectors,#][[1,1]]&/@Union[Flatten[inds[[sectors[[ii1]]]]]]
+,{ii1,Length[sectors]}];
+sectorinds=Table[DeleteCases[sectorinds[[ii1]],ii1],{ii1,Length[sectorinds]}];
+If[sectorinds==={{}},test=False;Break[]];
+Do[test=MemberQ[sectorinds[[sectorinds[[ii1,ii2]]]],ii1];
+If[test,
+s1=sectors[[ii1]];
+s2=sectors[[sectorinds[[ii1,ii2]]]];
+sectors=Union[Complement[sectors,{s1,s2}],
+{Union[s1,s2]}];
+Break[]
+];
+,{ii1,Length[sectors]},{ii2,Length[sectorinds[[ii1]]]}];
+If[!test,Break[]];
+,nn+1];
+If[test===True,Print["error 1: "],{s1,s2}];
+
+sectorsmerged=sectors//Union;
 
 M01Sectors=Table[If[Union[Flatten[M01[[ii1,ii2]]]]==={0},0,1],{ii1,sectorsmerged},{ii2,sectorsmerged}];
 indsSectors=Position[#,1][[All,1]]&/@M01Sectors;
@@ -182,6 +192,7 @@ sectorsSorted=Append[sectorsSorted,temp];
 sectorsRemaining=Complement[sectorsRemaining,temp];
 If[sectorsRemaining==={},Break[]];
 ,Length[sectorsmerged]];
+If[sectorsRemaining=!={},Print["error 2: ",sectorsRemaining]];
 
 sectorsSorted=Map[sectorsmerged[[#]]&,sectorsSorted,{2}];
 sectorsSorted=SortBy[#,#[[1]]&]&/@sectorsSorted;
