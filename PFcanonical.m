@@ -376,9 +376,48 @@ PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
 (* ::Input::Initialization:: *)
-Options[FindPrimitive]:={"BFunctions"->{},"DerivativeRules"->{},"ExtraUnknowns"->False};
-FindPrimitive[in_List,x_,ansatzFunctions_,opt:OptionsPattern[]]:=FindPrimitive[#,x,ansatzFunctions,opt]&/@in;
-FindPrimitive[in_,x_,ansatzFunctions_,OptionsPattern[]]:=Module[{tst,ansatzEK,num,den,t,exp,order,ansatzF,ansatz,a,BFunctions,KAnsatz,denNoK,denKAnsatzNoK,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ},
+Options[FindPrimitive]:=DeleteDuplicates[Join[{"BFunctions"->{},"DerivativeRules"->{},"ExtraUnknowns"->False,"Parallel"->False,"Verbose"->1},Options[PFSampleSolve]]];
+FindPrimitive[in_List,x_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,out,verb,parallelQ,inF,inFS,inFSI,inFRl,kernels,ii1},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindPrimitive];
+verb=OptionValue["Verbose"];
+parallelQ=OptionValue["Parallel"];
+If[(parallelQ===Automatic)||(parallelQ===True),parallelQ=$ProcessorCount];
+
+inF=in//Flatten//Union;
+inFS=inF//Factor;
+inFRl=Thread[inF->inFS];
+inFS=SortBy[Union[inFS],LeafCount]//Reverse;
+
+If[parallelQ=!=False,
+kernels=parallelQ-$KernelCount;
+If[kernels>0,LaunchKernels[kernels]];
+(*distributeParallel[opt,x];*)
+(*DistributeDefinitions["PFcanonical`"];
+DistributeDefinitions["PFcanonical`Private`"];
+DistributeDefinitions["FiniteFlow`"];
+DistributeDefinitions["FiniteFlow`Private`"];*)
+inFSI=ParallelMap[FindPrimitive[#,x,ansatzFunctions,opt]&,
+inFS,DistributedContexts->{"Global`","PFcanonical`","PFcanonical`Private`","FiniteFlow`","FiniteFlow`Private`"}];
+,
+If[verb>1,
+Monitor[inFSI=Table[FindPrimitive[inFS[[ii1]],x,ansatzFunctions,opt]
+,{ii1,Length[inFS]}];
+,Overlay[{ProgressIndicator[ii1,{1,Length[inFS]}],Style[ToString[ii1]<>"/"<>ToString[Length[inFS]],Black]},Alignment->Center]];
+,
+inFSI=FindPrimitive[#,x,ansatzFunctions,opt]&/@inFS;
+];
+];
+inFRl[[All,2]]=Replace[inFRl[[All,2]],Thread[inFS->inFSI],{1}];
+
+tempMapF[intemp_List]:=tempMapF/@intemp;
+tempMapF[intemp_]:=Replace[intemp,inFRl];
+
+out=tempMapF[in];
+out
+];
+
+FindPrimitive[in_,x_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,tst,ansatzEK,num,den,t,exp,order,ansatzF,ansatz,a,BFunctions,KAnsatz,denNoK,denKAnsatzNoK,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindPrimitive];
 tst=in//Factor;
 If[PossibleZeroQ[tst],Return[0]];
 BFunctions=OptionValue["BFunctions"];
@@ -406,7 +445,7 @@ as=Cases[ansatz,a[_][_],Infinity]//Union;
 as=Join[asm1//Reverse,as,extraas//Reverse];
 eqs=(den D[ansatz,x]-ansatz D[den,x]/.dervRls)-den^2 tst-KAnsatz;
 Global`tsteqs={eqs,as,order};
-sola=PFSampleSolve[eqs,as,Prepend[ansatzEK,x],"Samples"->2*order];
+sola=PFSampleSolve[eqs,as,Prepend[ansatzEK,x],"Samples"->2*order,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("Samples"->_)]];
 If[sola==={},Print["no solution: ",tst];Return[$Failed]];
 sola=sola[[1]];
 res=ansatz/.sola/.{a[_][_]->0};
@@ -919,7 +958,7 @@ If[!tst,Print["Warning: maximum iterations reached"]];
 
 (* ::Input::Initialization:: *)
 Options[RemoveSubLeading]:=Union[{"Verbose"->1,"MaxEpsOrder"->20,"Parallel"->False},Options[FindPrimitive]];
-RemoveSubLeading[Ain_,x_,ep_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,verb,ACs,TCs,Ac,nn,An,cs,termCheck,termCheck2,eqcs,eqcsI,eqlcs,csol,TCan,c,Anp1,maxEpsOrder,TCsCheck,eqcsIRl,ii1,ACsF,parallelQ,kernels},
+RemoveSubLeading[Ain_,x_,ep_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,verb,ACs,TCs,Ac,nn,An,cs,termCheck,termCheck2,eqcs,eqlcs,csol,TCan,c,Anp1,maxEpsOrder,TCsCheck,ii1,parallelQ,kernels},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[RemoveSubLeading];
 verb=OptionValue["Verbose"];
 maxEpsOrder=OptionValue["MaxEpsOrder"];
@@ -930,28 +969,8 @@ MessagePrint[verb>0,"Starting order ",1];
 ACs=SeriesCoefficient[Ain,{ep,0,1}];
 MessagePrintTime[verb>0,"Integrating..."];
 (*TCs=FindPrimitive[ACs,x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]];*)
-ACsF=ACs//Flatten;
-If[parallelQ=!=False,
-kernels=parallelQ-$KernelCount;
-If[kernels>0,LaunchKernels[kernels]];
-(*distributeParallel[opt,x];*)
-(*DistributeDefinitions["PFcanonical`"];
-DistributeDefinitions["PFcanonical`Private`"];
-DistributeDefinitions["FiniteFlow`"];
-DistributeDefinitions["FiniteFlow`Private`"];*)
-TCs=ParallelMap[FindPrimitive[#,x,{},Sequence@@FilterRules[Evaluate[opt],Options[FindPrimitive]]]&,
-ACsF,DistributedContexts->{"Global`","PFcanonical`","PFcanonical`Private`","FiniteFlow`","FiniteFlow`Private`"}];
-,
-If[verb>1,
-Monitor[TCs=Table[FindPrimitive[ACsF[[ii1]],x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]]
-,{ii1,Length[ACsF]}];
-,Overlay[{ProgressIndicator[ii1,{1,Length[ACsF]}],Style[ToString[ii1]<>"/"<>ToString[Length[ACsF]],Black]},Alignment->Center]];
-,
-TCs=FindPrimitive[ACsF,x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]];
-];
-];
+TCs=FindPrimitive[ACs,x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 TimePrint[verb>0];
-TCs=ArrayReshape[TCs,{nn,nn}];
 Ac=ACs-D[TCs,x]//Factor;
 ACs=ACs-Ac;
 ACs={ACs};
@@ -982,31 +1001,10 @@ MessagePrint[verb>0,"Done at ",k];Break[];
 ];
 (*cs=UCases[An,c[k-1,_,_]];*)
 eqcs=Append[Coefficient[An,#]&/@cs,An/.{c[_,_,_]->0}];
-eqcs=eqcs//Factor;
-eqcsIRl=SortBy[Union[Flatten[eqcs]],LeafCount]//Reverse;
 MessagePrintTime[verb>0,"Integrating..."];
-If[parallelQ=!=False,
-kernels=parallelQ-$KernelCount;
-If[kernels>0,LaunchKernels[kernels]];
-(*distributeParallel[];*)
-(*DistributeDefinitions["PFcanonical`"];
-DistributeDefinitions["PFcanonical`Private`"];
-DistributeDefinitions["FiniteFlow`"];
-DistributeDefinitions["FiniteFlow`Private`"];*)
-eqcsI=ParallelMap[FindPrimitive[#,x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]]&
-,eqcsIRl,DistributedContexts->{"Global`","PFcanonical`","PFcanonical`Private`","FiniteFlow`","FiniteFlow`Private`"}];
-,
-If[verb>1,
-Monitor[eqcsI=Table[FindPrimitive[eqcsIRl[[ii1]],x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]]
-,{ii1,Length[eqcsIRl]}];
-,Overlay[{ProgressIndicator[ii1,{1,Length[eqcsIRl]}],Style[ToString[ii1]<>"/"<>ToString[Length[eqcsIRl]],Black]},Alignment->Center]];
-,
-eqcsI=FindPrimitive[eqcsIRl,x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]];
-];
-];
-eqcsIRl=Thread[eqcsIRl->eqcsI];
+eqcs=FindPrimitive[eqcs,x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 TimePrint[verb>0];
-eqcs=Append[cs,1] . Replace[eqcs,eqcsIRl,{3}];
+eqcs=Append[cs,1] . eqcs;
 eqlcs=An-D[eqcs,x];
 MessagePrintTime[verb>0,"Removing simple poles..."];
 csol=PFSampleSolve[Flatten[eqlcs],cs//Reverse,{x}];
