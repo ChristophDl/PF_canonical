@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading"};
 
 
 (* ::Input::Initialization:: *)
@@ -115,6 +115,11 @@ RemoveRestA0[AMatrix,x,eps,AnsatzFunctions] integrates out the remaining leading
 (* ::Input::Initialization:: *)
 RemoveSubLeading::usage="\
 RemoveSubLeading[AMatrix,x,eps,AnsatzFunctions] integrates out the remaining sub-leading terms in \"eps\".";
+
+
+(* ::Input::Initialization:: *)
+PFfindIndependentFunctions::usage="\
+PFfindIndependentFunctions[Functions,Variables] uses PFSampleSolve to find a set of linarly independent functions.";
 
 
 (* ::Input::Initialization:: *)
@@ -242,9 +247,9 @@ solverlearn
 
 
 (* ::Input::Initialization:: *)
-Options[PFTransform]:=Join[{"MaxDegree"->1000,"MaxPrimes"->150},Options[PFmakePsiInvGraph],DeleteCases[Options[FFReconstructFunction],("MaxDegree"->_)|("MaxPrimes"->_)]];
+Options[PFTransform]:=Join[{"DerivativeRules"->{},"MaxDegree"->1000,"MaxPrimes"->150},Options[PFmakePsiInvGraph],DeleteCases[Options[FFReconstructFunction],("MaxDegree"->_)|("MaxPrimes"->_)]];
 PFTransform[amatrix_,Tmatrix_,xv_:None,OptionsPattern[]]:=Module[{graphvars,sz,Tgraph,Anode,TAnode,AddNode,outnode,opt,learn,
-pA,qA,der1,derNode,derNode1,derNode21,derNode22,derNode23,derNode2,atest,amatrixS,TmatrixS,der2,xdummy},
+pA,qA,der1,derNode,derNode1,derNode21,derNode22,derNode23,derNode2,atest,amatrixS,TmatrixS,der2,xdummy,dervRl},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFTransform];
 (*testing input*)
 If[!SquareMatrixQ[amatrix],Message[PFc::badmatrix1];Return[$Failed]];
@@ -254,6 +259,7 @@ TmatrixS=Tmatrix;
 graphvars=OptionValue["Variables"];
 If[graphvars===Automatic,graphvars=Variables[{amatrixS,TmatrixS}]];
 If[graphvars==={},graphvars={xdummy}];
+dervRl=OptionValue["DerivativeRules"];
 sz=Length[amatrix];
 (*make graph for computing Tinv*)
 learn=PFmakePsiInvGraph[TmatrixS,Tgraph,Sequence@@Join[DeleteCases[FilterRules[opt,Options[PFmakePsiInvGraph]],"Variables"->_],{"Variables"->graphvars}]];
@@ -266,6 +272,7 @@ FFAlgMatMul[Tgraph,AddNode,{Anode,psinode},sz,sz,sz];
 {pA,qA}=Transpose[NumeratorDenominator[Flatten[Tmatrix]]];
 der1=D[pA,xv];
 der2=D[qA,xv];
+{der1,der2}={der1,der2}/.dervRl//Together;
 {pA,qA}={pA,qA};
 FFAlgRatFunEval[Tgraph,derNode1,{input},graphvars,-der1/qA];
 (*time=SessionTime[];*)
@@ -319,7 +326,43 @@ wsol
 
 
 (* ::Subsection::Closed:: *)
-(*1.1.5 PFSampleSolve*)
+(*1.1.5 PFfindIndependentFunctions*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFfindIndependentFunctions]:=Join[{},Options[PFSampleSolve]];
+PFfindIndependentFunctions[funsSort_,varsIn_,OptionsPattern[]]:=Module[{opt,vars,cs,eqsc,solc,fs,fsn,eqsf,solf,indepPos,f,c,nb,nbtst,nbRed,indepPosn,indepfs},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFfindIndependentFunctions];
+vars=Flatten[{varsIn}];
+cs=Array[c,Length[funsSort]];
+eqsc=funsSort . cs;
+solc=PFSampleSolve[eqsc,cs,vars,Sequence@@FilterRules[opt,Options[PFSampleSolve]]][[1]];
+(*solc=Quiet[Solve[eqsc==0,cs//Reverse][[1]],Solve::svars];*)
+fs=Array[f,Length[funsSort]];
+eqsf=fs . (cs/.solc);
+eqsf=Coefficient[eqsf,#]&/@cs;
+fsn=Union[Cases[eqsf,f[_],Infinity]];
+solf=Quiet[Solve[eqsf==0,fsn][[1]],Solve::svars];
+indepPos=Complement[Range[Length[funsSort]],solf[[All,1,1]]];
+
+indepfs=f/@indepPos;
+nb={};
+Do[
+nbtst=Append[nb,f[ii1]];
+nbRed=CoefficientArrays[nbtst/.solf,indepfs]//Normal;
+If[Union[nbRed[[1]]]=!={0},Print["f error"]];
+nbRed=nbRed[[-1]];
+If[Length[nbRed]==MatrixRank[nbRed],nb=Append[nb,f[ii1]]];
+,{ii1,Length[funsSort]}];
+indepPosn=nb[[All,1]];
+If[Length[indepPos]=!=Length[indepPosn],Print["indep error"]];
+
+funsSort[[indepPosn]]
+];
+
+
+(* ::Subsection::Closed:: *)
+(*1.1.6 PFSampleSolve*)
 
 
 (* ::Text:: *)
@@ -327,16 +370,25 @@ wsol
 
 
 (* ::Input::Initialization:: *)
-Options[PFSampleSolve]:=Join[{"Samples"->20,"FiniteFlow"->True,"MaxDegree"->Automatic,"MaxPrimes"->Automatic},DeleteCases[Options[FFSparseSolve],("MaxDegree"->_)|("MaxPrimes"->_)]];
-PFSampleSolve[eqs_,varsIn_,elimvarsIn_,OptionsPattern[]]:=Module[{opt,eq,vars,elimvars,out,solvars,sol,elimvarsString,eqN,setTemp,tempout,i,ffQ,sampleSize},
+Options[PFSampleSolve]:=Join[{"Samples"->20,"FiniteFlow"->True,"MaxDegree"->Automatic,"MaxPrimes"->Automatic,"Verbose"->1,"TakePolynomialCoefficients"->True},DeleteCases[Options[FFSparseSolve],("MaxDegree"->_)|("MaxPrimes"->_)]];
+PFSampleSolve[eqs_,varsIn_,elimvarsIn_,OptionsPattern[]]:=Module[{opt,eq,vars,elimvars,out,solvars,sol,elimvarsString,eqN,setTemp,tempout,i,ffQ,sampleSize,verb,takePCQ,variableRemainTest},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSampleSolve];
+verb=OptionValue["Verbose"];
 sampleSize=OptionValue["Samples"];
+takePCQ=OptionValue["TakePolynomialCoefficients"];
 vars={varsIn}//Flatten;
 elimvars={elimvarsIn}//Flatten;
 ffQ=OptionValue["FiniteFlow"];
 solvars=DeleteCases[vars,Alternatives@@elimvars];
 eq=Union[Flatten[{eqs}]];
 If[ffQ,eq=eq/.{HoldPattern[Complex[a_,b_]]:>a+i b}];
+If[takePCQ,
+eq=If[PolynomialQ[#,elimvars],CoefficientRules[#,elimvars][[All,2]],#]&/@eq;
+];
+If[FreeQ[eq,Alternatives@@elimvars,Infinity]&&takePCQ,
+eqN=eq;
+,
+MessagePrint[(verb>0)&&takePCQ,"Not a polynomial -> sampling"];
 elimvarsString=ToString[If[Head[#]===Symbol,#,Head[#]]]&/@elimvars//Union;
 eqN=Quiet[Table[Label["newrand"];
 (*Clear@@elimvarsString;*)
@@ -344,6 +396,10 @@ setTemp=Thread[elimvars->RandomChoice[{-1,1},Length[elimvars]]RandomInteger[{10,
 (*Set@@@setTemp;*)
 Check[eq/.Dispatch[setTemp],Goto["newrand"],{Power::infy,Infinity::indet}],sampleSize],{Power::infy,Infinity::indet}];
 (*Clear@@elimvarsString;*)
+];
+Global`tsteqsS={eqN,varsIn,elimvarsIn};
+variableRemainTest=Complement[Variables[eqN],solvars];
+If[variableRemainTest=!={},Print["Warning: variables remaining: ",variableRemainTest[[1;;UpTo[10]]]]];
 eqN=DeleteCases[Collect[Union[Flatten[eqN]],Alternatives@@solvars,Together],0]//Union;
 If[eqN==={},Return[{{}}]];
 eqN=Thread[eqN==0];
@@ -351,8 +407,9 @@ If[MemberQ[eqN,False]||FreeQ[eqN,Alternatives@@solvars,Infinity],
 sol={},
 If[ffQ,
 sol=FFSparseSolve[eqN,solvars,Sequence@@FilterRules[opt,Options[FFSparseSolve]]];
-If[sol===FFImpossible,sol={},sol={sol}];
-sol=sol/.{i->I};
+If[sol===FFImpossible,Return[{}]];
+If[sol===$Failed,Return[$Failed]];
+sol={sol}/.{i->I};
 ,
 sol=Solve[eqN,solvars//Reverse];
 ];
@@ -364,7 +421,7 @@ sol
 
 
 (* ::Subsection::Closed:: *)
-(*1.1.6 PFpolyAnsatz*)
+(*1.1.7 PFpolyAnsatz*)
 
 
 (* ::Input::Initialization:: *)
@@ -372,7 +429,7 @@ PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
 (* ::Subsection::Closed:: *)
-(*1.1.7 FindPrimitive*)
+(*1.1.8 FindPrimitive*)
 
 
 (* ::Input::Initialization:: *)
@@ -416,36 +473,57 @@ out=tempMapF[in];
 out
 ];
 
-FindPrimitive[in_,x_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,tst,ansatzEK,num,den,t,exp,order,ansatzF,ansatz,a,BFunctions,KAnsatz,denNoK,denKAnsatzNoK,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ},
+FindPrimitive[in_,x_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,tst,ansatzEK,num,den,t,exp,order,sampleOrder,ansatzF,ansatz,a,BFunctions,KAnsatz,denNoK,denKAnsatzNoK,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ,denExtra,ansatzDerv,denDerv,scaleRl},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindPrimitive];
 tst=in//Factor;
 If[PossibleZeroQ[tst],Return[0]];
 BFunctions=OptionValue["BFunctions"];
-dervRls=OptionValue["DerivativeRules"];
+dervRls={OptionValue["DerivativeRules"]}//Flatten;
 extraas=OptionValue["ExtraUnknowns"];
 extraasQ=(extraas=!=False);
 If[!extraasQ,extraas={}];
 ansatzEK=ansatzFunctions;
 (*If[ansatzEK==={},Return[Integrate[tst,x]/.{Log[_]->0}]];*)
 {num,den}=NumeratorDenominator[tst];
-exp=Exponent[num/.Thread[ansatzEK->(t ansatzEK)],t];
-order=FactorList[den];
-order=Exponent[Times@@order[[All,1]],x];
-order=Exponent[num,x]+1+order;
+denExtra=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]]];
+denExtra=denExtra/den;
+scaleRl=Thread[ansatzEK->(t ansatzEK)];
+exp=Exponent[num/.scaleRl,t];
 ansatzF=Times@@@Tuples[ansatzEK,exp]//Union;
-ansatz=den^0 Sum[(PFpolyAnsatz[x,order,a]/.{a->a[ii1]})ansatzF[[ii1]],{ii1,Length[ansatzF]}];
+exp=exp-Exponent[den/.scaleRl,t];
+BFunctions=Select[BFunctions,Exponent[#/.scaleRl,t]===exp&];
+
+order=FactorList[den denExtra];
+order=Times@@order[[All,1]];
+order=Exponent[order,x];
+order=Exponent[num,x]+1+order;
+
+scaleRl=Join[{x->t x},scaleRl];
+sampleOrder=FactorList[den denExtra];
+sampleOrder=Times@@sampleOrder[[All,1]];
+sampleOrder=Exponent[sampleOrder/.scaleRl,t];
+sampleOrder=Exponent[num/.scaleRl,t]+1+sampleOrder;
+sampleOrder=sampleOrder(Length[scaleRl]+1);
+
+ansatz=Table[(PFpolyAnsatz[x,order,a]/.{a->a[ii1]}),{ii1,Length[ansatzF]}];
+ansatzDerv=(If[Head[#]===Plus,((denExtra den #)&)/@#,denExtra den #]&/@ D[ansatzF,x])/.dervRls;
+ansatzDerv=denExtra den D[ansatz,x] . ansatzF+ansatz . ansatzDerv;
+ansatz=ansatz . ansatzF;
+denDerv=D[den,x];
+denDerv=(If[Head[denDerv]===Plus,((denExtra #)&)/@denDerv,denExtra denDerv])/.dervRls;
 KAnsatz=BFunctions;
 denNoK=den/.Thread[ansatzEK->1];
 denKAnsatzNoK=(PolynomialLCM[denNoK,#]===denNoK)&/@(Denominator[KAnsatz]/.Thread[ansatzEK->1]);
 KAnsatz=Pick[KAnsatz,denKAnsatzNoK];
-KAnsatz=den^2 KAnsatz;
+KAnsatz=denExtra den^2 KAnsatz;
 KAnsatz=Array[a[-1][#]&,Length[KAnsatz]] . KAnsatz;
 asm1=Cases[KAnsatz,a[_][_],Infinity]//Union;
 as=Cases[ansatz,a[_][_],Infinity]//Union;
 as=Join[asm1//Reverse,as,extraas//Reverse];
-eqs=(den D[ansatz,x]-ansatz D[den,x]/.dervRls)-den^2 tst-KAnsatz;
-Global`tsteqs={eqs,as,order};
-sola=PFSampleSolve[eqs,as,Prepend[ansatzEK,x],"Samples"->2*order,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("Samples"->_)]];
+eqs={ansatzDerv,-ansatz denDerv,-denExtra den^2 tst,-KAnsatz};
+eqs=eqs//Total;
+sola=PFSampleSolve[eqs,as,Prepend[ansatzEK,x],"Samples"->sampleOrder,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("Samples"->_)]];
+If[sola===$Failed,Print["Solver failed: ",tst];Return[$Failed]];
 If[sola==={},Print["no solution: ",tst];Return[$Failed]];
 sola=sola[[1]];
 res=ansatz/.sola/.{a[_][_]->0};
@@ -457,7 +535,7 @@ res];
 
 
 (* ::Subsection::Closed:: *)
-(*1.1.8 MessagePrint & TimePrint*)
+(*1.1.9 MessagePrint & TimePrint*)
 
 
 (* ::Input::Initialization:: *)
@@ -472,7 +550,7 @@ TimePrint[verbQ_,prec_:2]:=If[verbQ,WriteString["stdout",ToString[SetPrecision[S
 
 
 (* ::Subsection::Closed:: *)
-(*1.1.9 distributeParallel*)
+(*1.1.10 distributeParallel*)
 
 
 (* ::Input::Initialization:: *)
@@ -825,22 +903,31 @@ Return[T0dec];
 
 (* ::Input::Initialization:: *)
 Options[PFFuchsify0]:=Union[{},Options[FindPrimitive]];
-PFFuchsify0[A0_,x_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,out,nn,Atemp,Ttemp,ii1,ii2,inds0,TSort0},
+PFFuchsify0[A0_,x_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,out,nn,Atemp,Ttemp,ii1,ii2,ind1,ind2,inds0,BFunctions,BFunctionsTemp,dervRl},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsify0];
+BFunctions=OptionValue["BFunctions"];
+dervRl=OptionValue["DerivativeRules"];
 nn=Length[A0];
-inds0=BlockIndices[A0];
-TSort0=IdentityMatrix[nn][[Flatten[inds0]]]//Inverse;
-Atemp=Inverse[TSort0] . A0 . TSort0;
+inds0=BlockIndices[A0]//Flatten;
+(*TSort0=IdentityMatrix[nn][[inds0]]//Inverse;
+Atemp=Inverse[TSort0] . A0 . TSort0;*)
+Atemp=A0;
 out=IdentityMatrix[nn];
 Catch[
 Do[(*Print[{ii1,ii2,Atemp[[ii1,ii2]]}];*)
+ind1=inds0[[ii1]];
+ind2=inds0[[ii2]];
 Ttemp=IdentityMatrix[nn];
-Ttemp[[ii1,ii2]]=FindPrimitive[Atemp[[ii1,ii2]],x,ansatzFunctions,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
-If[Ttemp[[ii1,ii2]]===$Failed,Throw[Return[$Failed]]];
+BFunctionsTemp=BFunctions;
+If[(BFunctionsTemp=!={})&&(Head[BFunctionsTemp[[1]]]===List),
+BFunctionsTemp=BFunctionsTemp[[nn+ind1-ind2]]];
+Ttemp[[ind1,ind2]]=FindPrimitive[Atemp[[ind1,ind2]],x,ansatzFunctions,Sequence@@DeleteCases[FilterRules[opt,Options[FindPrimitive]],("BFunctions"->_)],"BFunctions"->BFunctionsTemp];
+If[Ttemp[[ind1,ind2]]===$Failed,Throw[Return[$Failed]]];
 out=out . Ttemp;
-Atemp=PFTransform[Atemp,Ttemp,x];
+Atemp=PFTransform[Atemp,Ttemp,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
+(*Atemp=Inverse[Ttemp].(Atemp.Ttemp-(D[Ttemp,x]/.dervRl))//Together;*)
 ,{ii1,nn},{ii2,ii1-1,1,-1}]];
-out=TSort0 . out;
+out=out;
 {out,Atemp}
 ];
 
@@ -851,30 +938,33 @@ out=TSort0 . out;
 
 (* ::Input::Initialization:: *)
 Options[RemoveRestA0]:=Union[{"MaxIterations"->20,"Verbose"->1},Options[PFFuchsify0]];
-RemoveRestA0[A_,x_,ep_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,out,nn,Atemp,TFuchs,Atemp0,fs,fsol,fT,f,tst,Ttemp,nmax,verb,ii3},
+RemoveRestA0[A_,x_,ep_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,out,nn,Atemp,TFuchs,Atemp0,fs,fsol,fT,f,tst,Ttemp,nmax,verb,ii3,dervRl},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[RemoveRestA0];
 nmax=OptionValue["MaxIterations"];
 verb=OptionValue["Verbose"];
+dervRl=OptionValue["DerivativeRules"];
 Atemp=A;
 nn=Length[Atemp];
 out=IdentityMatrix[nn];
 Catch[Do[
 MessagePrintTime[verb>0,"Starting iteration ",ii3,":"];
-tst=Series[Atemp,{ep,0,-1}]//Normal;
+tst=Map[If[FreeQ[{#},ep,Infinity],0,#]&,Atemp,{2}];
+tst=Series[tst,{ep,0,-1}]//Normal;
 tst=AllTrue[Flatten[tst],PossibleZeroQ];
-If[!tst,Print["Error: poles in ",ep];Throw[Return[$Failed]]];
+If[!tst,Print["Error: poles in ",ep];tst=True;Break[];Throw[Return[$Failed]]];
 Atemp0=SeriesCoefficient[Atemp,{ep,0,0}];
 tst=AllTrue[Flatten[Atemp0],PossibleZeroQ];
 If[tst,Break[]];
-TFuchs=PFFuchsify0[Atemp0,x,{},Sequence@@FilterRules[opt,Options[PFFuchsify0]]]//Factor;
+TFuchs=PFFuchsify0[Atemp0,x,ansatzFunctions,Sequence@@FilterRules[opt,Options[PFFuchsify0]]]//Factor;
 If[TFuchs===$Failed,Print["Error: cannot Fuchsify"];Throw[Return[$Failed]]];
 {TFuchs,Atemp0}=TFuchs;
 fs=Array[f,nn];
-fsol=PFSampleSolve[Atemp0 . fs,fs,{x}][[1]];
+fsol=PFSampleSolve[Atemp0 . fs,fs,Join[{x},ansatzFunctions]][[1]];
 fT=fs/.Thread[fsol[[All,1]]->(ep^-1 (fsol[[All,1]]-fsol[[All,2]]))];
 fT=CoefficientArrays[fT,fs][[2]]//Normal//Inverse;
-Ttemp=TFuchs . fT//Together;
-Atemp=PFTransform[Atemp,Ttemp,x];
+Ttemp=TFuchs . fT;
+Atemp=PFTransform[Atemp,Ttemp,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
+(*Atemp=Inverse[Ttemp].(Atemp.Ttemp-(D[Ttemp,x]/.dervRl))//Together;*)
 out=out . Ttemp;
 TimePrint[verb>0];
 ,{ii3,nmax}]];
@@ -958,20 +1048,19 @@ If[!tst,Print["Warning: maximum iterations reached"]];
 
 (* ::Input::Initialization:: *)
 Options[RemoveSubLeading]:=Union[{"Verbose"->1,"MaxEpsOrder"->20,"Parallel"->False},Options[FindPrimitive]];
-RemoveSubLeading[Ain_,x_,ep_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,verb,ACs,TCs,Ac,nn,An,cs,termCheck,termCheck2,eqcs,eqlcs,csol,TCan,c,Anp1,maxEpsOrder,TCsCheck,ii1,parallelQ,kernels},
+RemoveSubLeading[Ain_,x_,ep_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,verb,ACs,TCs,Ac,nn,An,cs,termCheck,termCheck2,eqcs,eqlcs,csol,TCan,c,Anp1,maxEpsOrder,TCsCheck,ii1,kernels,dervRls},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[RemoveSubLeading];
 verb=OptionValue["Verbose"];
 maxEpsOrder=OptionValue["MaxEpsOrder"];
-parallelQ=OptionValue["Parallel"];
-If[(parallelQ===Automatic)||(parallelQ===True),parallelQ=$ProcessorCount];
+dervRls={OptionValue["DerivativeRules"]}//Flatten;
 nn=Length[Ain];
 MessagePrint[verb>0,"Starting order ",1];
 ACs=SeriesCoefficient[Ain,{ep,0,1}];
 MessagePrintTime[verb>0,"Integrating..."];
 (*TCs=FindPrimitive[ACs,x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]];*)
-TCs=FindPrimitive[ACs,x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]];
+TCs=FindPrimitive[ACs,x,ansatzFunctions,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 TimePrint[verb>0];
-Ac=ACs-D[TCs,x]//Factor;
+Ac=ACs-(D[TCs,x]/.dervRls)//Factor;
 ACs=ACs-Ac;
 ACs={ACs};
 TCs={IdentityMatrix[nn],TCs+Array[c[1,#1,#2]&,{nn,nn}]};
@@ -983,7 +1072,7 @@ An=Ac . TCs[[k-1+1]]-TCs[[k-1+1]] . Ac+Sum[ACs[[n]] . TCs[[k-n+1]],{n,1,k}];
 
 cs=Union[Cases[An,c[_,_,_],Infinity]];
 MessagePrintTime[verb>0,"Checking if series terminates..."];
-termCheck=PFSampleSolve[Flatten[An],cs,{x}];
+termCheck=PFSampleSolve[Flatten[An],cs,Join[{x},ansatzFunctions]];
 TimePrint[verb>0];
 (*If[Length[termCheck]>0,
 Print["Done at ",k];Break[]];*)
@@ -993,7 +1082,7 @@ If[Length[ACs]<(k+1),ACs=Append[ACs,SeriesCoefficient[Ain,{ep,0,k+1}]]];
 TCsCheck=TCs;
 TCsCheck=Append[TCsCheck,ConstantArray[0,{nn,nn}]];
 Anp1=Sum[ACs[[n]] . TCsCheck[[k+1-n+1]],{n,1,k+1}]/.termCheck[[1]];
-termCheck2=PFSampleSolve[Flatten[Anp1],cs,{x}];
+termCheck2=PFSampleSolve[Flatten[Anp1],cs,Join[{x},ansatzFunctions]];
 TimePrint[verb>0];
 If[Length[termCheck2]>0,
 MessagePrint[verb>0,"Done at ",k];Break[];
@@ -1002,12 +1091,12 @@ MessagePrint[verb>0,"Done at ",k];Break[];
 (*cs=UCases[An,c[k-1,_,_]];*)
 eqcs=Append[Coefficient[An,#]&/@cs,An/.{c[_,_,_]->0}];
 MessagePrintTime[verb>0,"Integrating..."];
-eqcs=FindPrimitive[eqcs,x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]];
+eqcs=FindPrimitive[eqcs,x,ansatzFunctions,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 TimePrint[verb>0];
 eqcs=Append[cs,1] . eqcs;
-eqlcs=An-D[eqcs,x];
+eqlcs=An-(D[eqcs,x]/.dervRls);
 MessagePrintTime[verb>0,"Removing simple poles..."];
-csol=PFSampleSolve[Flatten[eqlcs],cs//Reverse,{x}];
+csol=PFSampleSolve[Flatten[eqlcs],cs//Reverse,Join[{x},ansatzFunctions]];
 TimePrint[verb>0];
 If[csol==={},Print["Error: Cannot remove simple poles"],csol=csol[[1]]];
 eqcs=eqcs/.csol;
