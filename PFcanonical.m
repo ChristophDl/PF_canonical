@@ -388,7 +388,7 @@ eq=If[PolynomialQ[#,elimvars],CoefficientRules[#,elimvars][[All,2]],#]&/@eq;
 If[FreeQ[eq,Alternatives@@elimvars,Infinity]&&takePCQ,
 eqN=eq;
 ,
-MessagePrint[(verb>0)&&takePCQ,"Not a polynomial -> sampling"];
+MessagePrint[(verb>1)&&takePCQ,"Not a polynomial -> sampling"];
 elimvarsString=ToString[If[Head[#]===Symbol,#,Head[#]]]&/@elimvars//Union;
 eqN=Quiet[Table[Label["newrand"];
 (*Clear@@elimvarsString;*)
@@ -522,7 +522,7 @@ as=Cases[ansatz,a[_][_],Infinity]//Union;
 as=Join[asm1//Reverse,as,extraas//Reverse];
 eqs={ansatzDerv,-ansatz denDerv,-denExtra den^2 tst,-KAnsatz};
 eqs=eqs//Total;
-sola=PFSampleSolve[eqs,as,Prepend[ansatzEK,x],"Samples"->sampleOrder,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("Samples"->_)]];
+sola=PFSampleSolve[eqs,as,Prepend[ansatzEK,x],Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("Samples"->_)|("Verbose"->_)],"Samples"->sampleOrder,"Verbose"->2];
 If[sola===$Failed,Print["Solver failed: ",tst];Return[$Failed]];
 If[sola==={},Print["no solution: ",tst];Return[$Failed]];
 sola=sola[[1]];
@@ -534,7 +534,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.sola/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.9 MessagePrint & TimePrint*)
 
 
@@ -546,7 +546,7 @@ TimePrint[verbQ_,prec_:1]:=If[verbQ,Print[SetPrecision[SessionTime[]-time,prec],
 (* ::Input::Initialization:: *)
 MessagePrint[verbQ_,Message__]:=If[verbQ,WriteString["stdout",Message,"\n"]];
 MessagePrintTime[verbQ_,Message__]:=If[verbQ,WriteString["stdout",Message," "];time=SessionTime[]];
-TimePrint[verbQ_,prec_:2]:=If[verbQ,WriteString["stdout",ToString[SetPrecision[SessionTime[]-time,prec]]," s","\n"]];
+TimePrint[verbQ_,prec_:2]:=If[verbQ,WriteString["stdout",ToString[SetPrecision[SessionTime[]-time,prec],TraditionalForm]," s","\n"]];
 
 
 (* ::Subsection::Closed:: *)
@@ -962,7 +962,7 @@ fs=Array[f,nn];
 fsol=PFSampleSolve[Atemp0 . fs,fs,Join[{x},ansatzFunctions]][[1]];
 fT=fs/.Thread[fsol[[All,1]]->(ep^-1 (fsol[[All,1]]-fsol[[All,2]]))];
 fT=CoefficientArrays[fT,fs][[2]]//Normal//Inverse;
-Ttemp=TFuchs . fT;
+Ttemp=TFuchs . fT//Together;
 Atemp=PFTransform[Atemp,Ttemp,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
 (*Atemp=Inverse[Ttemp].(Atemp.Ttemp-(D[Ttemp,x]/.dervRl))//Together;*)
 out=out . Ttemp;
@@ -1042,7 +1042,7 @@ If[!tst,Print["Warning: maximum iterations reached"]];
 (*4.1 Higher-order terms*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.1 RemoveSubLeading*)
 
 
