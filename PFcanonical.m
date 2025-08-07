@@ -94,12 +94,12 @@ PFpolyAnsatz[x,order,a] uses \"a\" as the unknown constants.";
 
 (* ::Input::Initialization:: *)
 FindPrimitive::usage="\
-FindPrimitive[in,x,AnsatzFunctions] attempts to find a function depending on \"x\" and \"AnsatzFunctions\" whose derivative in \"x\" equals \"in\".";
+FindPrimitive[in,x,CFunctions] attempts to find a function depending on \"x\" and \"AnsatzFunctions\" whose derivative in \"x\" equals \"in\" up to a linear combination in \"CFunctions\".";
 
 
 (* ::Input::Initialization:: *)
 PFFuchsify0::usage="\
-PFFuchsify0[A0,x,AnsatzFunctions] Fuchsifies the eps-independent matrix A0.";
+PFFuchsify0[A0,x,CFunctions] Fuchsifies the eps-independent matrix A0.";
 
 
 (* ::Input::Initialization:: *)
@@ -109,12 +109,12 @@ EliminatePoleDependence[A0,x,AnsatzFunctions] eliminates linearly dependent func
 
 (* ::Input::Initialization:: *)
 RemoveRestA0::usage="\
-RemoveRestA0[AMatrix,x,eps,AnsatzFunctions] integrates out the remaining leading terms in \"eps\", if they are decoupled and free of simple poles.";
+RemoveRestA0[AMatrix,x,eps,CFunctions] integrates out the remaining leading terms in \"eps\".";
 
 
 (* ::Input::Initialization:: *)
 RemoveSubLeading::usage="\
-RemoveSubLeading[AMatrix,x,eps,AnsatzFunctions] integrates out the remaining sub-leading terms in \"eps\".";
+RemoveSubLeading[AMatrix,x,eps,CFunctions] integrates out the remaining sub-leading terms in \"eps\".";
 
 
 (* ::Input::Initialization:: *)
@@ -433,8 +433,8 @@ PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
 (* ::Input::Initialization:: *)
-Options[FindPrimitive]:=DeleteDuplicates[Join[{"BFunctions"->{},"DerivativeRules"->{},"ExtraUnknowns"->False,"Parallel"->False,"Verbose"->1},Options[PFSampleSolve]]];
-FindPrimitive[in_List,x_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,out,verb,parallelQ,inF,inFS,inFSI,inFRl,kernels,ii1},
+Options[FindPrimitive]:=DeleteDuplicates[Join[{"Functions"->{},"DerivativeRules"->{},"ExtraUnknowns"->False,"Parallel"->False,"Verbose"->1},Options[PFSampleSolve]]];
+FindPrimitive[in_List,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,out,verb,parallelQ,inF,inFS,inFSI,inFRl,kernels,ii1,tempMapF},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindPrimitive];
 verb=OptionValue["Verbose"];
 parallelQ=OptionValue["Parallel"];
@@ -453,15 +453,15 @@ If[kernels>0,LaunchKernels[kernels]];
 DistributeDefinitions["PFcanonical`Private`"];
 DistributeDefinitions["FiniteFlow`"];
 DistributeDefinitions["FiniteFlow`Private`"];*)
-inFSI=ParallelMap[FindPrimitive[#,x,ansatzFunctions,opt]&,
+inFSI=ParallelMap[FindPrimitive[#,x,BFunctionsIn,opt]&,
 inFS,DistributedContexts->{"Global`","PFcanonical`","PFcanonical`Private`","FiniteFlow`","FiniteFlow`Private`"}];
 ,
 If[verb>1,
-Monitor[inFSI=Table[FindPrimitive[inFS[[ii1]],x,ansatzFunctions,opt]
+Monitor[inFSI=Table[FindPrimitive[inFS[[ii1]],x,BFunctionsIn,opt]
 ,{ii1,Length[inFS]}];
 ,Overlay[{ProgressIndicator[ii1,{1,Length[inFS]}],Style[ToString[ii1]<>"/"<>ToString[Length[inFS]],Black]},Alignment->Center]];
 ,
-inFSI=FindPrimitive[#,x,ansatzFunctions,opt]&/@inFS;
+inFSI=FindPrimitive[#,x,BFunctionsIn,opt]&/@inFS;
 ];
 ];
 inFRl[[All,2]]=Replace[inFRl[[All,2]],Thread[inFS->inFSI],{1}];
@@ -473,16 +473,17 @@ out=tempMapF[in];
 out
 ];
 
-FindPrimitive[in_,x_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,tst,ansatzEK,num,den,t,exp,order,sampleOrder,ansatzF,ansatz,a,BFunctions,KAnsatz,denNoK,denKAnsatzNoK,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ,denExtra,ansatzDerv,denDerv,scaleRl},
+FindPrimitive[in_,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,tst,ansatzEK,num,den,t,exp,order,sampleOrder,ansatzF,ansatz,a,BFunctions,KAnsatz,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ,denExtra,ansatzDerv,denDerv,scaleRl},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindPrimitive];
 tst=in//Factor;
 If[PossibleZeroQ[tst],Return[0]];
-BFunctions=OptionValue["BFunctions"];
 dervRls={OptionValue["DerivativeRules"]}//Flatten;
+ansatzEK=OptionValue["Functions"];
 extraas=OptionValue["ExtraUnknowns"];
 extraasQ=(extraas=!=False);
 If[!extraasQ,extraas={}];
-ansatzEK=ansatzFunctions;
+BFunctions=Flatten[{BFunctionsIn}];
+
 (*If[ansatzEK==={},Return[Integrate[tst,x]/.{Log[_]->0}]];*)
 {num,den}=NumeratorDenominator[tst];
 denExtra=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]]];
@@ -512,9 +513,9 @@ ansatz=ansatz . ansatzF;
 denDerv=D[den,x];
 denDerv=(If[Head[denDerv]===Plus,((denExtra #)&)/@denDerv,denExtra denDerv])/.dervRls;
 KAnsatz=BFunctions;
-denNoK=den/.Thread[ansatzEK->1];
+(*denNoK=den/.Thread[ansatzEK->1];
 denKAnsatzNoK=(PolynomialLCM[denNoK,#]===denNoK)&/@(Denominator[KAnsatz]/.Thread[ansatzEK->1]);
-KAnsatz=Pick[KAnsatz,denKAnsatzNoK];
+KAnsatz=Pick[KAnsatz,denKAnsatzNoK];*)
 KAnsatz=denExtra den^2 KAnsatz;
 KAnsatz=Array[a[-1][#]&,Length[KAnsatz]] . KAnsatz;
 asm1=Cases[KAnsatz,a[_][_],Infinity]//Union;
@@ -534,7 +535,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.sola/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.9 MessagePrint & TimePrint*)
 
 
@@ -546,7 +547,7 @@ TimePrint[verbQ_,prec_:1]:=If[verbQ,Print[SetPrecision[SessionTime[]-time,prec],
 (* ::Input::Initialization:: *)
 MessagePrint[verbQ_,Message__]:=If[verbQ,WriteString["stdout",Message,"\n"]];
 MessagePrintTime[verbQ_,Message__]:=If[verbQ,WriteString["stdout",Message," "];time=SessionTime[]];
-TimePrint[verbQ_,prec_:2]:=If[verbQ,WriteString["stdout",ToString[SetPrecision[SessionTime[]-time,prec],TraditionalForm]," s","\n"]];
+TimePrint[verbQ_,prec_:2]:=If[verbQ,WriteString["stdout",ToString[SetPrecision[SessionTime[]-time,prec],InputForm,NumberMarks->False]," s","\n"]];
 
 
 (* ::Subsection::Closed:: *)
@@ -903,9 +904,9 @@ Return[T0dec];
 
 (* ::Input::Initialization:: *)
 Options[PFFuchsify0]:=Union[{},Options[FindPrimitive]];
-PFFuchsify0[A0_,x_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,out,nn,Atemp,Ttemp,ii1,ii2,ind1,ind2,inds0,BFunctions,BFunctionsTemp,dervRl},
+PFFuchsify0[A0_,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,out,nn,Atemp,Ttemp,ii1,ii2,ind1,ind2,inds0,BFunctions,BFunctionsTemp,dervRl},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsify0];
-BFunctions=OptionValue["BFunctions"];
+BFunctions=BFunctionsIn;
 dervRl=OptionValue["DerivativeRules"];
 nn=Length[A0];
 inds0=BlockIndices[A0]//Flatten;
@@ -919,9 +920,9 @@ ind1=inds0[[ii1]];
 ind2=inds0[[ii2]];
 Ttemp=IdentityMatrix[nn];
 BFunctionsTemp=BFunctions;
-If[(BFunctionsTemp=!={})&&(Head[BFunctionsTemp[[1]]]===List),
-BFunctionsTemp=BFunctionsTemp[[nn+ind1-ind2]]];
-Ttemp[[ind1,ind2]]=FindPrimitive[Atemp[[ind1,ind2]],x,ansatzFunctions,Sequence@@DeleteCases[FilterRules[opt,Options[FindPrimitive]],("BFunctions"->_)],"BFunctions"->BFunctionsTemp];
+(*If[(BFunctionsTemp=!={})&&(Head[BFunctionsTemp[[1]]]===List),
+BFunctionsTemp=BFunctionsTemp[[nn+ind1-ind2]]];*)
+Ttemp[[ind1,ind2]]=FindPrimitive[Atemp[[ind1,ind2]],x,BFunctionsTemp,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 If[Ttemp[[ind1,ind2]]===$Failed,Throw[Return[$Failed]]];
 out=out . Ttemp;
 Atemp=PFTransform[Atemp,Ttemp,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
@@ -932,17 +933,20 @@ out=out;
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.1.4 RemoveRestA0*)
 
 
 (* ::Input::Initialization:: *)
 Options[RemoveRestA0]:=Union[{"MaxIterations"->20,"Verbose"->1},Options[PFFuchsify0]];
-RemoveRestA0[A_,x_,ep_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,out,nn,Atemp,TFuchs,Atemp0,fs,fsol,fT,f,tst,Ttemp,nmax,verb,ii3,dervRl},
+RemoveRestA0[A_,x_,ep_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,out,nn,Atemp,TFuchs,Atemp0,fs,fsol,fT,f,tst,Ttemp,nmax,verb,ii3,dervRl,BFunctions,ansatzFunctions,loopTest},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[RemoveRestA0];
 nmax=OptionValue["MaxIterations"];
 verb=OptionValue["Verbose"];
 dervRl=OptionValue["DerivativeRules"];
+ansatzFunctions=OptionValue["Functions"];
+BFunctions=BFunctionsIn;
+loopTest={};
 Atemp=A;
 nn=Length[Atemp];
 out=IdentityMatrix[nn];
@@ -955,7 +959,7 @@ If[!tst,Print["Error: poles in ",ep];tst=True;Break[];Throw[Return[$Failed]]];
 Atemp0=SeriesCoefficient[Atemp,{ep,0,0}];
 tst=AllTrue[Flatten[Atemp0],PossibleZeroQ];
 If[tst,Break[]];
-TFuchs=PFFuchsify0[Atemp0,x,ansatzFunctions,Sequence@@FilterRules[opt,Options[PFFuchsify0]]]//Factor;
+TFuchs=PFFuchsify0[Atemp0,x,BFunctions,Sequence@@FilterRules[opt,Options[PFFuchsify0]]]//Factor;
 If[TFuchs===$Failed,Print["Error: cannot Fuchsify"];Throw[Return[$Failed]]];
 {TFuchs,Atemp0}=TFuchs;
 fs=Array[f,nn];
@@ -965,6 +969,8 @@ fT=CoefficientArrays[fT,fs][[2]]//Normal//Inverse;
 Ttemp=TFuchs . fT//Together;
 Atemp=PFTransform[Atemp,Ttemp,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
 (*Atemp=Inverse[Ttemp].(Atemp.Ttemp-(D[Ttemp,x]/.dervRl))//Together;*)
+AppendTo[loopTest,Atemp];
+If[!DuplicateFreeQ[loopTest],Print["Infinite loop. Try changing the first integral."];Throw[Return[$Failed]]];
 out=out . Ttemp;
 TimePrint[verb>0];
 ,{ii3,nmax}]];
@@ -1048,17 +1054,19 @@ If[!tst,Print["Warning: maximum iterations reached"]];
 
 (* ::Input::Initialization:: *)
 Options[RemoveSubLeading]:=Union[{"Verbose"->1,"MaxEpsOrder"->20,"Parallel"->False},Options[FindPrimitive]];
-RemoveSubLeading[Ain_,x_,ep_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,verb,ACs,TCs,Ac,nn,An,cs,termCheck,termCheck2,eqcs,eqlcs,csol,TCan,c,Anp1,maxEpsOrder,TCsCheck,ii1,kernels,dervRls},
+RemoveSubLeading[Ain_,x_,ep_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,verb,ACs,TCs,Ac,nn,An,cs,termCheck,termCheck2,eqcs,eqlcs,csol,TCan,c,Anp1,maxEpsOrder,TCsCheck,ii1,kernels,dervRls,BFunctions,ansatzFunctions},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[RemoveSubLeading];
 verb=OptionValue["Verbose"];
 maxEpsOrder=OptionValue["MaxEpsOrder"];
 dervRls={OptionValue["DerivativeRules"]}//Flatten;
+ansatzFunctions=OptionValue["Functions"];
+BFunctions=BFunctionsIn;
 nn=Length[Ain];
 MessagePrint[verb>0,"Starting order ",1];
 ACs=SeriesCoefficient[Ain,{ep,0,1}];
 MessagePrintTime[verb>0,"Integrating..."];
 (*TCs=FindPrimitive[ACs,x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]];*)
-TCs=FindPrimitive[ACs,x,ansatzFunctions,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
+TCs=FindPrimitive[ACs,x,BFunctions,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 TimePrint[verb>0];
 Ac=ACs-(D[TCs,x]/.dervRls)//Factor;
 ACs=ACs-Ac;
@@ -1091,7 +1099,7 @@ MessagePrint[verb>0,"Done at ",k];Break[];
 (*cs=UCases[An,c[k-1,_,_]];*)
 eqcs=Append[Coefficient[An,#]&/@cs,An/.{c[_,_,_]->0}];
 MessagePrintTime[verb>0,"Integrating..."];
-eqcs=FindPrimitive[eqcs,x,ansatzFunctions,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
+eqcs=FindPrimitive[eqcs,x,BFunctions,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 TimePrint[verb>0];
 eqcs=Append[cs,1] . eqcs;
 eqlcs=An-(D[eqcs,x]/.dervRls);
