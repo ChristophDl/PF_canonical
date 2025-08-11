@@ -242,14 +242,14 @@ solverlearn
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.3 PFTransform*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFTransform]:=Join[{"DerivativeRules"->{},"MaxDegree"->1000,"MaxPrimes"->150},Options[PFmakePsiInvGraph],DeleteCases[Options[FFReconstructFunction],("MaxDegree"->_)|("MaxPrimes"->_)]];
+Options[PFTransform]:=Join[{"DerivativeRules"->{},"SquareRoots"->{},"MaxDegree"->1000,"MaxPrimes"->150},Options[PFmakePsiInvGraph],DeleteCases[Options[FFReconstructFunction],("MaxDegree"->_)|("MaxPrimes"->_)]];
 PFTransform[amatrix_,Tmatrix_,xv_:None,OptionsPattern[]]:=Module[{graphvars,sz,Tgraph,Anode,TAnode,AddNode,outnode,opt,learn,
-pA,qA,der1,derNode,derNode1,derNode21,derNode22,derNode23,derNode2,atest,amatrixS,TmatrixS,der2,xdummy,dervRl},
+pA,qA,der1,derNode,derNode1,derNode21,derNode22,derNode23,derNode2,atest,amatrixS,TmatrixS,der2,xdummy,dervRl,fromSqrts,sqrtDervRl},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFTransform];
 (*testing input*)
 If[!SquareMatrixQ[amatrix],Message[PFc::badmatrix1];Return[$Failed]];
@@ -260,6 +260,9 @@ graphvars=OptionValue["Variables"];
 If[graphvars===Automatic,graphvars=Variables[{amatrixS,TmatrixS}]];
 If[graphvars==={},graphvars={xdummy}];
 dervRl=OptionValue["DerivativeRules"];
+fromSqrts=OptionValue["SquareRoots"];
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],xv]->(D[fromSqrts[[All,2,1]],xv]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])];
+dervRl=Join[dervRl,sqrtDervRl];
 sz=Length[amatrix];
 (*make graph for computing Tinv*)
 learn=PFmakePsiInvGraph[TmatrixS,Tgraph,Sequence@@Join[DeleteCases[FilterRules[opt,Options[PFmakePsiInvGraph]],"Variables"->_],{"Variables"->graphvars}]];
@@ -272,7 +275,9 @@ FFAlgMatMul[Tgraph,AddNode,{Anode,psinode},sz,sz,sz];
 {pA,qA}=Transpose[NumeratorDenominator[Flatten[Tmatrix]]];
 der1=D[pA,xv];
 der2=D[qA,xv];
+If[dervRl=!={},
 {der1,der2}={der1,der2}/.dervRl//Together;
+];
 {pA,qA}={pA,qA};
 FFAlgRatFunEval[Tgraph,derNode1,{input},graphvars,-der1/qA];
 (*time=SessionTime[];*)
@@ -428,7 +433,7 @@ sol
 PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitive*)
 
 
