@@ -17,12 +17,12 @@ Print["Author: Christoph Dlapa"];*)
 (*SetOptions[EvaluationNotebook[],ShowGroupOpener->True]*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*Descriptions*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","PFSemiSimple","BFunctionsFromPF","GFunctionsFromA0"};
 
 
 (* ::Input::Initialization:: *)
@@ -146,6 +146,36 @@ PFSumMatMul[{mat1,mat2},{mat3,mat4},...,\"LaurentExpand\"->{eps,order}] laurent 
 
 
 (* ::Input::Initialization:: *)
+PFCanonicalize::usage="\
+PFCanonicalize[AMatrix,x,eps] attempts to transform the differential-equations matrix \"AMatrix\" to canonical form."
+
+
+(* ::Input::Initialization:: *)
+PFFindLO::usage="\
+PFFindLO[bs,polynomials,x] finds the leading orders of the solutions of the Picard-Fuchs equation given by the coefficients \"bs\". The singular points are given by the vanishing of each polynomial in \"x\" given in the List \"polynomials\"."
+
+
+(* ::Input::Initialization:: *)
+PFSolveDFactors::usage="\
+PFSolveDFactors[A0,x] finds the transformation to remove the diagonal elements of \"A0\" and returns additional information like square roots and non-polylogarithmic function definitions."
+
+
+(* ::Input::Initialization:: *)
+PFSemiSimple::usage="\
+PFSemiSimple[bs,x,{singularities,LOList}] returns the semi-simple part of the Wronskian matrix for the solutions of the Picard-Fuchs equation given by the coefficients \"bs\". The \"singularities\" and indicials \"LOList\" are needed to bootstrap the GT Matrix."
+
+
+(* ::Input::Initialization:: *)
+BFunctionsFromPF::usage="\
+BFunctionsFromPF[polynomials,nonPolyInfo,SquareRoots,x] determines all possible independent functions that have at most simple poles at the singular points given by the vanishing of the \"polynomials\"."
+
+
+(* ::Input::Initialization:: *)
+GFunctionsFromA0::usage="\
+GFunctionsFromA0[Adec0,x,BFunctions] determines neccessary G-functions needed to remove the A0-part of the differential equations."
+
+
+(* ::Input::Initialization:: *)
 PFc::badmatrix1 = "The argument must be a square matrix.";
 PFc::singmatrix = "The matrix is not invertible.";
 PFc::badlist="The first argument must be a list of length n.";
@@ -161,7 +191,9 @@ Begin["`Private`"]
 
 
 (* ::Input::Initialization:: *)
-(*x=Global`x;*)
+psi=Global`psi;
+G=Global`G;
+sqrt=Global`sqrt;
 
 
 (* ::Chapter:: *)
@@ -459,7 +491,7 @@ sol
 PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitive*)
 
 
@@ -512,7 +544,7 @@ out
 
 
 (* ::Input::Initialization:: *)
-FindPrimitive[in_,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,tst,ansatzEK,num,den,t,exp,order,sampleOrder,ansatzF,ansatz,a,BFunctions,KAnsatz,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ,denExtra,ansatzDerv,denDerv,scaleRl,denNoK,denKAnsatzNoK,fromSqrts,sqrtDervRl},
+FindPrimitive[in_,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,tst,ansatzEK,num,den,t,exp,order,sampleOrder,ansatzF,ansatz,a,BFunctions,KAnsatz,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ,denExtra,ansatzDerv,denDerv,scaleRl,denNoK,denKAnsatzNoK,fromSqrts,sqrtDervRl,denTemp,extraOrder},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindPrimitive];
 tst=in//Factor;
 If[PossibleZeroQ[tst],Return[0]];
@@ -537,13 +569,17 @@ exp=exp-Exponent[den/.scaleRl,t];
 BFunctions=Select[BFunctions,Exponent[#/.scaleRl,t]===exp&];
 BFunctions=Select[BFunctions,And@@Table[MemberQ[{#},fromSqrts[[ii1,1]],Infinity],{ii1,Length[fromSqrts]}]&];
 BFunctions=Select[BFunctions,SubsetQ[Join[ansatzEK,fromSqrts[[All,1]],{x}],Variables[#]]&];
-denExtra=PolynomialLCM[den,Sequence@@Denominator[Join[dervRls[[All,2]],BFunctions]]];
+denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]]];
+extraOrder=Select[FactorList[denTemp/den],MemberQ[{#},x,Infinity]&][[All,2]]-1//Total;
+den=denTemp;
+denExtra=PolynomialLCM[den,Sequence@@Denominator[BFunctions]];
+(*denExtra=PolynomialLCM[den,Sequence@@Denominator[Join[dervRls[[All,2]],BFunctions]]];*)
 denExtra=denExtra/den;
 
 order=FactorList[den denExtra];
 order=Times@@order[[All,1]];
 order=Exponent[order,x];
-order=Exponent[num,x]+1+order;
+order=Exponent[num,x]+1+order+extraOrder;
 
 scaleRl=Join[{x->t x},scaleRl];
 sampleOrder=FactorList[den denExtra];
@@ -835,7 +871,12 @@ ReduceSquareRoot[in_List,fromSqrtIn_,opt:OptionsPattern[]]:=ReduceSquareRoot[#,f
 ReduceSquareRoot[in_,fromSqrtIn_,OptionsPattern[]]:=Module[{opt,out,sqrtRedRl,fromSqrt,sq,sq2,exp,cs,sqList},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[ReduceSquareRoot];
 fromSqrt=fromSqrtIn;
-If[Head[fromSqrt]===List,fromSqrt=fromSqrt[[1]]];
+(*If[Head[fromSqrt]===List,fromSqrt=fromSqrt[[1]]];*)
+If[Head[fromSqrt]===List,
+out=in;
+Do[out=ReduceSquareRoot[out,fromSqrt[[ii1]],Sequence@@opt],{ii1,Length[fromSqrt]}];
+Return[out]
+];
 sq=fromSqrt[[1]];
 sq2=fromSqrt[[2,1]];
 If[FreeQ[{in},sq,Infinity],Return[in]];
@@ -862,7 +903,12 @@ SquareRootToNumerator[in_List,fromSqrtIn_,opt:OptionsPattern[]]:=SquareRootToNum
 SquareRootToNumerator[in_,fromSqrtIn_,OptionsPattern[]]:=Module[{opt,out,sqrtRedRl,num,den,denFacs,fromSqrt,sq,sq2,fac},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[SquareRootToNumerator];
 fromSqrt=fromSqrtIn;
-If[Head[fromSqrt]===List,fromSqrt=fromSqrt[[1]]];
+(*If[Head[fromSqrt]===List,fromSqrt=fromSqrt[[1]]];*)
+If[Head[fromSqrt]===List,
+out=in;
+Do[out=SquareRootToNumerator[out,fromSqrt[[ii1]],Sequence@@opt],{ii1,Length[fromSqrt]}];
+Return[out]
+];
 sq=fromSqrt[[1]];
 sq2=fromSqrt[[2,1]];
 If[FreeQ[{in},sq,Infinity],Return[in]];
@@ -1221,7 +1267,75 @@ Return[T0dec];
 
 
 (* ::Subsection::Closed:: *)
-(*3.1.3 PFFuchsify0*)
+(*3.1.3 PFSolveDFactors*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFSolveDFactors]:=DeleteDuplicates[Join[{},Options[PFFindLO],Options[PFSemiSimple]]];
+PFSolveDFactors[Ain_,x_,OptionsPattern[]]:=Module[{opt,A0,inds,out,nn,sqrts,fromSqrts,toSqrts,temp,bs,dervRl1,singsPF,LOList,Wss,GTsol1,ii1,allsqrts,allpsis,allsqrtsUnion,allWs,allpsisUnion},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSolveDFactors];
+A0=Ain;
+inds=A0//BlockIndices;
+If[Length[inds]>1,
+allpsis=allsqrts=allWs={};
+Do[temp=PFSolveDFactors[A0[[inds[[ii1]],inds[[ii1]]]],x,Sequence@@opt];
+allWs=Append[allWs,temp[[1]]];
+allsqrts=Append[allsqrts,temp[[2]]];
+allpsis=Append[allpsis,temp[[3]]];
+,{ii1,Length[inds]}];
+allsqrtsUnion=allsqrts[[All,All,2]]//Flatten//Union;
+allsqrtsUnion=Thread[Array[sqrt[#][x]&,Length[allsqrtsUnion]]->allsqrtsUnion];
+allpsisUnion=Transpose[{Range[Length[allpsis]],allpsis}];
+allpsisUnion=GatherBy[allpsisUnion,#[[2]]&][[All,All,1]];
+allpsisUnion=Position[allpsisUnion,#][[1,1]]&/@Range[Length[inds]];
+out=IdentityMatrix[Length[A0]];
+Do[out[[inds[[ii1]],inds[[ii1]]]]=allWs[[ii1]]/.
+Thread[allsqrts[[ii1,All,1]]->(allsqrts[[ii1,All,2]]/.(Reverse/@allsqrtsUnion))]/.
+{psi->psi[allpsisUnion[[ii1]]]};
+allpsis[[ii1]]=allpsis[[ii1]]/.{psi->psi[allpsisUnion[[ii1]]]};
+,{ii1,Length[inds]}];
+allpsisUnion=Flatten[allpsis[[Union[allpsisUnion]]],1];
+Return[{out,allsqrtsUnion,allpsisUnion}];
+];
+
+nn=Length[A0];
+If[nn==1,
+out=Integrate[A0,x]//Exp//FullSimplify;
+out=out/.{a_^b_Rational:>(temp=FactorList[a];
+temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@Select[temp,MemberQ[#,x,Infinity]&])};
+
+sqrts=Union[Cases[out,_^_Rational,Infinity]][[All,1]];
+sqrts=Select[Flatten[FactorList/@sqrts],MemberQ[{#},x,Infinity]&]//Union;
+fromSqrts=Thread[Array[sqrt[#][x]&,Length[sqrts]]->Sqrt[sqrts]];
+toSqrts=RuleDelayed@@@Table[sqrts[[ii1]]^a_Rational->sqrt[ii1][x]sqrts[[ii1]]^(a-1/2),{ii1,Length[sqrts]}];
+out=out/.toSqrts;
+Return[{out,fromSqrts,{}}];
+];
+
+If[A0[[1;;-2]]=!=IdentityMatrix[nn][[2;;-1]],
+Print["Error: not in derivative basis"];
+Return[$Failed]];
+
+bs=A0[[-1]];
+dervRl1={\!\(\*SuperscriptBox[\(psi[1]\), 
+TagBox[
+RowBox[{"(", "nn", ")"}],
+Derivative],
+MultilineFunction->None]\)[x]->Factor[Sum[bs[[ii1]]D[psi[1][x],{x,ii1-1}],{ii1,Length[bs]}]]};
+bs=Append[-bs,1];
+
+singsPF=PFdenominators[bs];
+singsPF=Append[singsPF,\[Infinity]];
+LOList=PFFindLO[bs,singsPF,x,Sequence@@FilterRules[opt,Options[PFFindLO]]];
+
+{Wss,GTsol1}=PFSemiSimple[bs,x,{singsPF,LOList},Sequence@@FilterRules[opt,Options[PFSemiSimple]]];
+
+Return[{Wss,{},{{Join[dervRl1,GTsol1],singsPF,LOList}}}];
+];
+
+
+(* ::Subsection::Closed:: *)
+(*3.1.4 PFFuchsify0*)
 
 
 (* ::Input::Initialization:: *)
@@ -1256,7 +1370,7 @@ out=out;
 
 
 (* ::Subsection::Closed:: *)
-(*3.1.4 RemoveRestA0*)
+(*3.1.5 RemoveRestA0*)
 
 
 (* ::Input::Initialization:: *)
@@ -1306,76 +1420,210 @@ If[!tst,Print["Warning: maximum iterations reached"]];
 ];
 
 
-(* ::Subsection::Closed:: *)
-(*3.1.4 EliminatePoleDependence (old)*)
-
-
-(* ::Input:: *)
-(*Options[EliminatePoleDependence]:=Union[{}];*)
-(*EliminatePoleDependence[A0_,x_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,out,nn,Atemp,Ttemp,t,eqs,ts,sola,inds0,TSort0,soltemp,inds1,TSort1},*)
-(*opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[EliminatePoleDependence];*)
-(*nn=Length[A0];*)
-(*inds0=BlockIndices[A0];*)
-(*TSort0=IdentityMatrix[nn][[Flatten[inds0]]]//Inverse;*)
-(*Atemp=Inverse[TSort0] . A0 . TSort0;*)
-(*Ttemp=Array[t,{nn,nn}];*)
-(*Ttemp=Ttemp/.{t[a_,a_]:>1}/.{t[a_,b_]:>0/;(b>a)};*)
-(*ts=Union[Cases[Ttemp,t[_,_],Infinity]];*)
-(*Atemp=Inverse[Ttemp] . Atemp . Ttemp;*)
-(*(*Global`tstout={eqs,ts};*)*)
-(*sola={};*)
-(*Do[*)
-(*soltemp=PFSampleSolve[Atemp[[ii1,ii2]],ts,Prepend[ansatzFunctions,x]];*)
-(*soltemp=Flatten[soltemp];*)
-(*sola=Join[sola,soltemp];*)
-(*sola[[All,2]]=sola[[All,2]]/.soltemp;*)
-(*Atemp=Atemp/.soltemp;*)
-(*,{ii2,nn},{ii1,ii2+1,nn}];*)
-(*(*If[sola==={},Print["no solution"];Return[$Failed]];*)*)
-(*out=Ttemp/.sola;*)
-(*out=out/.{t[_,_]->0};*)
-(*Atemp=Atemp/.{t[_,_]->0};*)
-(*inds1=BlockIndices[Atemp];*)
-(*TSort1=IdentityMatrix[nn][[Flatten[inds1]]]//Inverse;*)
-(*Atemp=Inverse[TSort1] . Atemp . TSort1;*)
-(*out=TSort0 . out . TSort1;*)
-(*{out,Atemp}*)
-(*];*)
+(* ::Section:: *)
+(*4.1 Non-polylog functions*)
 
 
 (* ::Subsection::Closed:: *)
-(*3.1.5 RemoveRestA0 (old)*)
+(*4.1.1 PFFindLO*)
 
 
-(* ::Input:: *)
-(*Options[RemoveRestA0]:=Union[{},DeleteCases[Options[PFFuchsify0],"BFunctions"->_]];*)
-(*RemoveRestA0[A_,x_,ep_,ansatzFunctions_,OptionsPattern[]]:=Module[{opt,out,nn,Atemp,leadEpOrder,Ttemp,ii1,inds0,TSort0},*)
-(*opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[RemoveRestA0];*)
-(*Atemp=A;*)
-(*nn=Length[Atemp];*)
-(*out=IdentityMatrix[nn];*)
-(*leadEpOrder=If[PossibleZeroQ[#],Infinity,If[Head[#]=!=SeriesData,0,#[[4]]/#[[6]]]]&/@Series[Flatten[Atemp],ep->0]//Min;*)
-(*Catch[Do[Ttemp=SeriesCoefficient[Atemp,{ep,0,ii1}];*)
-(*inds0=BlockIndices[Ttemp];*)
-(*TSort0=IdentityMatrix[nn][[Flatten[inds0]]]//Inverse;*)
-(*Ttemp=Inverse[TSort0] . Ttemp . TSort0;*)
-(*Ttemp=PFFuchsify0[Ttemp,x,ansatzFunctions,Sequence@@FilterRules[opt,DeleteCases[Options[PFFuchsify0],"BFunctions"->_]]];*)
-(*If[Ttemp===$Failed,Throw[Return[$Failed]]];*)
-(*Ttemp=ep^ii1 (Ttemp[[1]]-IdentityMatrix[nn])+IdentityMatrix[nn];*)
-(*Ttemp=TSort0 . Ttemp//Together;*)
-(*Atemp=PFTransform[Atemp,Ttemp,x];*)
-(*out=out . Ttemp;*)
-(*,{ii1,leadEpOrder,0}]];*)
-(*{out,Atemp}*)
-(*];*)
+(* ::Input::Initialization:: *)
+Options[PFFindLO]:=DeleteDuplicates[Join[{}]];
+PFFindLO[bs1_,singsPFIn_,x_,OptionsPattern[]]:=Module[{opt,LOList,temp,tempsing,dentst,c,ii1,ii2,toInfPF,f,y,a,LOinf,infPos,singsPF},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFindLO];
+singsPF=singsPFIn;
+infPos=Position[singsPF,\[Infinity]][[All,1]];
+If[infPos==={},
+infPos=False;
+singsPF=singsPF;
+,
+infPos=infPos[[1]];
+singsPF=Drop[singsPF,{infPos}];
+];
+
+LOList=Table[
+tempsing=singsPF[[ii2]];
+temp=tempsing^c Table[D[tempsing^-c,{x,ii1-1}],{ii1,Length[bs1]}] . bs1//Factor;
+dentst=FactorList[Denominator[temp]];
+If[dentst[[Position[dentst[[All,1]],tempsing][[1,1]],2]]=!=(Length[bs1]-1),Print["error ",ii2]];
+temp=PolynomialRemainder[Numerator[temp],tempsing,x];
+Solve[CoefficientList[temp,x]==0,c][[All,1,2]]
+,{ii2,Length[singsPF]}];
+
+If[infPos=!=False,
+toInfPF={f[y]};
+Do[toInfPF=Append[toInfPF,D[1/y,y]^-1 D[toInfPF[[-1]],y]],Length[bs1]-1];
+toInfPF=toInfPF . {a[1],a[2],a[3]};
+toInfPF=Coefficient[toInfPF,#]&/@Array[D[f[y],{y,#-1}]&,Length[bs1]];
+toInfPF=toInfPF/.{a[b_]:>bs1[[b]]}/.{x->1/y};
+toInfPF=toInfPF/toInfPF[[-1]]//Factor;
+
+tempsing=y;
+temp=tempsing^c Table[D[tempsing^-c,{y,ii1-1}],{ii1,Length[toInfPF]}] . toInfPF//Factor;
+dentst=FactorList[Denominator[temp]];
+If[dentst[[Position[dentst[[All,1]],tempsing][[1,1]],2]]=!=(Length[toInfPF]-1),Print["error ",ii2]];
+temp=PolynomialRemainder[Numerator[temp],tempsing,y];
+LOinf=Solve[CoefficientList[temp,y]==0,c][[All,1,2]];
+
+LOList=Insert[LOList,LOinf,infPos];
+];
+
+LOList
+];
+
+
+(* ::Subsection::Closed:: *)
+(*4.1.2 PFSemiSimple*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFSemiSimple]:=DeleteDuplicates[Join[{},Options[FindGTSolution]]];
+PFSemiSimple[bs1_,x_,{singsPF_,LOList_},OptionsPattern[]]:=Module[{opt,GTsol1,nt,WM,Wu,a,as,WssF,Wss},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSemiSimple];
+
+nt=Length[bs1]-1;
+GTsol1=FindGTSolution[bs1,x,{singsPF,LOList},Sequence@@FilterRules[opt,Options[FindGTSolution]]];
+
+WM=Array[psi[#][x]&,nt];
+WM=Table[D[WM,{x,ii1-1}],{ii1,nt}];
+Wu=Array[a,{nt,nt}]/.{a[b_,b_]:>1}/.{a[b_,c_]:>0/;(b>c)};
+as=Union[Cases[Wu,a[_,_],Infinity]];
+WssF=WM . Inverse[Wu]//Simplify//Factor;
+{Wu,WssF}={Wu,WssF}/.Solve[UpperTriangularize[WssF,1]==0,as][[1]];
+Wss=WssF/.GTsol1//Factor;
+GTsol1=Cases[GTsol1,\!\(\*SuperscriptBox[\(psi[1]\), 
+TagBox[
+RowBox[{"(", "_", ")"}],
+Derivative],
+MultilineFunction->None]\)[x]->_];
+{Wss,GTsol1}
+];
+
+
+(* ::Subsection::Closed:: *)
+(*4.1.3 FindGTSolution*)
+
+
+(* ::Input::Initialization:: *)
+Options[FindGTSolution]:=DeleteDuplicates[Join[{}]];
+FindGTSolution[bs1_,x_,singsInfo_,OptionsPattern[]]:=Module[{opt,nt,WM,xorder,psiExp,f,tst,Sig,ii1,GTM,Z,expPoint,expStartOrder,a,ZAnsatz,as,eqsZ,sola,ZFix,GT,GTsol1,singsPF,LOList,infPos,LOinf},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindGTSolution];
+
+nt=Length[bs1]-1;
+{singsPF,LOList}=singsInfo;
+infPos=Position[singsPF,\[Infinity],1][[1,1]];
+LOinf=LOList[[infPos]];
+LOList=Drop[LOList,{infPos}];
+singsPF=Drop[singsPF,{infPos}];
+
+WM=Array[psi[#][x]&,nt];
+WM=Table[D[WM,{x,ii1-1}],{ii1,nt}];
+
+expPoint=Position[Length/@Union/@LOList[[1;;-2]],1][[All,1]];
+expPoint=Select[singsPF[[expPoint]],Exponent[#,x]==1&];
+expPoint=SortBy[expPoint,LeafCount][[1]];
+expStartOrder=-LOList[[Position[singsPF,expPoint,{1}][[1,1]],1]];
+expPoint=Solve[expPoint==0,x][[1,1,2]];
+
+xorder=5;
+psiExp=Sum[bs1[[ii1]]D[f[x],{x,ii1-1}],{ii1,Length[bs1]}];
+psiExp=AsymptoticDSolveValue[psiExp==0,f[x],{x,expPoint,expStartOrder+xorder+1+Length[bs1]}]/.{C[a_]:>IdentityMatrix[Length[bs1]-1][[a]]};
+tst=Exponent[#,Log[x-expPoint]]&/@psiExp;
+If[tst=!=(Range[Length[bs1]-1]-1),Print["error"]];
+psiExp=Series[psiExp,{x,expPoint,expStartOrder+xorder+Length[bs1]}];
+psiExp={psiExp};
+Do[psiExp=Append[psiExp,D[psiExp[[-1]],x]],Length[bs1]-2];
+psiExp=Thread[Flatten[WM]->Flatten[psiExp]];
+
+Sig=Reverse/@DiagonalMatrix[Table[(-1)^(ii1-1),{ii1,Length[WM]}]];
+
+GTM=WM . Sig . Transpose[WM];
+Z=GTM/.psiExp//Simplify;
+
+ZAnsatz=Table[singsPF[[ii1]]^(Ceiling[Max[-LOList[[ii1]]]]-1),{ii1,Length[singsPF]}];
+ZAnsatz=Times@@ZAnsatz;
+ZAnsatz=PFpolyAnsatz[x,Series[ZAnsatz,{x,Infinity,0}][[4]]+Min[LOinf],a]ZAnsatz;
+ZAnsatz=Table[If[Z[[ii1,ii2]]===0,0,ZAnsatz/.{a->a[ii1,ii2]}],{ii1,Length[Z]},{ii2,Length[Z]}];
+as=Union[Cases[{ZAnsatz},a[__],Infinity]];
+
+eqsZ=ZAnsatz-Z;
+eqsZ=If[Head[#]===SeriesData,#[[3]],#]&/@Flatten[eqsZ];
+sola=Solve[eqsZ==0,as];
+ZFix=ZAnsatz/.sola[[1]];
+GT=GTM-ZFix;
+
+GTsol1=Solve[GT==0,Derivative[1][psi[nt]][x]][[1]]//Factor;
+
+GTsol1
+];
+
+
+(* ::Subsection::Closed:: *)
+(*4.1.4 BFunctionsFromPF*)
+
+
+(* ::Input::Initialization:: *)
+Options[BFunctionsFromPF]:=DeleteDuplicates[Join[{}]];
+BFunctionsFromPF[singsAll_,LOListAll_,fromSqrts_,x_,OptionsPattern[]]:=Module[{opt,BFunctions,temp,singsPF,LOList,exp,expInf,LOinf,inftst,BFunctionsF,infPos,y,ii1,ii2,ii3},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[BFunctionsFromPF];
+(*only one elliptic curve for now*)
+LOList=LOListAll[[1]];
+
+singsPF=singsAll;
+infPos=Position[singsPF,\[Infinity],1][[1,1]];
+LOinf=LOList[[infPos]];
+LOList=Drop[LOList,{infPos}];
+singsPF=Drop[singsPF,{infPos}];
+LOList=Max/@LOList;
+LOinf=Max[LOinf];
+
+BFunctions=Table[(*temp=Table[singsPF[[ii1]]^(Ceiling[ii3 If[ii3<0,Min[LOList[[ii1]]],Max[LOList[[ii1]]]]]-1),{ii1,Length[sings]}];*)
+temp=Table[singsPF[[ii1]]^(Ceiling[ii3 Max[LOList[[ii1]]]]-1),{ii1,Length[singsPF]}];
+temp=Times@@temp;
+exp=Exponent[Denominator[temp],x]-Exponent[Numerator[temp],x];
+(*expInf=-If[ii3<0,Min[LOinf],Max[LOinf]];*)
+expInf=-Max[LOinf];
+(*exp=Min[exp,exp+ii3 expInf];*)
+exp=exp+Floor[ii3 expInf];
+temp=Table[x^(ii2-1) temp,{ii2,exp}];
+temp=temp psi[1][1][x]^ii3;
+inftst=D[1/y,y]temp/.{psi[1][1][x]->y^expInf}/.{x->1/y};
+inftst=Series[inftst+O[y],{y,0,-1}];
+inftst=inftst-y^-1 SeriesCoefficient[inftst,{y,0,-1}];
+inftst=PossibleZeroQ/@Normal[inftst];
+If[!(And@@inftst),Print["error ",ii3]];
+temp
+,{ii3,-2,2}];
+If[(PFfindIndependentFunctions[#,{psi[1][1][x],x}]&/@BFunctions)=!=BFunctions,Print["BFunctions not independent"]];
+BFunctionsF=Flatten[BFunctions];
+BFunctionsF=KroneckerProduct[Times@@@Subsets[fromSqrts[[All,1]]],BFunctionsF];
+BFunctionsF=Flatten[BFunctionsF];
+BFunctionsF
+];
+
+
+(* ::Subsection:: *)
+(*4.1.5 GFunctionsFromA0*)
+
+
+(* ::Input::Initialization:: *)
+Options[GFunctionsFromA0]:=DeleteDuplicates[Join[{},Options[FindPrimitive]]];
+GFunctionsFromA0[Adec0_,x_,BFunctions_,OptionsPattern[]]:=Module[{opt,out},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[GFunctionsFromA0];
+(*only one elliptic curve for now*)
+out=Adec0;
+
+out
+];
 
 
 (* ::Section:: *)
-(*4.1 Higher-order terms*)
+(*5.1 Higher-order terms*)
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.1 RemoveSubLeading*)
+(*5.1.1 RemoveSubLeading*)
 
 
 (* ::Input::Initialization:: *)
@@ -1397,7 +1645,6 @@ MessagePrintTime[verb>0,"Integrating..."];
 (*TCs=FindPrimitive[ACs,x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]];*)
 TCs=FindPrimitive[ACs,x,BFunctions,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 TimePrint[verb>0];
-Global`tstout1={ACs,TCs};
 If[TCs===$Failed,Return[$Failed]];
 Ac=ACs-(D[TCs,x]/.dervRls)//Factor;
 ACs=ACs-Ac;
@@ -1474,6 +1721,49 @@ TCan=Sum[ep^k TCs[[k+1]],{k,0,Length[TCs]-1}]/.termCheck[[1]]/.termCheck2[[1]];
 TCan=TCan/.{c[__]->0};
 TCan=TCan//Factor;
 TCan
+];
+
+
+(* ::Section:: *)
+(*6.1 Combined functions*)
+
+
+(* ::Subsection:: *)
+(*6.1.1 PFCanonicalize*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFCanonicalize]:=DeleteDuplicates[DeleteCases[Join[{},Options[PFdecoupleA0],Options[PFTransform],Options[PFSolveFactors],Options[BFunctionsFromPF],Options[GFunctionsFromA0]],("SquareRoots"->_)|("DerivativeRules"->_)|("Functions"->_)]];
+PFCanonicalize[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,Atstx0,T0dec,A0dec,T0Norm,fromSqrts,nonPolInfo,Adec,dervRls,BFunctions,singsAll,ii1,LOListAll,temp,tempP,Adec0,functions},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCanonicalize];
+Atstx=Ain;
+Atstx0=Atstx/.ep->0//Factor;
+T0dec=PFdecoupleA0[Atstx0,x,Sequence@@FilterRules[opt,Options[PFdecoupleA0]]];
+A0dec=PFTransform[Atstx0,T0dec,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
+{T0Norm,fromSqrts,nonPolInfo}=PFSolveDFactors[A0dec,x,Sequence@@FilterRules[opt,Options[PFSolveFactors]]];
+T0Norm=T0dec . T0Norm//Together;
+dervRls=Join@@nonPolInfo[[All,1]];
+Adec=PFTransform[Atstx,T0Norm,x,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[PFTransform]]];
+
+singsAll=PFdenominators[PFdenominators[Adec,x,ep]^-1];
+singsAll=Append[singsAll,\[Infinity]];
+(*merge singular points*)
+LOListAll=Table[
+tempP=Position[singsAll,#][[1,1]]&/@nonPolInfo[[ii1,2]];
+temp=ConstantArray[0,Length[singsAll]];
+temp[[tempP]]=nonPolInfo[[ii1,3]];
+temp
+,{ii1,Length[nonPolInfo]}];
+
+Adec0=Adec/.{ep->0}//Factor;
+
+BFunctions=BFunctionsFromPF[singsAll,LOListAll,fromSqrts,x,Sequence@@FilterRules[opt,Options[BFunctionsFromPF]]];
+
+functions=Variables[dervRls[[All,2]]];
+temp=GFunctionsFromA0[Adec0,x,BFunctions,"Functions"->functions,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[GFunctionsFromA0]]];
+(*{BFunctionsGF,functionsG,dervRlsG}=temp;*)
+
+{Adec,BFunctions,fromSqrts,dervRls,LOListAll,temp}
 ];
 
 
