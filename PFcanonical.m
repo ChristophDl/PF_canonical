@@ -1272,13 +1272,13 @@ Return[T0dec];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.1.3 PFSolveDFactors*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFSolveDFactors]:=DeleteDuplicates[Join[{},Options[PFFindLO],Options[PFSemiSimple]]];
-PFSolveDFactors[Ain_,x_,OptionsPattern[]]:=Module[{opt,A0,inds,out,nn,sqrts,fromSqrts,toSqrts,temp,bs,dervRl1,singsPF,LOList,Wss,GTsol1,ii1,allsqrts,allpsis,allsqrtsUnion,allWs,allpsisUnion},
+PFSolveDFactors[Ain_,x_,OptionsPattern[]]:=Module[{opt,A0,inds,out,nn,sqrts,fromSqrts,toSqrts,temp,bs,dervRl1,singsPF,LOList,Wss,GTsol1,ii1,allsqrts,allpsis,allsqrtsUnion,allWs,allpsisUnion,diffPower,bsNorm},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSolveDFactors];
 A0=Ain;
 inds=A0//BlockIndices;
@@ -1323,19 +1323,30 @@ Print["Error: not in derivative basis"];
 Return[$Failed]];
 
 bs=A0[[-1]];
-dervRl1={\!\(\*SuperscriptBox[\(psi[1]\), 
-TagBox[
-RowBox[{"(", "nn", ")"}],
-Derivative],
-MultilineFunction->None]\)[x]->Factor[Sum[bs[[ii1]]D[psi[1][x],{x,ii1-1}],{ii1,Length[bs]}]]};
 bs=Append[-bs,1];
 
 singsPF=PFdenominators[bs];
 singsPF=Append[singsPF,\[Infinity]];
 LOList=PFFindLO[bs,singsPF,x,Sequence@@FilterRules[opt,Options[PFFindLO]]];
 
-(*normalizing so there are no finite poles in psi*)
+(*normalizing so the finite powers are all either 0 or -1/2*)
+diffPower=Ceiling/@Max/@LOList;
+diffPower[[-1]]=0;
+LOList=LOList-diffPower;
+LOList[[-1]]=LOList[[-1]]+Exponent[singsPF,x] . diffPower;
 
+bsNorm={psi[1][x](Times@@(singsPF[[1;;-2]]^-diffPower[[1;;-2]]))};
+Do[bsNorm=Append[bsNorm,D[bsNorm[[-1]],x]],Length[bs]-1];
+bsNorm=bsNorm . bs;
+bsNorm=Table[Coefficient[bsNorm,D[psi[1][x],{x,ii1-1}]],{ii1,Length[bs]}];
+bsNorm=bsNorm/bsNorm[[-1]]//Factor;
+bs=bsNorm;
+
+dervRl1={\!\(\*SuperscriptBox[\(psi[1]\), 
+TagBox[
+RowBox[{"(", "nn", ")"}],
+Derivative],
+MultilineFunction->None]\)[x]->Factor[Sum[-bs[[ii1]]D[psi[1][x],{x,ii1-1}],{ii1,Length[bs]-1}]]};
 
 {Wss,GTsol1}=PFSemiSimple[bs,x,{singsPF,LOList},Sequence@@FilterRules[opt,Options[PFSemiSimple]]];
 
@@ -1568,13 +1579,13 @@ GTsol1
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.4 BFunctionsFromPF*)
 
 
 (* ::Input::Initialization:: *)
-Options[BFunctionsFromPF]:=DeleteDuplicates[Join[{},"SquareRoots"->{}]];
-BFunctionsFromPF[x_,{singsAll_,LOListAll_},OptionsPattern[]]:=Module[{opt,BFunctions,temp,singsPF,LOList,exp,expInf,LOinf,inftst,BFunctionsF,infPos,y,ii1,ii2,ii3,fromSqrts},
+Options[BFunctionsFromPF]:=DeleteDuplicates[Join[{"SquareRoots"->{}}]];
+BFunctionsFromPF[x_,{singsAll_,LOListAll_},OptionsPattern[]]:=Module[{opt,BFunctions,temp,singsPF,LOList,exp,expInf,LOinf,inftst,BFunctionsF,infPos,y,ii1,ii2,ii3,fromSqrts,simpleSing,sqrtPos,exp2},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[BFunctionsFromPF];
 (*only one elliptic curve for now*)
 fromSqrts=OptionValue["SquareRoots"];
@@ -1588,15 +1599,21 @@ singsPF=Drop[singsPF,{infPos}];
 LOList=Max/@LOList;
 LOinf=Max[LOinf];
 
-BFunctions=Table[(*temp=Table[singsPF[[ii1]]^(Ceiling[ii3 If[ii3<0,Min[LOList[[ii1]]],Max[LOList[[ii1]]]]]-1),{ii1,Length[sings]}];*)
+simpleSing=SortBy[singsPF,LeafCount][[1]];
+
+BFunctions=Table[
 temp=Table[singsPF[[ii1]]^(Ceiling[ii3 Max[LOList[[ii1]]]]-1),{ii1,Length[singsPF]}];
-temp=Times@@temp;
+(*temp=Times@@temp;*)
 exp=Exponent[Denominator[temp],x]-Exponent[Numerator[temp],x];
-(*expInf=-If[ii3<0,Min[LOinf],Max[LOinf]];*)
 expInf=-Max[LOinf];
-(*exp=Min[exp,exp+ii3 expInf];*)
 exp=exp+Floor[ii3 expInf];
-temp=Table[x^(ii2-1) temp,{ii2,exp}];
+sqrtPos=Position[(#<1)&/@exp,True][[All,1]];
+exp[[sqrtPos]]=exp[[sqrtPos]]+Exponent[simpleSing,x];
+temp[[sqrtPos]]=temp[[sqrtPos]]/simpleSing;
+exp2=Exponent[Denominator[temp],x]-Exponent[Numerator[temp],x];
+exp=Table[Min[exp[[ii1]],exp2[[ii1]]],{ii1,Length[exp]}];
+temp=Table[x^(ii2-1) temp[[ii1]],{ii1,Length[exp]},{ii2,exp[[ii1]]}]//Flatten;
+temp=Join[temp,Table[x^(ii2-1),{ii2,Floor[ii3 expInf]}]];
 temp=temp psi[1][1][x]^ii3;
 inftst=D[1/y,y]temp/.{psi[1][1][x]->y^expInf}/.{x->1/y};
 inftst=Series[inftst+O[y],{y,0,-1}];
@@ -1611,6 +1628,51 @@ BFunctionsF=KroneckerProduct[Times@@@Subsets[fromSqrts[[All,1]]],BFunctionsF];
 BFunctionsF=Flatten[BFunctionsF];
 BFunctionsF
 ];
+
+
+(* ::Subsection::Closed:: *)
+(*4.1.4 BFunctionsFromPF (old)*)
+
+
+(* ::Input:: *)
+(*Options[BFunctionsFromPF]:=DeleteDuplicates[Join[{"SquareRoots"->{}}]];*)
+(*BFunctionsFromPF[x_,{singsAll_,LOListAll_},OptionsPattern[]]:=Module[{opt,BFunctions,temp,singsPF,LOList,exp,expInf,LOinf,inftst,BFunctionsF,infPos,y,ii1,ii2,ii3,fromSqrts},*)
+(*opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[BFunctionsFromPF];*)
+(*(*only one elliptic curve for now*)*)
+(*fromSqrts=OptionValue["SquareRoots"];*)
+(*LOList=LOListAll[[1]];*)
+(**)
+(*singsPF=singsAll;*)
+(*infPos=Position[singsPF,\[Infinity],1][[1,1]];*)
+(*LOinf=LOList[[infPos]];*)
+(*LOList=Drop[LOList,{infPos}];*)
+(*singsPF=Drop[singsPF,{infPos}];*)
+(*LOList=Max/@LOList;*)
+(*LOinf=Max[LOinf];*)
+(**)
+(*BFunctions=Table[(*temp=Table[singsPF[[ii1]]^(Ceiling[ii3 If[ii3<0,Min[LOList[[ii1]]],Max[LOList[[ii1]]]]]-1),{ii1,Length[sings]}];*)*)
+(*temp=Table[singsPF[[ii1]]^(Ceiling[ii3 Max[LOList[[ii1]]]]-1),{ii1,Length[singsPF]}];*)
+(*temp=Times@@temp;*)
+(*exp=Exponent[Denominator[temp],x]-Exponent[Numerator[temp],x];*)
+(*(*expInf=-If[ii3<0,Min[LOinf],Max[LOinf]];*)*)
+(*expInf=-Max[LOinf];*)
+(*(*exp=Min[exp,exp+ii3 expInf];*)*)
+(*exp=exp+Floor[ii3 expInf];*)
+(*temp=Table[x^(ii2-1) temp,{ii2,exp}];*)
+(*temp=temp psi[1][1][x]^ii3;*)
+(*inftst=D[1/y,y]temp/.{psi[1][1][x]->y^expInf}/.{x->1/y};*)
+(*inftst=Series[inftst+O[y],{y,0,-1}];*)
+(*inftst=inftst-y^-1 SeriesCoefficient[inftst,{y,0,-1}];*)
+(*inftst=PossibleZeroQ/@Normal[inftst];*)
+(*If[!(And@@inftst),Print["error ",ii3]];*)
+(*temp*)
+(*,{ii3,-2,2}];*)
+(*If[(PFfindIndependentFunctions[#,{psi[1][1][x],x}]&/@BFunctions)=!=BFunctions,Print["BFunctions not independent"]];*)
+(*BFunctionsF=Flatten[BFunctions];*)
+(*BFunctionsF=KroneckerProduct[Times@@@Subsets[fromSqrts[[All,1]]],BFunctionsF];*)
+(*BFunctionsF=Flatten[BFunctionsF];*)
+(*BFunctionsF*)
+(*];*)
 
 
 (* ::Subsection::Closed:: *)
