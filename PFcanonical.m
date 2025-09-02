@@ -1272,7 +1272,7 @@ Return[T0dec];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.1.3 PFSolveDFactors*)
 
 
@@ -1333,6 +1333,9 @@ bs=Append[-bs,1];
 singsPF=PFdenominators[bs];
 singsPF=Append[singsPF,\[Infinity]];
 LOList=PFFindLO[bs,singsPF,x,Sequence@@FilterRules[opt,Options[PFFindLO]]];
+
+(*normalizing so there are no finite poles in psi*)
+
 
 {Wss,GTsol1}=PFSemiSimple[bs,x,{singsPF,LOList},Sequence@@FilterRules[opt,Options[PFSemiSimple]]];
 
@@ -1610,7 +1613,7 @@ BFunctionsF
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.5 GFunctionsFromA0*)
 
 
@@ -1637,7 +1640,7 @@ tempI
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6 DefinePoleFreeG*)
 
 
