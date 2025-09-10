@@ -383,12 +383,16 @@ ceqs=Collect[ceqs,c[_],Together];
 ceqs=Thread[DeleteCases[ceqs,0]==0];
 (*csol=Quiet[Solve[ceqs,cs][[1]],{Solve::svars}];*)
 csol=FFSparseSolve[ceqs,cs//Reverse,Sequence@@FilterRules[opt,Options[FFSparseSolve]]];
+If[csol===FFImpossible,Print["no solution"];Return[$Failed]];
+If[csol===FFMissingPrimes,Print["Try increasing MaxPrimes"];Return[$Failed]];
 ws=cs/.c->w;
 weqs=Coefficient[cs . ws/.csol,#]&/@cs;
 weqs=Collect[weqs,w[_],Together];
 weqs=Thread[DeleteCases[weqs,0]==0];
 (*wsol=Quiet[Solve[weqs,ws],{Solve::svars}][[1]];*)
 wsol=FFSparseSolve[weqs,ws//Reverse,Sequence@@FilterRules[opt,Options[FFSparseSolve]]];
+If[wsol===FFImpossible,Print["no solution"];Return[$Failed]];
+If[wsol===FFMissingPrimes,Print["Try increasing MaxPrimes"];Return[$Failed]];
 (*wind=UCases[ws/.wsol,w[_]][[All,1]];*)
 wsol
 ];
@@ -476,6 +480,7 @@ sol={},
 If[ffQ,
 sol=FFSparseSolve[eqN,solvars,Sequence@@FilterRules[opt,Options[FFSparseSolve]]];
 If[sol===FFImpossible,Return[{}]];
+If[sol===FFMissingPrimes,Print["Increase MaxPrimes"];Return[{}]];
 If[sol===$Failed,Return[$Failed]];
 sol={sol}/.{i->I};
 ,
@@ -760,6 +765,9 @@ FFParallelReconstructUnivariate[outgraph,outvars, Sequence@@FilterRules[{opt}, O
 FFReconstructFunction[outgraph,outvars, Sequence@@FilterRules[{opt}, Options[FFReconstructFunction]]]
 ]
              ];
+If[res===$Failed,Print["reconstruction failed"];FFDeleteGraph[graph];Return[$Failed]];
+If[res===FFMissingPrimes,Print["Try increasing MaxPrimes"];
+FFDeleteGraph[graph];Return[$Failed]];
 If[LEQ,
 res=FFLaurentSol[res,eps,laurentlearn];
 ];
@@ -854,6 +862,9 @@ FFParallelReconstructUnivariate[outgraph,outvars, Sequence@@FilterRules[{opt}, O
 FFReconstructFunction[outgraph,outvars, Sequence@@FilterRules[{opt}, Options[FFReconstructFunction]]]
 ]
              ];
+If[res===$Failed,Print["reconstruction failed"];FFDeleteGraph[graph];Return[$Failed]];
+If[res===FFMissingPrimes,Print["Try increasing MaxPrimes"];
+FFDeleteGraph[graph];Return[$Failed]];
 If[LEQ,
 res=FFLaurentSol[res,eps,laurentlearn];
 ];
@@ -1281,7 +1292,7 @@ Return[T0dec];
 
 (* ::Input::Initialization:: *)
 Options[PFSolveDFactors]:=DeleteDuplicates[Join[{},Options[PFFindLO],Options[PFSemiSimple]]];
-PFSolveDFactors[Ain_,x_,OptionsPattern[]]:=Module[{opt,A0,inds,out,nn,sqrts,fromSqrts,toSqrts,temp,bs,dervRl1,singsPF,LOList,Wss,GTsol1,ii1,allsqrts,allpsis,allsqrtsUnion,allWs,allpsisUnion,diffPower,bsNorm},
+PFSolveDFactors[Ain_,x_,OptionsPattern[]]:=Module[{opt,A0,inds,out,nn,sqrts,fromSqrts,toSqrts,temp,bs,dervRl1,singsPF,LOList,Wss,GTsol1,ii1,allsqrts,allpsis,allsqrtsUnion,allWs,allpsisUnion,diffPower,bsNorm,triv},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSolveDFactors];
 A0=Ain;
 inds=A0//BlockIndices;
@@ -1295,6 +1306,8 @@ allpsis=Append[allpsis,temp[[3]]];
 allsqrtsUnion=allsqrts[[All,All,2]]//Flatten//Union;
 allsqrtsUnion=Thread[Array[sqrt[#][x]&,Length[allsqrtsUnion]]->allsqrtsUnion];
 allpsisUnion=Transpose[{Range[Length[allpsis]],allpsis}];
+triv=Cases[allpsisUnion,{_Integer,{}}];
+allpsisUnion=Join[SortBy[Complement[allpsisUnion,triv],LeafCount],triv];
 allpsisUnion=GatherBy[allpsisUnion,#[[2]]&][[All,All,1]];
 allpsisUnion=Position[allpsisUnion,#][[1,1]]&/@Range[Length[inds]];
 out=IdentityMatrix[Length[A0]];
@@ -1569,7 +1582,7 @@ GTsol1
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.4 BFunctionsFromPF*)
 
 
@@ -1875,7 +1888,7 @@ addITotal=sqrtsFac G[1][x]+addITotal//Factor;
 (*5.1 Higher-order terms*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*5.1.1 RemoveSubLeading*)
 
 
@@ -1913,17 +1926,18 @@ TCscs=TCscs//Together;
 (*Ancs=Table[Ac . TCscs[[ii1,k-1+1]]-TCscs[[ii1,k-1+1]] . Ac+Sum[ACs[[n]] . TCscs[[ii1,k-n+1]],{n,1,k}],{ii1,Length[TCscs]}];*)
 
 Ancs=Table[
-PFSumMatMul@@Join[{{Ac , TCscs[[ii1,k-1+1]]},{TCscs[[ii1,k-1+1]] , -Ac}},Table[{ACs[[n]] , TCscs[[ii1,k-n+1]]},{n,1,k}]]
+PFSumMatMul[Sequence@@Join[{{Ac , TCscs[[ii1,k-1+1]]},{TCscs[[ii1,k-1+1]] , -Ac}},Table[{ACs[[n]] , TCscs[[ii1,k-n+1]]},{n,1,k}]],
+Sequence@@FilterRules[opt,Options[PFSumMatMul]]]
 ,{ii1,Length[TCscs]}];
 
 (*An=Ac . TCs[[k-1+1]]-TCs[[k-1+1]] . Ac+Sum[ACs[[n]] . TCs[[k-n+1]],{n,1,k}];*)
 If[fromSqrts=!={},
-Do[Ancs=ReduceSquareRoot[Ancs,fromSqrts[[ii1]]],{ii1,Length[fromSqrts]}];
+Do[Ancs=ReduceSquareRoot[Ancs,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Options[ReduceSquareRoot]]],{ii1,Length[fromSqrts]}];
 ];
 An=Append[cs,1] . Ancs;
 
 MessagePrintTime[verb>0,"Checking if series terminates..."];
-termCheck=PFSampleSolve[Flatten[An],cs,Join[{x},ansatzFunctions,fromSqrts[[All,1]]]];
+termCheck=PFSampleSolve[Flatten[An],cs,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],Sequence@@FilterRules[opt,Options[PFSampleSolve]]];
 TimePrint[verb>0];
 (*If[Length[termCheck]>0,
 Print["Done at ",k];Break[]];*)
@@ -1936,16 +1950,16 @@ TCsCheckcs=Append[Coefficient[TCsCheck,#]&/@cs,TCsCheck/.{c[_,_,_]->0}];
 TCsCheckcs=TCsCheckcs//Together;
 (*Anpcs=Table[Sum[ACs[[n]] . TCsCheckcs[[ii1,k+1-n+1]],{n,1,k+1}],{ii1,Length[TCsCheckcs]}];*)
 Anpcs=Table[
-PFSumMatMul@@Table[{ACs[[n]] , TCsCheckcs[[ii1,k+1-n+1]]},{n,1,k+1}]
+PFSumMatMul[Sequence@@Table[{ACs[[n]] , TCsCheckcs[[ii1,k+1-n+1]]},{n,1,k+1}],Sequence@@FilterRules[opt,Options[PFSumMatMul]]]
 ,{ii1,Length[TCsCheckcs]}];
 (*Anp1=Sum[ACs[[n]] . TCsCheck[[k+1-n+1]],{n,1,k+1}];*)
 
 If[fromSqrts=!={},
-Do[Anpcs=ReduceSquareRoot[Anpcs,fromSqrts[[ii1]]],{ii1,Length[fromSqrts]}];
+Do[Anpcs=ReduceSquareRoot[Anpcs,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Options[ReduceSquareRoot]]],{ii1,Length[fromSqrts]}];
 ];
 Anp1=Append[cs,1] . Anpcs;
 
-termCheck2=PFSampleSolve[Flatten[Anp1],cs,Join[{x},ansatzFunctions,fromSqrts[[All,1]]]];
+termCheck2=PFSampleSolve[Flatten[Anp1],cs,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],Sequence@@FilterRules[opt,Options[PFSampleSolve]]];
 TimePrint[verb>0];
 If[termCheck2===$Failed,Throw[Return[$Failed]]];
 If[Length[termCheck2]>0,
@@ -1961,7 +1975,7 @@ If[eqcs===$Failed,Throw[Return[$Failed]]];
 eqcs=Append[cs,1] . eqcs;
 eqlcs=An-(D[eqcs,x]/.dervRls);
 MessagePrintTime[verb>0,"Removing simple poles..."];
-csol=PFSampleSolve[Flatten[eqlcs],cs//Reverse,Join[{x},ansatzFunctions,fromSqrts[[All,1]]]];
+csol=PFSampleSolve[Flatten[eqlcs],cs//Reverse,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],Sequence@@FilterRules[opt,Options[PFSampleSolve]]];
 TimePrint[verb>0];
 If[csol===$Failed,Throw[Return[$Failed]]];
 If[csol==={},Print["Error: Cannot remove simple poles"];(*Global`tstout={eqlcs,cs,fromSqrts,BFunctions};*)Throw[Return[$Failed]],csol=csol[[1]]];
