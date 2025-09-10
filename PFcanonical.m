@@ -1569,48 +1569,67 @@ GTsol1
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.4 BFunctionsFromPF*)
 
 
 (* ::Input::Initialization:: *)
 Options[BFunctionsFromPF]:=DeleteDuplicates[Join[{"SquareRoots"->{}}]];
-BFunctionsFromPF[x_,{singsAll_,LOListAll_},OptionsPattern[]]:=Module[{opt,BFunctions,temp,singsPF,LOList,exp,expInf,LOinf,inftst,BFunctionsF,infPos,y,ii1,ii2,ii3,fromSqrts},
+BFunctionsFromPF[x_,{singsAll_,LOListAll_},OptionsPattern[]]:=Module[{opt,BFunctions,temp,singsPF,LOList,exp,expInf,LOinf,inftst,BFunctionsF,infPos,y,ii1,ii2,ii3,fromSqrts,iterList,LOListSqrts,sqrtsPos,LOinfSqrts,allFunctionCombos,LOListCombined,funsCombined,LOinfCombined},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[BFunctionsFromPF];
 (*only one elliptic curve for now*)
 fromSqrts=OptionValue["SquareRoots"];
-LOList=LOListAll[[1]];
+LOList=LOListAll;
 
 singsPF=singsAll;
 infPos=Position[singsPF,\[Infinity],1][[1,1]];
-LOinf=LOList[[infPos]];
-LOList=Drop[LOList,{infPos}];
+LOinf=LOList[[All,infPos]];
+LOList=Drop[#,{infPos}]&/@LOList;
 singsPF=Drop[singsPF,{infPos}];
-LOList=Max/@LOList;
-LOinf=Max[LOinf];
+LOList=Map[Max,LOList,{2}];
+LOinf=Max/@LOinf;
 
-BFunctions=Table[(*temp=Table[singsPF[[ii1]]^(Ceiling[ii3 If[ii3<0,Min[LOList[[ii1]]],Max[LOList[[ii1]]]]]-1),{ii1,Length[sings]}];*)
-temp=Table[singsPF[[ii1]]^(Ceiling[ii3 Max[LOList[[ii1]]]]-1),{ii1,Length[singsPF]}];
+sqrtsPos=Position[singsPF,#][[1,1]]&/@fromSqrts[[All,2,1]];
+LOListSqrts=Table[temp=ConstantArray[0,Length[singsPF]];
+temp[[sqrtsPos[[ii1]]]]=-1/2;
+temp,
+{ii1,Length[fromSqrts]}];
+
+LOinfSqrts=Exponent[#,x]&/@fromSqrts[[All,2,1]]/2;
+allFunctionCombos=Table[psi[1][x]^ii3,{ii3,-2,2}];
+allFunctionCombos=Table[allFunctionCombos/.{psi->psi[ii1]},{ii1,Length[LOListAll]}];
+allFunctionCombos=Join[allFunctionCombos,
+{1,#}&/@fromSqrts[[All,1]]];
+allFunctionCombos=Times@@@Tuples[allFunctionCombos//Reverse];
+funsCombined=Join[Table[psi[1][ii1][x],{ii1,Length[LOListAll]}],fromSqrts[[All,1]]];
+LOListCombined=Join[LOList,LOListSqrts];
+LOListCombined=Table[Sum[LOListCombined[[ii2]]Exponent[allFunctionCombos[[ii1]],funsCombined[[ii2]]],{ii2,Length[funsCombined]}],{ii1,Length[allFunctionCombos]}];
+LOinfCombined=Join[LOinf,LOinfSqrts];
+LOinfCombined=Table[Sum[LOinfCombined[[ii2]]Exponent[allFunctionCombos[[ii1]],funsCombined[[ii2]]],{ii2,Length[funsCombined]}],{ii1,Length[allFunctionCombos]}];
+If[funsCombined==={},
+LOListCombined={ConstantArray[0,Length[singsPF]]};
+];
+
+BFunctions=Table[
+temp=Table[singsPF[[ii1]]^(Ceiling[Max[LOListCombined[[ii3,ii1]]]]-1),{ii1,Length[singsPF]}];
 temp=Times@@temp;
 exp=Exponent[Denominator[temp],x]-Exponent[Numerator[temp],x];
 (*expInf=-If[ii3<0,Min[LOinf],Max[LOinf]];*)
-expInf=-Max[LOinf];
+expInf=-Max[LOinfCombined[[ii3]]];
 (*exp=Min[exp,exp+ii3 expInf];*)
-exp=exp+Floor[ii3 expInf];
+exp=exp+Floor[expInf];
 temp=Table[x^(ii2-1) temp,{ii2,exp}];
-temp=temp psi[1][1][x]^ii3;
-inftst=D[1/y,y]temp/.{psi[1][1][x]->y^expInf}/.{x->1/y};
+temp=temp allFunctionCombos[[ii3]];
+inftst=D[1/y,y]temp/.Thread[funsCombined->y^-Join[LOinf,LOinfSqrts]]/.{x->1/y};
 inftst=Series[inftst+O[y],{y,0,-1}];
 inftst=inftst-y^-1 SeriesCoefficient[inftst,{y,0,-1}];
 inftst=PossibleZeroQ/@Normal[inftst];
 If[!(And@@inftst),Print["error ",ii3]];
 temp
-,{ii3,-2,2}];
-If[(PFfindIndependentFunctions[#,{psi[1][1][x],x}]&/@BFunctions)=!=BFunctions,Print["BFunctions not independent"]];
-BFunctionsF=Flatten[KroneckerProduct[Times@@@Subsets[fromSqrts[[All,1]]],#]&/@BFunctions,1];
-(*BFunctionsF=Flatten[BFunctions];
-BFunctionsF=KroneckerProduct[Times@@@Subsets[fromSqrts[[All,1]]],BFunctionsF];
-BFunctionsF=Flatten[BFunctionsF];*)
+,{ii3,Length[allFunctionCombos]}];
+If[(PFfindIndependentFunctions[#,Join[funsCombined,{x}]]&/@BFunctions)=!=BFunctions,Print["BFunctions not independent"]];
+(*BFunctionsF=Flatten[KroneckerProduct[Times@@@Subsets[fromSqrts[[All,1]]],#]&/@BFunctions,1];*)
+BFunctionsF=BFunctions;
 BFunctionsF
 ];
 
@@ -1667,13 +1686,13 @@ tempT0=tempT0 . tempT//Factor;
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6 DefinePoleFreeG*)
 
 
 (* ::Input::Initialization:: *)
 Options[DefinePoleFreeG]:=DeleteDuplicates[Join[{"SquareRoots"->{}}]];
-DefinePoleFreeG[in_,x_,{singsAll_,LOListAll_},OptionsPattern[]]:=Module[{opt,newGDerv,sqrtsFacL,sqrtsFac,psiCoeff,psiFacs,sPos,pole,eq,c,csol,totalDadd,newGDervRl,LOList,singsPF,infPos,LOinf,fromSqrts,sqrtDervRl,addI,addITotal,dervs,dervCoeffs,noPolePsiFactor,poleTotalOld,newGDervO,infp,infpS,infAdd,infAddS,minInfOrder,ansatzInfOrder,infAddAnsatz,cs,poleSqrtQ,sqrtSplit1,addITotalO,GLOinf},
+DefinePoleFreeG[in_,x_,{singsAll_,LOListAll_},OptionsPattern[]]:=Module[{opt,newGDerv,sqrtsFacL,sqrtsFac,psiCoeff,psiFacs,sPos,pole,eq,c,csol,totalDadd,newGDervRl,LOList,singsPF,infPos,LOinf,fromSqrts,sqrtDervRl,addI,addITotal,dervs,dervCoeffs,noPolePsiFactorR,noPolePsiFactor,poleTotalOld,newGDervO,infp,infpS,infAdd,infAddS,minInfOrder,ansatzInfOrder,infAddAnsatz,cs,poleSqrtQ,sqrtSplit1,addITotalO,GLOinf,cAnsatz},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[DefinePoleFreeG];
 
 newGDerv=in;
@@ -1716,10 +1735,10 @@ newGDerv=Coefficient[newGDerv,psi[1][1][x]]psi[1][1][x]-dervCoeffs . dervs;
 ,Length[LOListAll[[1,1]]]];
 newGDerv=newGDerv//Factor;
 
-noPolePsiFactor=Table[singsPF[[ii1]]^(Ceiling[Max[LOList[[ii1]]]]),{ii1,Length[singsPF]}];
-noPolePsiFactor=Times@@noPolePsiFactor;
+noPolePsiFactorR=Table[singsPF[[ii1]]^(Ceiling[Max[LOList[[ii1]]]]),{ii1,Length[singsPF]}];
+noPolePsiFactorR=Times@@noPolePsiFactorR;
 
-Return[{newGDerv,addITotal}];
+If[PossibleZeroQ[newGDerv],Return[{G[1]'[x]->0,addITotal,0}]];
 
 newGDervO=newGDerv;
 addITotalO=addITotal;
@@ -1728,8 +1747,10 @@ addITotal={0,0};
 Do[
 poleTotalOld=\[Infinity];
 Label["nextOrder"];
-psiCoeff=newGDerv/noPolePsiFactor;
+noPolePsiFactor=noPolePsiFactorR singsPF[[ii1]]^(Max[LOList[[ii1]]]-Ceiling[Max[LOList[[ii1]]]]);
+psiCoeff=newGDerv/(noPolePsiFactor psi[1][1][x]);
 psiFacs=FactorList[psiCoeff];
+psiFacs=If[Head[#[[1]]]===Power,{#[[1,1]],#[[2]]#[[1,2]]},#]&/@psiFacs;
 sPos=Position[psiFacs[[All,1]],singsPF[[ii1]],{1}];
 pole=If[sPos==={},0,-psiFacs[[sPos[[1,1]],2]]];
 poleSqrtQ=Position[sqrtsFacL^2/.fromSqrts,singsPF[[ii1]]];
@@ -1744,14 +1765,17 @@ If[(pole+poleSqrtQ)<=1,Continue[]];
 If[pole>=poleTotalOld,Print["error"];Break[]];
 poleTotalOld=pole;
 eq=psiCoeff singsPF[[ii1]]^pole/sqrtSplit1;
-eq=PolynomialRemainder[Numerator[eq]+c Denominator[eq],singsPF[[ii1]],x];
-(*eq=CoefficientList[eq,x];*)
-csol=Solve[eq==0,c][[1,1,2]];
-addI=sqrtSplit1/((1-pole-poleSqrtQ)singsPF[[ii1]]^(pole-1)) csol/D[singsPF[[ii1]],x] noPolePsiFactor;
-totalDadd={D[singsPF[[ii1]],x]/singsPF[[ii1]]^pole sqrtSplit1 csol/D[singsPF[[ii1]],x] noPolePsiFactor,
-sqrtSplit1/((1-pole-poleSqrtQ)singsPF[[ii1]]^(pole-1)) D[csol/D[singsPF[[ii1]],x] noPolePsiFactor,x]/.sqrtDervRl};
+cAnsatz=PFpolyAnsatz[x,Exponent[singsPF[[ii1]],x]-1,c];
+cs=Union[Cases[{cAnsatz},c[_],Infinity]];
+eq=PolynomialRemainder[Numerator[eq]+cAnsatz Denominator[eq]D[singsPF[[ii1]],x],singsPF[[ii1]],x];
+eq=CoefficientList[eq,x];
+csol=Solve[eq==0,cs][[1]];
+csol=cAnsatz/.csol;
+addI={-((sqrtSplit1 csol)/((pole+poleSqrtQ-1)singsPF[[ii1]]^(pole-1))) ,psi[1][1][x]noPolePsiFactor};
+totalDadd={D[addI[[1]],x]addI[[2]],
+addI[[1]]D[addI[[2]],x]}/.sqrtDervRl;
 newGDerv=newGDerv+totalDadd[[1]];
-addITotal=addITotal+{totalDadd[[2]],-addI};
+addITotal=addITotal+{totalDadd[[2]],-(Times@@addI)};
 Goto["nextOrder"];
 ,{ii1,Length[singsPF]}];
 
@@ -1940,7 +1964,7 @@ MessagePrintTime[verb>0,"Removing simple poles..."];
 csol=PFSampleSolve[Flatten[eqlcs],cs//Reverse,Join[{x},ansatzFunctions,fromSqrts[[All,1]]]];
 TimePrint[verb>0];
 If[csol===$Failed,Throw[Return[$Failed]]];
-If[csol==={},Print["Error: Cannot remove simple poles"];Throw[Return[$Failed]],csol=csol[[1]]];
+If[csol==={},Print["Error: Cannot remove simple poles"];(*Global`tstout={eqlcs,cs,fromSqrts,BFunctions};*)Throw[Return[$Failed]],csol=csol[[1]]];
 eqcs=eqcs/.csol;
 eqcs=eqcs+Array[c[k,#1,#2]&,{nn,nn}];
 TCs=Append[TCs/.csol,eqcs];
@@ -1963,7 +1987,7 @@ TCan
 
 (* ::Input::Initialization:: *)
 Options[PFCanonicalize]:=DeleteDuplicates[DeleteCases[Join[{},Options[PFdecoupleA0],Options[PFTransform],Options[PFSolveFactors],Options[BFunctionsFromPF],Options[GFunctionsFromA0],Options[RemoveRestA0],Options[RemoveSubLeading]],("SquareRoots"->_)|("DerivativeRules"->_)|("Functions"->_)]];
-PFCanonicalize[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,Atstx0,T0dec,A0dec,T0Norm,fromSqrts,nonPolInfo,Adec,dervRls,BFunctions,singsAll,ii1,LOListAll,temp,tempP,Adec0,functions,T0G,Adec0G,ARem,TRem,TRest},
+PFCanonicalize[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,Atstx0,T0dec,A0dec,T0Norm,fromSqrts,nonPolInfo,Adec,dervRls,BFunctions,singsAll,ii1,LOListAll,temp,tempP,Adec0,functions,T0G,Adec0G,ARem,TRem,TRest,Tcan},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCanonicalize];
 Atstx=Ain;
 Atstx0=Atstx/.ep->0//Factor;
@@ -1985,11 +2009,9 @@ temp
 ,{ii1,Length[nonPolInfo]}];
 
 Adec0=Adec/.{ep->0}//Factor;
-
 BFunctions=BFunctionsFromPF[x,{singsAll,LOListAll},"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[BFunctionsFromPF]]];
 
 functions=Complement[Variables[dervRls[[All,2]]],{x}];
-
 {T0G,BFunctions,dervRls,functions}=GFunctionsFromA0[Adec0,x,BFunctions,{singsAll,LOListAll},"Functions"->functions,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[GFunctionsFromA0]]];
 
 Adec0G=PFTransform[Adec,T0G,x,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[PFTransform]]];
@@ -1998,7 +2020,12 @@ Adec0G=PFTransform[Adec,T0G,x,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrt
 
 TRest=RemoveSubLeading[ARem,x,ep,BFunctions,"Functions"->functions,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[RemoveSubLeading]]];
 
-{Adec0G,ARem,TRest,BFunctions,functions,dervRls,fromSqrts}
+Tcan=T0Norm . T0G . TRem . TRest//Together;
+Do[Tcan=SquareRootToNumerator[Tcan,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]],{ii1,Length[fromSqrts]}];
+
+(*{Adec0,ARem,TRest,BFunctions,functions,dervRls,fromSqrts,{singsAll,LOListAll}}*)
+
+{Tcan,fromSqrts,dervRls}
 ];
 
 
