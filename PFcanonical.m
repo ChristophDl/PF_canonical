@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","PFSemiSimple","BFunctionsFromPF","GFunctionsFromA0","DefinePoleFreeG"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","PFSemiSimple","BFunctionsFromPF","GFunctionsFromA0","DefinePoleFreeG","PFSquareRootParity"};
 
 
 (* ::Input::Initialization:: *)
@@ -178,6 +178,11 @@ GFunctionsFromA0[Adec0,x,BFunctions,{singularities,LOList}] determines neccessar
 (* ::Input::Initialization:: *)
 DefinePoleFreeG::usage="\
 DefinePoleFreeG[in,x,{singularities,LOList}] defines a new G-function through D[G,x]==in and then subsequently makes it free of poles by suitable subtractions."
+
+
+(* ::Input::Initialization:: *)
+PFSquareRootParity::usage="\
+PFSquareRootParity[in,DerivativeRules] determines the square roots w.r.t. which \"in\" is odd."
 
 
 (* ::Input::Initialization:: *)
@@ -501,7 +506,7 @@ sol
 PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.8 FindPrimitive*)
 
 
@@ -554,7 +559,7 @@ out
 
 
 (* ::Input::Initialization:: *)
-FindPrimitive[in_,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,tst,ansatzEK,num,den,t,exp,order,sampleOrder,ansatzF,ansatz,a,BFunctions,KAnsatz,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ,denExtra,ansatzDerv,denDerv,scaleRl,denNoK,denKAnsatzNoK,fromSqrts,sqrtDervRl,denTemp,extraOrder,verb},
+FindPrimitive[in_,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,tst,ansatzEK,num,den,t,exp,order,sampleOrder,ansatzF,ansatz,a,BFunctions,KAnsatz,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ,denExtra,ansatzDerv,denDerv,scaleRl,denNoK,denKAnsatzNoK,fromSqrts,sqrtDervRl,denTemp,extraOrder,verb,tstSqrts,ii1,sqrtExtra},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindPrimitive];
 tst=in//Factor;
 If[PossibleZeroQ[tst],Return[0]];
@@ -566,7 +571,7 @@ extraas=OptionValue["ExtraUnknowns"];
 extraasQ=(extraas=!=False);
 If[!extraasQ,extraas={}];
 BFunctions=Flatten[{BFunctionsIn}];
-fromSqrts=Select[fromSqrts,MemberQ[{tst},#[[1]],Infinity]&];
+fromSqrts=Select[fromSqrts,MemberQ[{tst,dervRls[[All,2]]},#[[1]],Infinity]&];
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
 dervRls=Join[dervRls,sqrtDervRl];
 
@@ -575,10 +580,15 @@ dervRls=Join[dervRls,sqrtDervRl];
 scaleRl=Thread[ansatzEK->(t ansatzEK)];
 exp=Exponent[num/.scaleRl,t];
 ansatzF=Times@@@Tuples[ansatzEK,exp]//Union;
-ansatzF=ansatzF (Times@@fromSqrts[[All,1]]);
+tstSqrts=PFSquareRootParity[tst,dervRls];
+sqrtExtra=Select[Tally[Join[tstSqrts,PFSquareRootParity[#,dervRls]]],OddQ[#[[2]]]&][[All,1]]&/@ansatzF;
+sqrtExtra=Times@@@sqrtExtra;
+ansatzF=ansatzF sqrtExtra;
+(*ansatzF=ansatzF (Times@@fromSqrts[[All,1]]);*)
 exp=exp-Exponent[den/.scaleRl,t];
 BFunctions=Select[BFunctions,Exponent[#/.scaleRl,t]===exp&];
-BFunctions=Select[BFunctions,And@@Table[MemberQ[{#},fromSqrts[[ii1,1]],Infinity],{ii1,Length[fromSqrts]}]&];
+(*BFunctions=Select[BFunctions,And@@Table[MemberQ[{#},fromSqrts[[ii1,1]],Infinity],{ii1,Length[fromSqrts]}]&];*)
+BFunctions=Select[BFunctions,PFSquareRootParity[#,dervRls]===tstSqrts&];
 BFunctions=Select[BFunctions,SubsetQ[Join[ansatzEK,fromSqrts[[All,1]],{x}],Variables[#]]&];
 denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]]];
 extraOrder=Select[FactorList[denTemp/den],MemberQ[{#},x,Infinity]&][[All,2]]-1//Total;
@@ -942,6 +952,34 @@ fac=fac/.{sq->(-sq)};
 {num,den}=ReduceSquareRoot[{num,den},fromSqrt,Sequence@@FilterRules[opt,Options[ReduceSquareRoot]]];
 out=num/den;
 out
+];
+
+
+(* ::Subsection::Closed:: *)
+(*1.1.15 PFSquareRootParity*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFSquareRootParity]:=DeleteDuplicates[Join[{}]];
+PFSquareRootParity[in_List,dervRls_,opt:OptionsPattern[]]:=PFSquareRootParity[#,dervRls,opt]&/@in;
+
+PFSquareRootParity[in_,dervRlsIn_,OptionsPattern[]]:=Module[{opt,sqrtsTst,dervFunctions,temp,dervRls,nsqrtPos},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSquareRootParity];
+temp=in;
+dervRls=dervRlsIn;
+dervFunctions=(#[[0,1]][Sequence@@#])&/@dervRls[[All,1]];
+nsqrtPos=Complement[Range[Length[dervFunctions]],Position[dervFunctions,sqrt[_][__]][[All,1]]];
+dervRls=dervRls[[nsqrtPos]];
+dervFunctions=dervFunctions[[nsqrtPos]];
+sqrtsTst=Union[Cases[{temp},sqrt[_][__],Infinity]];
+If[sqrtsTst=!={},temp=sqrtsTst[[1]]Coefficient[temp,sqrtsTst[[1]],1]];
+sqrtsTst=Union[Cases[{temp},sqrt[_][__],Infinity]];
+temp=OddQ[Exponent[temp,#]]&/@dervFunctions;
+temp=Pick[dervRls,temp];
+temp=Union[Cases[{#},sqrt[_][__],Infinity]]&/@temp[[All,2]];
+temp=Tally[Join[Flatten[temp],sqrtsTst]];
+temp=Select[temp,OddQ[#[[2]]]&][[All,1]];
+temp
 ];
 
 
@@ -1423,7 +1461,7 @@ TFuchs=PFFuchsify0[Atemp0,x,BFunctions,Sequence@@FilterRules[opt,Options[PFFuchs
 If[TFuchs===$Failed,Print["Error: cannot Fuchsify"];Throw[Return[$Failed]]];
 {TFuchs,Atemp0}=TFuchs;
 fs=Array[f,nn];
-fsol=PFSampleSolve[Atemp0 . fs,fs,Join[{x},ansatzFunctions,fromSqrts[[All,1]]]];
+fsol=PFSampleSolve[Atemp0 . fs,fs,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],Sequence@@FilterRules[opt,Options[PFSampleSolve]]];
 If[fsol===$Failed,Throw[Return[$Failed]]];
 fsol=fsol[[1]];
 fT=fs/.Thread[fsol[[All,1]]->(ep^-1 (fsol[[All,1]]-fsol[[All,2]]))];
@@ -1888,7 +1926,7 @@ addITotal=sqrtsFac G[1][x]+addITotal//Factor;
 (*5.1 Higher-order terms*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*5.1.1 RemoveSubLeading*)
 
 
