@@ -506,7 +506,7 @@ sol
 PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.8 FindPrimitive*)
 
 
@@ -571,7 +571,8 @@ extraas=OptionValue["ExtraUnknowns"];
 extraasQ=(extraas=!=False);
 If[!extraasQ,extraas={}];
 BFunctions=Flatten[{BFunctionsIn}];
-fromSqrts=Select[fromSqrts,MemberQ[{tst,dervRls[[All,2]]},#[[1]],Infinity]&];
+(*fromSqrts=Select[fromSqrts,MemberQ[{tst,dervRls[[All,2]]},#[[1]],Infinity]&];*)
+fromSqrts=Select[fromSqrts,MemberQ[{tst},#[[1]],Infinity]&];
 sqrtRedRl={sqrt[n_][xs__]^a_:>sqrt[n][xs]^If[EvenQ[a],0,1] (sqrt[n][xs]/.fromSqrts)^(a-If[EvenQ[a],0,1])};
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
 dervRls=Join[dervRls,sqrtDervRl];
@@ -581,16 +582,16 @@ dervRls=Join[dervRls,sqrtDervRl];
 scaleRl=Thread[ansatzEK->(t ansatzEK)];
 exp=Exponent[num/.scaleRl,t];
 ansatzF=Times@@@Tuples[ansatzEK,exp]//Union;
-tstSqrts=PFSquareRootParity[tst,dervRls];
+(*tstSqrts=PFSquareRootParity[tst,dervRls];
 sqrtExtra=Select[Tally[Join[tstSqrts,PFSquareRootParity[#,dervRls]]],OddQ[#[[2]]]&][[All,1]]&/@ansatzF;
 sqrtExtra=Times@@@sqrtExtra;
 (*sqrtExtra=sqrtExtra/(sqrtExtra^2/.fromSqrts);*)
-ansatzF=ansatzF sqrtExtra;
-(*ansatzF=ansatzF (Times@@fromSqrts[[All,1]]);*)
+ansatzF=ansatzF sqrtExtra;*)
+ansatzF=ansatzF (Times@@fromSqrts[[All,1]]);
 exp=exp-Exponent[den/.scaleRl,t];
 BFunctions=Select[BFunctions,Exponent[#/.scaleRl,t]===exp&];
-(*BFunctions=Select[BFunctions,And@@Table[MemberQ[{#},fromSqrts[[ii1,1]],Infinity],{ii1,Length[fromSqrts]}]&];*)
-BFunctions=Select[BFunctions,PFSquareRootParity[#,dervRls]===tstSqrts&];
+BFunctions=Select[BFunctions,And@@Table[MemberQ[{#},fromSqrts[[ii1,1]],Infinity],{ii1,Length[fromSqrts]}]&];
+(*BFunctions=Select[BFunctions,PFSquareRootParity[#,dervRls]===tstSqrts&];*)
 BFunctions=Select[BFunctions,SubsetQ[Join[ansatzEK,fromSqrts[[All,1]],{x}],Variables[#]]&];
 denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]]];
 extraOrder=Select[FactorList[denTemp/den],MemberQ[{#},x,Infinity]&][[All,2]]-1//Total;
@@ -1745,7 +1746,7 @@ tempT0=tempT0 . tempT//Factor;
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6 DefinePoleFreeG*)
 
 
