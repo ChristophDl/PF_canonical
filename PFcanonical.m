@@ -506,7 +506,7 @@ sol
 PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitive*)
 
 
@@ -1745,7 +1745,7 @@ tempT0=tempT0 . tempT//Factor;
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.6 DefinePoleFreeG*)
 
 
@@ -1863,11 +1863,11 @@ infAdd=sqrtsFac infAdd (infAddAnsatz/.csol);
 newGDerv=newGDerv+(D[infAdd,x]/.sqrtDervRl);
 addITotal=addITotal+addITotalO-infAdd;
 
-(*newGDerv=newGDerv/sqrtsFac-G[1][x] (D[sqrtsFac,x]/.sqrtDervRl)/sqrtsFac;
-addITotal=sqrtsFac G[1][x]+addITotal;*)
+newGDerv=newGDerv/sqrtsFac-G[1][x] (D[sqrtsFac,x]/.sqrtDervRl)/sqrtsFac;
+addITotal=sqrtsFac G[1][x]+addITotal;
+(*sqrtsFac=1;
 addITotal=G[1][x]+addITotal;
-GLOinf=0;
-sqrtsFac=1;
+GLOinf=0;*)
 
 newGDerv=newGDerv//Factor;
 addITotal=addITotal//Factor;
