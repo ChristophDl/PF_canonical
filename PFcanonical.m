@@ -1988,12 +1988,13 @@ MessagePrintTime[verb>0,"Integrating..."];
 eqcs=FindPrimitive[eqcs,x,BFunctions,"ReturnRemainder"->True,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 TimePrint[verb>0];
 If[eqcs===$Failed,Throw[Return[$Failed]]];
-eqcs=Append[cs,1] . eqcs;
-eqlcs=eqcs[[All,All,2]]//Factor//Numerator;
-eqcs=eqcs[[All,All,1]];
-(*eqlcs=An-(D[eqcs,x]/.dervRls);*)
+eqlcs=eqcs[[All,All,All,2]]//Factor;
+eqlcs=Table[eqlcs[[All,ii1,ii2]](PolynomialLCM@@Denominator[eqlcs[[All,ii1,ii2]]]),{ii1,nn},{ii2,nn}];
+eqlcs=eqlcs . Append[cs,1]//Flatten;
+eqcs=Append[cs,1] . eqcs[[All,All,All,1]];
+(*eqlcs=An-(D[eqcs,x]/.dervRls)//Flatten;*)
 MessagePrintTime[verb>0,"Removing simple poles..."];
-csol=PFSampleSolve[Flatten[eqlcs],cs//Reverse,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],Sequence@@FilterRules[opt,Options[PFSampleSolve]]];
+csol=PFSampleSolve[eqlcs,cs//Reverse,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],Sequence@@FilterRules[opt,Options[PFSampleSolve]]];
 TimePrint[verb>0];
 If[csol===$Failed,Throw[Return[$Failed]]];
 If[csol==={},Print["Error: Cannot remove simple poles"];(*Global`tstout={eqlcs,cs,fromSqrts,BFunctions};*)Throw[Return[$Failed]],csol=csol[[1]]];
