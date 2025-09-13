@@ -565,10 +565,11 @@ out
 
 
 (* ::Input::Initialization:: *)
-FindPrimitive[in_,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,tst,ansatzEK,num,den,t,exp,order,sampleOrder,ansatzF,ansatz,a,BFunctions,KAnsatz,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ,denExtra,ansatzDerv,denDerv,scaleRl,denNoK,denKAnsatzNoK,fromSqrts,sqrtDervRl,denTemp,extraOrder,verb,tstSqrts,ii1,sqrtExtra,sqrtRedRl},
+FindPrimitive[in_,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,tst,ansatzEK,num,den,t,exp,order,sampleOrder,ansatzF,ansatz,a,BFunctions,KAnsatz,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ,denExtra,ansatzDerv,denDerv,scaleRl,denNoK,denKAnsatzNoK,fromSqrts,sqrtDervRl,denTemp,extraOrder,verb,tstSqrts,ii1,sqrtExtra,sqrtRedRl,remQ},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindPrimitive];
 tst=in//Factor;
-If[PossibleZeroQ[tst],Return[0]];
+remQ=OptionValue["ReturnRemainder"];
+If[PossibleZeroQ[tst],Return[If[remQ,{0,0},0]]];
 dervRls={OptionValue["DerivativeRules"]}//Flatten;
 fromSqrts={OptionValue["SquareRoots"]}//Flatten;
 ansatzEK=OptionValue["Functions"];
@@ -645,7 +646,7 @@ If[sola===$Failed,MessagePrint[True,"Solver failed: ",ToString[tst,InputForm]];R
 If[sola==={},MessagePrint[verb>=0,"no solution: ",ToString[tst,InputForm]];Return[$Failed]];
 sola=sola[[1]];
 res=ansatz/den;
-If[OptionValue["ReturnRemainder"],res={res,KAnsatz}];
+If[remQ,res={res,-KAnsatz/(denExtra den^2)}];
 res=res/.sola/.{a[_][_]->0};
 (*res=res/.{a[_][_]->0}//Simplify;*)
 (*res=res/.{a[-1][_]->0}//Simplify;*)
@@ -1914,10 +1915,12 @@ MessagePrint[verb>0,"Starting order ",1];
 ACs=SeriesCoefficient[Ain,{ep,0,1}];
 MessagePrintTime[verb>0,"Integrating..."];
 (*TCs=FindPrimitive[ACs,x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]];*)
-TCs=FindPrimitive[ACs,x,BFunctions,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
+TCs=FindPrimitive[ACs,x,BFunctions,"ReturnRemainder"->True,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 TimePrint[verb>0];
 If[TCs===$Failed,Return[$Failed]];
-Ac=ACs-(D[TCs,x]/.dervRls)//Factor;
+(*Ac=ACs-(D[TCs,x]/.dervRls)//Factor;*)
+Ac=TCs[[All,All,2]]//Factor;
+TCs=TCs[[All,All,1]];
 ACs=ACs-Ac;
 ACs={ACs}//Together;
 TCs={IdentityMatrix[nn],TCs+Array[c[1,#1,#2]&,{nn,nn}]};
@@ -1982,11 +1985,13 @@ MessagePrint[verb>0,"Done at ",k];Break[];
 (*cs=UCases[An,c[k-1,_,_]];*)
 eqcs=Append[Coefficient[An,#]&/@cs,An/.{c[_,_,_]->0}];
 MessagePrintTime[verb>0,"Integrating..."];
-eqcs=FindPrimitive[eqcs,x,BFunctions,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
+eqcs=FindPrimitive[eqcs,x,BFunctions,"ReturnRemainder"->True,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 TimePrint[verb>0];
 If[eqcs===$Failed,Throw[Return[$Failed]]];
 eqcs=Append[cs,1] . eqcs;
-eqlcs=An-(D[eqcs,x]/.dervRls);
+eqlcs=eqcs[[All,All,2]]//Factor//Numerator;
+eqcs=eqcs[[All,All,1]];
+(*eqlcs=An-(D[eqcs,x]/.dervRls);*)
 MessagePrintTime[verb>0,"Removing simple poles..."];
 csol=PFSampleSolve[Flatten[eqlcs],cs//Reverse,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],Sequence@@FilterRules[opt,Options[PFSampleSolve]]];
 TimePrint[verb>0];
