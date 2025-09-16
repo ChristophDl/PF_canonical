@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","GFunctionsFromA0","DefinePoleFreeG","PFSquareRootParity"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","GFunctionsFromA0","DefinePoleFreeG","PFSquareRootParity","PFFrobeniusSolve"};
 
 
 (* ::Input::Initialization:: *)
@@ -188,6 +188,11 @@ DefinePoleFreeG[in,x,{singularities,LOList}] defines a new G-function through D[
 (* ::Input::Initialization:: *)
 PFSquareRootParity::usage="\
 PFSquareRootParity[in,DerivativeRules] determines the square roots w.r.t. which \"in\" is odd."
+
+
+(* ::Input::Initialization:: *)
+PFFrobeniusSolve::usage="\
+PFFrobeniusSolve[bs,{x,x0,order} solves the Picard-Fuchs equation given by the coefficients \"bs\" in an expansion around the point \"x\"=\"x0\"."
 
 
 (* ::Input::Initialization:: *)
@@ -1399,7 +1404,7 @@ TagBox[
 RowBox[{"(", "nn", ")"}],
 Derivative],
 MultilineFunction->None]\)[x]->Factor[Sum[-bs[[ii1]]D[psi[1][x],{x,ii1-1}],{ii1,Length[bs]-1}]]};
-(*Global`tstout={bs,singsPF,LOList};*)
+Global`tstout={bs,singsPF,LOList};
 {Wss,GTsol1}=PFSemiSimple[bs,x,{singsPF,LOList},Sequence@@FilterRules[opt,Options[PFSemiSimple]]];
 
 Return[{Wss,{},{{Join[dervRl1,GTsol1],singsPF,LOList}}}];
@@ -1890,11 +1895,59 @@ If[!check,MessagePrint[True,"Gderv-error"]];
 ];
 
 
+(* ::Subsection:: *)
+(*4.1.7 PFFrobeniusSolve*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFFrobeniusSolve]:=DeleteDuplicates[Join[{}]];
+PFFrobeniusSolve[bsIn_,{x_,x0_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,den,bsCoeffs,Icoeff,I0,r,rs,order,As,out,rtemp,outL,bs0},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFrobeniusSolve];
+n=Length[bsIn]-1;
+bs=bsIn;
+order=orderIn;
+bs=bs/bs[[-1]]/.{x->(x+x0)};
+bs=bs Table[x^(n-m),{m,0,n}]//Factor;
+den=PolynomialLCM@@Denominator[bs];
+bs=bs den//Factor;
+bs0=Coefficient[bs,x,0];
+If[AllTrue[bs0,PossibleZeroQ],
+Print["Not regular at ",x,"=",x0];
+Return[$Failed]
+];
+I0=Sum[bs0[[m+1]]Factorial[m]Binomial[r,m],{m,0,n}];
+rs=Solve[I0==0,r];
+rs=rs[[All,1,2]]//Sort;
+Print[rs];
+If[Length[rs]=!=n,Return["error: not all indicials found"]];
+
+bsCoeffs=Table[Coefficient[bs,x,m],{m,0,order-rs[[1]]}];
+
+Icoeff[a_,b_]:=Sum[bsCoeffs[[a+1,m+1]]Factorial[m]Binomial[b,m],{m,0,n}];
+outL=Table[
+As={1};
+Do[As=Append[As,
+If[MemberQ[rs,rs[[ii1]]+s],
+-Sum[As[[k+1]]Normal[Series[Icoeff[s-k,r+k]/Icoeff[0,r+s],{r,rs[[ii1]],0}]],{k,0,s-1}]
+,
+-Sum[As[[k+1]] Icoeff[s-k,rs[[ii1]]+k]/Icoeff[0,rs[[ii1]]+s],{k,0,s-1}]
+]
+];
+,{s,1,order-rs[[ii1]]}];
+(*As=As//Factor;*)
+out=(x-x0)^rs[[ii1]] Sum[As[[k+1]](x-x0)^k,{k,0,order-rs[[ii1]]}];
+out=Series[out,{x,x0,order}];
+out
+,{ii1,Length[rs]}];
+outL
+];
+
+
 (* ::Section:: *)
 (*5.1 Higher-order terms*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*5.1.1 RemoveSubLeading*)
 
 
@@ -2026,6 +2079,7 @@ Atstx=Ain;
 Atstx0=Atstx/.ep->0//Factor;
 T0dec=PFdecoupleA0[Atstx0,x,Sequence@@FilterRules[opt,Options[PFdecoupleA0]]];
 A0dec=PFTransform[Atstx0,T0dec,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
+Return[A0dec];
 {T0Norm,fromSqrts,nonPolInfo}=PFSolveDFactors[A0dec,x,Sequence@@FilterRules[opt,Options[PFSolveFactors]]];
 T0Norm=T0dec . T0Norm//Together;
 dervRls=Join@@nonPolInfo[[All,1]];
