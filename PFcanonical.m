@@ -1900,16 +1900,19 @@ If[!check,MessagePrint[True,"Gderv-error"]];
 
 
 (* ::Input::Initialization:: *)
-Options[PFFrobeniusSolve]:=DeleteDuplicates[Join[{}]];
-PFFrobeniusSolve[bsIn_,{x_,x0_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,den,bsCoeffs,Icoeff,I0,r,rs,order,As,out,rtemp,outL,bs0},
+Options[PFFrobeniusSolve]:=DeleteDuplicates[Join[{"bsNormalized"->False}]];
+PFFrobeniusSolve[bsIn_,{x_,x0_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,j,den,bsCoeffs,Icoeff,I0,r,rs,order,As,out,rtemp,outL,bs0,bsReduced,v2,orderShift,bsNormQ},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFrobeniusSolve];
 n=Length[bsIn]-1;
 bs=bsIn;
 order=orderIn;
+bsNormQ=OptionValue["bsNormalized"];
+If[!bsNormQ,
 bs=bs/bs[[-1]]/.{x->(x+x0)};
 bs=bs Table[x^(n-m),{m,0,n}]//Factor;
 den=PolynomialLCM@@Denominator[bs];
 bs=bs den//Factor;
+];
 bs0=Coefficient[bs,x,0];
 If[AllTrue[bs0,PossibleZeroQ],
 Print["Not regular at ",x,"=",x0];
@@ -1918,28 +1921,32 @@ Return[$Failed]
 I0=Sum[bs0[[m+1]]Factorial[m]Binomial[r,m],{m,0,n}];
 rs=Solve[I0==0,r];
 rs=rs[[All,1,2]]//Sort;
-Print[rs];
+If[bsNormQ,
+orderShift=order;
+,
+orderShift=order-rs[[1]];
+];
+r=rs[[-1]];
 If[Length[rs]=!=n,Return["error: not all indicials found"]];
 
-bsCoeffs=Table[Coefficient[bs,x,m],{m,0,order-rs[[1]]}];
+bsCoeffs=Table[Coefficient[bs,x,m],{m,0,orderShift}];
 
 Icoeff[a_,b_]:=Sum[bsCoeffs[[a+1,m+1]]Factorial[m]Binomial[b,m],{m,0,n}];
-outL=Table[
 As={1};
 Do[As=Append[As,
-If[MemberQ[rs,rs[[ii1]]+s],
--Sum[As[[k+1]]Normal[Series[Icoeff[s-k,r+k]/Icoeff[0,r+s],{r,rs[[ii1]],0}]],{k,0,s-1}]
-,
--Sum[As[[k+1]] Icoeff[s-k,rs[[ii1]]+k]/Icoeff[0,rs[[ii1]]+s],{k,0,s-1}]
-]
+-Icoeff[0,r+s]^-1Sum[As[[k+1]]Icoeff[s-k,r+k],{k,0,s-1}]
 ];
-,{s,1,order-rs[[ii1]]}];
+,{s,1,orderShift}];
 (*As=As//Factor;*)
-out=(x-x0)^rs[[ii1]] Sum[As[[k+1]](x-x0)^k,{k,0,order-rs[[ii1]]}];
-out=Series[out,{x,x0,order}];
+out=Sum[As[[k+1]](x-x0)^k,{k,0,orderShift}];
+out=(x-x0)^r Series[out,{x,x0,orderShift}];
+If[Length[rs]>1,
+bsReduced=Table[Sum[bsCoeffs[[l+1,m+1]]As[[k+1]]x^(l+k) Binomial[m,j+1]Factorial[m-j-1]Binomial[r+k,m-j-1],{m,j+1,n},{k,0,orderShift},{l,0,orderShift-k}],{j,0,n-1}];
+v2=PFFrobeniusSolve[bsReduced,{x,x0,orderShift},"bsNormalized"->True];
+v2=Integrate[v2,x]out/.{Log[x0-x]->Log[x-x0]};
+out={out,v2}//Flatten;
+];
 out
-,{ii1,Length[rs]}];
-outL
 ];
 
 
