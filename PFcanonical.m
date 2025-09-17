@@ -317,18 +317,32 @@ solverlearn
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.3 PFTransform*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFTransform]:=Join[{"DerivativeRules"->{},"SquareRoots"->{},"MaxDegree"->1000,"MaxPrimes"->150},Options[PFmakePsiInvGraph],DeleteCases[Options[FFReconstructFunction],("MaxDegree"->_)|("MaxPrimes"->_)]];
-PFTransform[amatrix_,Tmatrix_,xv_:None,OptionsPattern[]]:=Module[{graphvars,sz,Tgraph,Anode,TAnode,AddNode,outnode,opt,learn,
+
+
+(* ::Input::Initialization:: *)
+PFTransform[amatrices_,Tmatrix_,xv_List,OptionsPattern[]]:=Module[{opt,out,ii1},
+If[(Length[Dimensions[amatrices]]=!=3)||(Length[amatrices]=!=Length[xv]),Print["Dimensions do not match"];Return[$Failed]];
+
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFTransform];
+out=Table[PFTransform[amatrices[[ii1]],Tmatrix,xv[[ii1]],Sequence@@opt],{ii1,Length[xv]}];
+out
+];
+
+
+(* ::Input::Initialization:: *)
+PFTransform[amatrix_,Tmatrix_,xv_Symbol:None,OptionsPattern[]]:=Module[{graphvars,sz,Tgraph,Anode,TAnode,AddNode,outnode,opt,learn,
 pA,qA,der1,derNode,derNode1,derNode21,derNode22,derNode23,derNode2,atest,amatrixS,TmatrixS,der2,xdummy,dervRl,fromSqrts,sqrtDervRl,sqrtRedRl,ii1},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFTransform];
 (*testing input*)
 If[!SquareMatrixQ[amatrix],Message[PFc::badmatrix1];Return[$Failed]];
 If[!SquareMatrixQ[Tmatrix],Message[PFc::badmatrix1];Return[$Failed]];
+If[Length[amatrix]=!=Length[Tmatrix],Print["Matrices have wrong dimensions"];Return[$Failed]];
 amatrixS=amatrix;
 TmatrixS=Tmatrix;
 dervRl=OptionValue["DerivativeRules"];
@@ -1194,7 +1208,9 @@ PFgetDenomFacs[in:Except[_List|_Plus]]:=Union[FactorList[Denominator[in]][[All,1
 
 (* ::Input::Initialization:: *)
 PFdenominators[amatrix_]:=Select[Union[Flatten[PFgetDenomFacs[amatrix]]],Variables[#]=!={}&];
-PFdenominators[amatrix_,xv_]:=Factor[#/CoefficientList[#,xv][[-1]]]&/@Select[PFdenominators[amatrix],MemberQ[{#},xv,Infinity]&];
+(*PFdenominators[amatrix_,xv_]:=Factor[#/CoefficientList[#,xv][[-1]]]&/@Select[PFdenominators[amatrix],MemberQ[{#},xv,Infinity]&];*)
+PFdenominators[amatrix_,xv_List]:=Select[PFdenominators[amatrix],MemberQ[{#},Alternatives@@xv,Infinity]&];
+PFdenominators[amatrix_,xv_]:=Select[PFdenominators[amatrix],MemberQ[{#},xv,Infinity]&];
 PFdenominators[amatrix_,xv_,eps_]:=Select[PFdenominators[amatrix,xv],FreeQ[{#},eps,Infinity]&];
 
 
@@ -1305,9 +1321,23 @@ basisJT
 
 (* ::Input::Initialization:: *)
 Options[PFdecoupleA0]:=DeleteDuplicates[Join[{"FiniteFlow"->True},DeleteCases[Join[Options[PFDFactor],Options[PFpsiCalc],Options[PFdecoupleFromPFFactor]],("FiniteFlow"->_)]]];
-PFdecoupleA0[A0_,x_,OptionsPattern[]]:=Module[{opt,out,inds,psiM,psiMDecoupleFull,ii1,r,indPos,psiMDecouple,A0psiDec,bs0,dfac,T0dec},
-opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFdecoupleA0];
 
+
+(* ::Input::Initialization:: *)
+PFdecoupleA0[A0_,x_List,OptionsPattern[]]:=Module[{opt,T0dec,A0dec,ii1,temp},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFdecoupleA0];
+T0dec=PFdecoupleA0[A0[[1]],x[[1]],Sequence@@opt];
+Do[temp=PFTransform[A0[[ii1]],T0dec,x[[ii1]],Sequence@@FilterRules[opt,Options[PFTransform]]];
+temp=PFdecoupleA0[temp,x[[ii1]],Sequence@@opt];
+T0dec=T0dec . temp//Together;
+,{ii1,2,Length[x]}];
+T0dec
+];
+
+
+(* ::Input::Initialization:: *)
+PFdecoupleA0[A0_,x_Symbol,OptionsPattern[]]:=Module[{opt,out,inds,psiM,psiMDecoupleFull,ii1,r,indPos,psiMDecouple,A0psiDec,bs0,dfac,T0dec,A0dec},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFdecoupleA0];
 inds=BlockIndices[A0];
 If[Length[inds]>1,
 out=IdentityMatrix[Length[A0]];
@@ -1347,9 +1377,28 @@ Return[T0dec];
 
 (* ::Input::Initialization:: *)
 Options[PFSolveDFactors]:=DeleteDuplicates[Join[{"IterateBlocks"->True},Options[PFFindLO],Options[PFSemiSimple]]];
-PFSolveDFactors[Ain_,x_,OptionsPattern[]]:=Module[{opt,A0,inds,out,nn,sqrts,fromSqrts,toSqrts,temp,bs,dervRl1,singsPF,LOList,Wss,GTsol1,ii1,allsqrts,allpsis,allsqrtsUnion,allWs,allpsisUnion,diffPower,bsNorm,triv,maxDerv},
+
+
+(* ::Input::Initialization:: *)
+PFSolveDFactors[A0_,x_List,OptionsPattern[]]:=Module[{opt,out,A0dec,ii1,temp,allsqrtsUnion,allpsisUnion},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSolveDFactors];
-A0=Ain;
+out=PFSolveDFactors[A0[[1]],x[[1]],Sequence@@opt];
+{out,allsqrtsUnion,allpsisUnion}=out;
+
+Do[temp=PFTransform[A0[[ii1]],out,x[[ii1]],Sequence@@FilterRules[opt,Options[PFTransform]]];
+temp=PFSolveDFactors[temp,x[[ii1]],Sequence@@opt];
+out=out . temp[[1]]//Together;
+allsqrtsUnion=Join[allsqrtsUnion,temp[[2]]];
+allpsisUnion=Join[allpsisUnion,temp[[3]]];
+,{ii1,2,Length[x]}];
+{out,allsqrtsUnion,allpsisUnion}
+];
+
+
+(* ::Input::Initialization:: *)
+PFSolveDFactors[AIn_,x_Symbol,OptionsPattern[]]:=Module[{opt,A0,inds,out,nn,sqrts,fromSqrts,toSqrts,temp,bs,dervRl1,singsPF,LOList,Wss,GTsol1,ii1,allsqrts,allpsis,allsqrtsUnion,allWs,allpsisUnion,diffPower,bsNorm,triv,maxDerv},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSolveDFactors];
+A0=AIn;
 inds=A0//BlockIndices;
 (*If[Length[inds]>1,*)
 If[OptionValue["IterateBlocks"],
@@ -1398,7 +1447,7 @@ Return[$Failed]];
 bs=A0[[-1]];
 bs=Append[-bs,1];
 
-singsPF=PFdenominators[bs];
+singsPF=PFdenominators[bs,x];
 singsPF=Append[SortBy[singsPF,{Exponent[#,x],LeafCount[#]}&],\[Infinity]];
 LOList=PFFindLO[bs,singsPF,x,Sequence@@FilterRules[opt,Options[PFFindLO]]];
 dervRl1={\!\(\*SuperscriptBox[\(psi[1]\), 
@@ -2130,7 +2179,8 @@ T0Norm=T0dec . T0Norm//Together;
 dervRls=Join@@nonPolInfo[[All,1]];
 Adec=PFTransform[Atstx,T0Norm,x,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[PFTransform]]];
 
-singsAll=PFdenominators[PFdenominators[Adec,x,ep]^-1];
+(*singsAll=PFdenominators[PFdenominators[Adec,x,ep]^-1];*)
+singsAll=PFdenominators[Adec,x,ep|psi[_][_][__]];
 singsAll=Append[singsAll,\[Infinity]];
 (*merge singular points*)
 LOListAll=Table[
