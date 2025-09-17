@@ -317,7 +317,7 @@ solverlearn
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.3 PFTransform*)
 
 
@@ -463,7 +463,7 @@ funsSort[[indepPosn]]
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.6 PFSampleSolve*)
 
 
@@ -472,12 +472,13 @@ funsSort[[indepPosn]]
 
 
 (* ::Input::Initialization:: *)
-Options[PFSampleSolve]:=Join[{"Samples"->20,"FiniteFlow"->True,"MaxDegree"->Automatic,"MaxPrimes"->Automatic,"Verbose"->1,"TakePolynomialCoefficients"->True},DeleteCases[Options[FFSparseSolve],("MaxDegree"->_)|("MaxPrimes"->_)]];
-PFSampleSolve[eqs_,varsIn_,elimvarsIn_,OptionsPattern[]]:=Module[{opt,eq,vars,elimvars,out,solvars,sol,elimvarsString,eqN,setTemp,tempout,i,ffQ,sampleSize,verb,takePCQ,variableRemainTest},
+Options[PFSampleSolve]:=Join[{"Samples"->20,"FiniteFlow"->True,"MaxDegree"->Automatic,"MaxPrimes"->Automatic,"Verbose"->1,"TakePolynomialCoefficients"->True,"ExtraVariables"->{}},DeleteCases[Options[FFSparseSolve],("MaxDegree"->_)|("MaxPrimes"->_)]];
+PFSampleSolve[eqs_,varsIn_,elimvarsIn_,OptionsPattern[]]:=Module[{opt,eq,vars,elimvars,out,solvars,sol,elimvarsString,eqN,setTemp,tempout,i,ffQ,sampleSize,verb,takePCQ,variableRemainTest,extraVars},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSampleSolve];
 verb=OptionValue["Verbose"];
 sampleSize=OptionValue["Samples"];
 takePCQ=OptionValue["TakePolynomialCoefficients"];
+extraVars=OptionValue["ExtraVariables"];
 vars={varsIn}//Flatten;
 elimvars={elimvarsIn}//Flatten;
 ffQ=OptionValue["FiniteFlow"];
@@ -500,12 +501,13 @@ setTemp=Thread[elimvars->RandomChoice[{-1,1},Length[elimvars]]RandomInteger[{10,
 Check[eq/.Dispatch[setTemp],Goto["newrand"],{Power::infy,Infinity::indet}],sampleSize],{Power::infy,Infinity::indet}];
 (*Clear@@elimvarsString;*)
 ];
-variableRemainTest=Complement[Variables[eqN],solvars];
+variableRemainTest=Complement[Variables[eqN],solvars,extraVars];
 If[variableRemainTest=!={},Print["Warning: variables remaining: ",variableRemainTest[[1;;UpTo[10]]]]];
 eqN=DeleteCases[Collect[Union[Flatten[eqN]],Alternatives@@solvars,Together],0]//Union;
 If[eqN==={},Return[{{}}]];
 eqN=Thread[eqN==0];
-If[MemberQ[eqN,False]||FreeQ[eqN,Alternatives@@solvars,Infinity],
+(*If[MemberQ[eqN,False]||FreeQ[eqN,Alternatives@@solvars,Infinity],*)
+If[AnyTrue[eqN,FreeQ[{#},Alternatives@@solvars,Infinity]&],
 sol={},
 If[ffQ,
 sol=FFSparseSolve[eqN,solvars,Sequence@@FilterRules[opt,Options[FFSparseSolve]]];
@@ -584,19 +586,22 @@ out
 
 
 (* ::Input::Initialization:: *)
-FindPrimitive[in_,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,tst,ansatzEK,num,den,t,exp,order,sampleOrder,ansatzF,ansatz,a,BFunctions,KAnsatz,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ,denExtra,ansatzDerv,denDerv,scaleRl,denNoK,denKAnsatzNoK,fromSqrts,sqrtDervRl,denTemp,extraOrder,verb,tstSqrts,ii1,sqrtExtra,sqrtRedRl,remQ},
+FindPrimitive[in_,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,tst,ansatzEK,num,den,t,exp,order,sampleOrder,ansatzF,ansatz,a,BFunctions,KAnsatz,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ,denExtra,ansatzDerv,denDerv,scaleRl,denNoK,denKAnsatzNoK,fromSqrts,sqrtDervRl,denTemp,extraOrder,verb,tstSqrts,ii1,sqrtExtra,sqrtRedRl,remQ,extraVars},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindPrimitive];
 tst=in//Factor;
+BFunctions=Flatten[{BFunctionsIn}];
 remQ=OptionValue["ReturnRemainder"];
 If[PossibleZeroQ[tst],Return[If[remQ,{0,0},0]]];
 dervRls={OptionValue["DerivativeRules"]}//Flatten;
 fromSqrts={OptionValue["SquareRoots"]}//Flatten;
 ansatzEK=OptionValue["Functions"];
 verb=OptionValue["Verbose"];
+extraVars=OptionValue["ExtraVariables"];
+(*extraVars=Union[extraVars,DeleteCases[Variables[{tst,BFunctions}],x|psi[_][_][__]|G[_][__]|HoldPattern[Derivative[_][_][__]]]];*)
+extraVars=Union[extraVars,Complement[Variables[{tst,BFunctions}],{x},ansatzEK,fromSqrts[[All,1]]]];
 extraas=OptionValue["ExtraUnknowns"];
 extraasQ=(extraas=!=False);
 If[!extraasQ,extraas={}];
-BFunctions=Flatten[{BFunctionsIn}];
 (*fromSqrts=Select[fromSqrts,MemberQ[{tst,dervRls[[All,2]]},#[[1]],Infinity]&];*)
 fromSqrts=Select[fromSqrts,MemberQ[{tst},#[[1]],Infinity]&];
 sqrtRedRl={sqrt[n_][xs__]^a_:>sqrt[n][xs]^If[EvenQ[a],0,1] (sqrt[n][xs]/.fromSqrts)^(a-If[EvenQ[a],0,1])};
@@ -618,7 +623,7 @@ exp=exp-Exponent[den/.scaleRl,t];
 BFunctions=Select[BFunctions,Exponent[#/.scaleRl,t]===exp&];
 BFunctions=Select[BFunctions,And@@Table[MemberQ[{#},fromSqrts[[ii1,1]],Infinity],{ii1,Length[fromSqrts]}]&];
 (*BFunctions=Select[BFunctions,PFSquareRootParity[#,dervRls]===tstSqrts&];*)
-BFunctions=Select[BFunctions,SubsetQ[Join[ansatzEK,fromSqrts[[All,1]],{x}],Variables[#]]&];
+BFunctions=Select[BFunctions,SubsetQ[Join[ansatzEK,fromSqrts[[All,1]],{x},extraVars],Variables[#]]&];
 denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]]];
 extraOrder=Select[FactorList[denTemp/den],MemberQ[{#},x,Infinity]&][[All,2]]-1//Total;
 den=denTemp;
@@ -660,7 +665,7 @@ eqs={ansatzDerv,-ansatz denDerv,-denExtra den^2 tst,-KAnsatz};
 (*Global`tstout=eqs;*)
 eqs=eqs//Total;
 
-sola=PFSampleSolve[eqs,as,Join[ansatzEK,fromSqrts[[All,1]],{x}],Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("Samples"->_)|("Verbose"->_)],"Samples"->sampleOrder,"Verbose"->2];
+sola=PFSampleSolve[eqs,as,Join[ansatzEK,fromSqrts[[All,1]],{x}],"Samples"->sampleOrder,"Verbose"->2,"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("Samples"->_)|("Verbose"->_)("ExtraVariables"->_)]];
 If[sola===$Failed,MessagePrint[True,"Solver failed: ",ToString[tst,InputForm]];Return[$Failed]];
 If[sola==={},MessagePrint[verb>=0,"no solution: ",ToString[tst,InputForm]];Return[$Failed]];
 sola=sola[[1]];
@@ -1512,13 +1517,14 @@ out=out;
 
 (* ::Input::Initialization:: *)
 Options[RemoveRestA0]:=DeleteDuplicates[Join[{"MaxIterations"->20,"Verbose"->1},Options[PFFuchsify0]]];
-RemoveRestA0[A_,x_,ep_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,out,nn,Atemp,TFuchs,Atemp0,fs,fsol,fT,f,tst,Ttemp,nmax,verb,ii3,dervRl,BFunctions,ansatzFunctions,loopTest,fromSqrts},
+RemoveRestA0[A_,x_,ep_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,out,nn,Atemp,TFuchs,Atemp0,fs,fsol,fT,f,tst,Ttemp,nmax,verb,ii3,dervRl,BFunctions,ansatzFunctions,loopTest,fromSqrts,extraVars},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[RemoveRestA0];
 nmax=OptionValue["MaxIterations"];
 verb=OptionValue["Verbose"];
 dervRl=OptionValue["DerivativeRules"];
 ansatzFunctions=OptionValue["Functions"];
 fromSqrts={OptionValue["SquareRoots"]}//Flatten;
+extraVars=OptionValue["ExtraVariables"];
 BFunctions=BFunctionsIn;
 loopTest={};
 Atemp=A;
@@ -1538,7 +1544,8 @@ If[TFuchs===$Failed,MessagePrint[verb>0,"Error: cannot Fuchsify"];Throw[Return[$
 {TFuchs,Atemp0}=TFuchs;
 fs=Array[f,nn];
 fsol=Atemp0(PolynomialLCM@@@Denominator[Atemp0]);
-fsol=PFSampleSolve[fsol . fs,fs,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],Sequence@@FilterRules[opt,Options[PFSampleSolve]]];
+extraVars=Union[extraVars,Complement[Variables[{fsol}],{x},ansatzFunctions,fromSqrts[[All,1]]]];
+fsol=PFSampleSolve[fsol . fs,fs,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("ExtraVariables"->_)]];
 If[fsol===$Failed,Throw[Return[$Failed]]];
 fsol=fsol[[1]];
 fT=fs/.Thread[fsol[[All,1]]->(ep^-1 (fsol[[All,1]]-fsol[[All,2]]))];
@@ -1549,7 +1556,7 @@ If[Atemp===$Failed,Throw[Return[$Failed]]];
 (*Atemp=Inverse[Ttemp].(Atemp.Ttemp-(D[Ttemp,x]/.dervRl))//Together;*)
 AppendTo[loopTest,Atemp];
 If[!DuplicateFreeQ[loopTest],Print["Infinite loop. Try changing the first integral."];Throw[Return[$Failed]]];
-out=out . Ttemp;
+out=out . Ttemp//Factor;
 TimePrint[verb>0];
 ,{ii3,nmax}]];
 (*TimePrint[verb>0];*)
@@ -2041,13 +2048,14 @@ out
 
 (* ::Input::Initialization:: *)
 Options[RemoveSubLeading]:=DeleteDuplicates[DeleteCases[Join[{"Verbose"->1,"MaxEpsOrder"->20,"Parallel"->False},Options[FindPrimitive]],("ReturnRemainder"->_)]];
-RemoveSubLeading[Ain_,x_,ep_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,verb,ACs,TCs,Ac,nn,An,cs,termCheck,termCheck2,eqcs,eqlcs,csol,TCan,c,Anp1,maxEpsOrder,TCsCheck,ii1,ii2,kernels,dervRls,BFunctions,ansatzFunctions,fromSqrts,sqrtDervRl,Ancs,Anpcs,TCscs,TCsCheckcs},
+RemoveSubLeading[Ain_,x_,ep_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,verb,ACs,TCs,Ac,nn,An,cs,termCheck,termCheck2,eqcs,eqlcs,csol,TCan,c,Anp1,maxEpsOrder,TCsCheck,ii1,ii2,kernels,dervRls,BFunctions,ansatzFunctions,fromSqrts,sqrtDervRl,Ancs,Anpcs,TCscs,TCsCheckcs,extraVars},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[RemoveSubLeading];
 verb=OptionValue["Verbose"];
 maxEpsOrder=OptionValue["MaxEpsOrder"];
 dervRls={OptionValue["DerivativeRules"]}//Flatten;
 fromSqrts={OptionValue["SquareRoots"]}//Flatten;
 ansatzFunctions=OptionValue["Functions"];
+extraVars=OptionValue["ExtraVariables"];
 BFunctions=BFunctionsIn;
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
 dervRls=Join[dervRls,sqrtDervRl];
@@ -2091,8 +2099,9 @@ TimePrint[verb>0];
 MessagePrintTime[verb>0,"Checking if series terminates..."];
 (*termCheck=An//Flatten;*)
 termCheck=Table[Ancs[[All,ii1,ii2]](PolynomialLCM@@Denominator[Ancs[[All,ii1,ii2]]]),{ii1,nn},{ii2,nn}];
+extraVars=Union[extraVars,Complement[Variables[{termCheck}],{x},ansatzFunctions,fromSqrts[[All,1]]]];
 termCheck=termCheck . Append[cs,1]//Flatten;
-termCheck=PFSampleSolve[termCheck,cs,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],Sequence@@FilterRules[opt,Options[PFSampleSolve]]];
+termCheck=PFSampleSolve[termCheck,cs,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("ExtraVariables"->_)]];
 TimePrint[verb>0];
 (*If[Length[termCheck]>0,
 Print["Done at ",k];Break[]];*)
@@ -2117,8 +2126,9 @@ Anp1=Append[cs,1] . Anpcs;
 
 (*termCheck2=Anp1//Flatten;*)
 termCheck2=Table[Anpcs[[All,ii1,ii2]](PolynomialLCM@@Denominator[Anpcs[[All,ii1,ii2]]]),{ii1,nn},{ii2,nn}];
+extraVars=Union[extraVars,Complement[Variables[{termCheck2}],{x},ansatzFunctions,fromSqrts[[All,1]]]];
 termCheck2=termCheck2 . Append[cs,1]//Flatten;
-termCheck2=PFSampleSolve[termCheck2,cs,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],Sequence@@FilterRules[opt,Options[PFSampleSolve]]];
+termCheck2=PFSampleSolve[termCheck2,cs,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("ExtraVariables"->_)]];
 TimePrint[verb>0];
 If[termCheck2===$Failed,Throw[Return[$Failed]]];
 If[Length[termCheck2]>0,
@@ -2133,11 +2143,12 @@ TimePrint[verb>0];
 If[eqcs===$Failed,Throw[Return[$Failed]]];
 eqlcs=eqcs[[All,All,All,2]]//Factor;
 eqlcs=Table[eqlcs[[All,ii1,ii2]](PolynomialLCM@@Denominator[eqlcs[[All,ii1,ii2]]]),{ii1,nn},{ii2,nn}];
+extraVars=Union[extraVars,Complement[Variables[{eqlcs}],{x},ansatzFunctions,fromSqrts[[All,1]]]];
 eqlcs=eqlcs . Append[cs,1]//Flatten;
 eqcs=Append[cs,1] . eqcs[[All,All,All,1]];
 (*eqlcs=An-(D[eqcs,x]/.dervRls)//Flatten;*)
 MessagePrintTime[verb>0,"Removing simple poles..."];
-csol=PFSampleSolve[eqlcs,cs//Reverse,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],Sequence@@FilterRules[opt,Options[PFSampleSolve]]];
+csol=PFSampleSolve[eqlcs,cs//Reverse,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("ExtraVariables"->_)]];
 TimePrint[verb>0];
 If[csol===$Failed,Throw[Return[$Failed]]];
 If[csol==={},Print["Error: Cannot remove simple poles"];(*Global`tstout={eqlcs,cs,fromSqrts,BFunctions};*)Throw[Return[$Failed]],csol=csol[[1]]];
@@ -2157,7 +2168,7 @@ TCan
 (*6.1 Combined functions*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*6.1.1 PFCanonicalize*)
 
 
