@@ -539,7 +539,7 @@ sol
 PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.8 FindPrimitive*)
 
 
@@ -618,13 +618,6 @@ dervRls=Join[dervRls,sqrtDervRl];
 {num,den}=NumeratorDenominator[tst];
 scaleRl=Thread[ansatzEK->(t ansatzEK)];
 exp=Exponent[num/.scaleRl,t];
-ansatzF=Times@@@Tuples[ansatzEK,exp]//Union;
-(*tstSqrts=PFSquareRootParity[tst,dervRls];
-sqrtExtra=Select[Tally[Join[tstSqrts,PFSquareRootParity[#,dervRls]]],OddQ[#[[2]]]&][[All,1]]&/@ansatzF;
-sqrtExtra=Times@@@sqrtExtra;
-(*sqrtExtra=sqrtExtra/(sqrtExtra^2/.fromSqrts);*)
-ansatzF=ansatzF sqrtExtra;*)
-ansatzF=ansatzF (Times@@fromSqrts[[All,1]]);
 exp=exp-Exponent[den/.scaleRl,t];
 BFunctions=Select[BFunctions,Exponent[#/.scaleRl,t]===exp&];
 BFunctions=Select[BFunctions,And@@Table[MemberQ[{#},fromSqrts[[ii1,1]],Infinity],{ii1,Length[fromSqrts]}]&];
@@ -636,6 +629,15 @@ den=denTemp;
 denExtra=PolynomialLCM[den,Sequence@@Denominator[BFunctions]];
 (*denExtra=PolynomialLCM[den,Sequence@@Denominator[Join[dervRls[[All,2]],BFunctions]]];*)
 denExtra=denExtra/den;
+
+exp=exp+Exponent[den/.scaleRl,t];
+ansatzF=Times@@@Tuples[ansatzEK,exp]//Union;
+(*tstSqrts=PFSquareRootParity[tst,dervRls];
+sqrtExtra=Select[Tally[Join[tstSqrts,PFSquareRootParity[#,dervRls]]],OddQ[#[[2]]]&][[All,1]]&/@ansatzF;
+sqrtExtra=Times@@@sqrtExtra;
+(*sqrtExtra=sqrtExtra/(sqrtExtra^2/.fromSqrts);*)
+ansatzF=ansatzF sqrtExtra;*)
+ansatzF=ansatzF (Times@@fromSqrts[[All,1]]);
 
 order=PFFactorList[den denExtra];
 order=Times@@order[[All,1]];
@@ -1483,8 +1485,8 @@ TagBox[
 RowBox[{"(", "nn", ")"}],
 Derivative],
 MultilineFunction->None]\)[x]->Factor[Sum[-bs[[ii1]]D[psi[1][x],{x,ii1-1}],{ii1,Length[bs]-1}]]};
-Print[1];
-Global`tstout={bs,singsPF,LOList};
+(*Print[1];
+Global`tstout={bs,singsPF,LOList};*)
 Wss=PFSemiSimple[bs,x,{singsPF,LOList},Sequence@@FilterRules[opt,Options[PFSemiSimple]]];
 If[Wss===$Failed,Return[$Failed]];
 {Wss,GTsol1}=Wss;
@@ -2217,10 +2219,10 @@ If[T0Norm===$Failed,Return[T0dec]];
 T0Norm=T0dec . T0Norm//Together;
 dervRls=Join@@nonPolInfo[[All,1]];
 Adec=PFTransform[Atstx,T0Norm,x,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[PFTransform]]];
-
 (*singsAll=PFdenominators[PFdenominators[Adec,x,ep]^-1];*)
 singsAll=PFdenominators[Adec,x,ep|psi[_][_][__]];
 singsAll=Append[singsAll,\[Infinity]];
+
 (*merge singular points*)
 LOListAll=Table[
 tempP=Position[singsAll,#,1][[1,1]]&/@nonPolInfo[[ii1,2]];
@@ -2240,7 +2242,8 @@ TimePrint[verb>0];
 
 MessagePrint[verb>0,"Removing leading orders"];
 {TRem,ARem}=RemoveRestA0[Adec0G,x,ep,BFunctions,"Functions"->functions,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[RemoveRestA0]]];
-If[ARem===$Failed,Return[{T0Norm . T0G . TRem//Together,fromSqrts,dervRls}]];
+If[ARem===$Failed,
+Return[{T0Norm . T0G . TRem//Together,fromSqrts,dervRls,BFunctions,{singsAll,LOListAll},functions}]];(*Return[{T0Norm.T0G.TRem//Together,fromSqrts,dervRls}]];*)
 
 TRest=RemoveSubLeading[ARem,x,ep,BFunctions,"Functions"->functions,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[RemoveSubLeading]]];
 If[TRest===$Failed,Return[{T0Norm . T0G . TRem //Together,fromSqrts,dervRls,BFunctions,{singsAll,LOListAll}}]];
