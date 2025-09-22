@@ -539,7 +539,7 @@ sol
 PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitive*)
 
 
@@ -1641,7 +1641,7 @@ LOList=Insert[LOList,LOinf,infPos];
 ];
 
 LOList=LOList//Factor;
-If[!AllTrue[Flatten[LOList],IntegerQ],Print["indicials are not integers"];Return[$Failed]];
+If[!AllTrue[Flatten[LOList],Element[#,Reals]&],Print["indicials are not real numbers"];Return[$Failed]];
 LOList
 ];
 
@@ -2243,7 +2243,7 @@ TimePrint[verb>0];
 MessagePrint[verb>0,"Removing leading orders"];
 {TRem,ARem}=RemoveRestA0[Adec0G,x,ep,BFunctions,"Functions"->functions,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[RemoveRestA0]]];
 If[ARem===$Failed,
-Return[{T0Norm . T0G . TRem//Together,fromSqrts,dervRls,BFunctions,{singsAll,LOListAll},functions}]];(*Return[{T0Norm.T0G.TRem//Together,fromSqrts,dervRls}]];*)
+Return[{T0Norm . T0G//Together,fromSqrts,dervRls,BFunctions,{singsAll,LOListAll},functions}]];(*Return[{T0Norm.T0G.TRem//Together,fromSqrts,dervRls}]];*)
 
 TRest=RemoveSubLeading[ARem,x,ep,BFunctions,"Functions"->functions,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[RemoveSubLeading]]];
 If[TRest===$Failed,Return[{T0Norm . T0G . TRem //Together,fromSqrts,dervRls,BFunctions,{singsAll,LOListAll}}]];
