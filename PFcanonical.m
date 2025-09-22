@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","PFSquareRootParity","PFFrobeniusSolve"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling"};
 
 
 (* ::Input::Initialization:: *)
@@ -197,7 +197,12 @@ PFSquareRootParity[in,DerivativeRules] determines the square roots w.r.t. which 
 
 (* ::Input::Initialization:: *)
 PFFrobeniusSolve::usage="\
-PFFrobeniusSolve[bs,{x,x0,order} solves the Picard-Fuchs equation given by the coefficients \"bs\" in an expansion around the point \"x\"=\"x0\"."
+PFFrobeniusSolve[bs,{x,x0,order}] solves the Picard-Fuchs equation given by the coefficients \"bs\" in an expansion around the point \"x\"=\"x0\"."
+
+
+(* ::Input::Initialization:: *)
+EllipticScaling::usage="\
+EllipticScaling[Functions,DerivativeRules,x] gives the elliptic scaling of the functions determined through their derivatives."
 
 
 (* ::Input::Initialization:: *)
@@ -207,7 +212,7 @@ PFc::badlist="The first argument must be a list of length n.";
 PFc::badvars="Not enough variables.";
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*Context lifting*)
 
 
@@ -616,7 +621,9 @@ dervRls=Join[dervRls,sqrtDervRl];
 
 (*If[ansatzEK==={},Return[Integrate[tst,x]/.{Log[_]->0}]];*)
 {num,den}=NumeratorDenominator[tst];
-scaleRl=Thread[ansatzEK->(t ansatzEK)];
+(*scaleRl=Thread[ansatzEK->(t ansatzEK)];*)
+scaleRl=EllipticScaling[ansatzEK,dervRls,x];
+scaleRl=Thread[ansatzEK->(t^scaleRl ansatzEK)];
 exp=Exponent[num/.scaleRl,t];
 exp=exp-Exponent[den/.scaleRl,t];
 BFunctions=Select[BFunctions,Exponent[#/.scaleRl,t]===exp&];
@@ -2081,6 +2088,35 @@ v2=PFFrobeniusSolve[bsReduced,{x,x0,orderShift},"bsNormalized"->True];
 v2=Integrate[v2,x]out/.{Log[x0-x]->Log[x-x0]};
 out={out,v2}//Flatten;
 ];
+out
+];
+
+
+(* ::Subsection:: *)
+(*4.1.8 EllipticScaling*)
+
+
+(* ::Input::Initialization:: *)
+Options[EllipticScaling]:=DeleteDuplicates[Join[{}]];
+EllipticScaling[functions_,dervRls_,x_,OptionsPattern[]]:=Module[{opt,out,functionsRem,temp,nextFunctionsPos,nextFunctions,t,ii1},
+functionsRem=Union[Cases[{functions},G[_][__],Infinity]];
+out=Union[Cases[{functions},psi[_][_][__]|\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
+TagBox[
+RowBox[{"(", "__", ")"}],
+Derivative],
+MultilineFunction->None]\)[__],Infinity]];
+out=Thread[out->t out];
+Do[If[functionsRem==={},Break[]];
+temp=D[functionsRem,x]/.dervRls;
+nextFunctionsPos=Table[FreeQ[{temp[[ii1]]},Alternatives@@Drop[functionsRem,{ii1}],Infinity],{ii1,Length[temp]}];
+nextFunctionsPos=Position[nextFunctionsPos,True][[All,1]];
+nextFunctions=functionsRem[[nextFunctionsPos]];
+temp=temp[[nextFunctionsPos]];
+temp=Exponent[Numerator[temp]/.out,t]-Exponent[Denominator[temp]/.out,t];
+out=Join[out,Thread[nextFunctions->(t^temp nextFunctions)]];
+functionsRem=Complement[functionsRem,nextFunctions];
+,Length[dervRls]];
+out=Exponent[Numerator[functions]/.out,t]-Exponent[Denominator[functions]/.out,t];
 out
 ];
 
