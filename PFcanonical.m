@@ -1696,7 +1696,7 @@ Wss=WssF/.GTsol1//Factor;
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.3 FindGTSolution*)
 
 
@@ -1751,7 +1751,8 @@ Z=GTM/.psiExp//Simplify;
 ZAnsatz=Table[If[PossibleZeroQ[Normal[Z[[ii1,ii2]]]],0,ZAnsatz/.{a->a[ii1,ii2]}],{ii1,Length[Z]},{ii2,Length[Z]}];
 as=Union[Cases[{ZAnsatz},a[__][__],Infinity]];
 
-eqsZ=ZAnsatz-Z;
+eqsZ=Factor[ZAnsatz];
+eqsZ=Numerator[eqsZ]-(Denominator[eqsZ]Z);
 eqsZ=If[Head[#]===SeriesData,#[[3]],#]&/@Flatten[eqsZ];
 sola=Solve[eqsZ==0,as];
 If[sola==={},Print["Cannot determine GT relations"];Return[$Failed]];
@@ -2072,18 +2073,33 @@ If[!check,MessagePrint[True,"Gderv-error"]];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.7 PFFrobeniusSolve*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFFrobeniusSolve]:=DeleteDuplicates[Join[{"bsNormalized"->False}]];
-PFFrobeniusSolve[bsIn_,{x_,x0_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,j,den,bsCoeffs,Icoeff,I0,r,rs,order,As,out,rtemp,outL,bs0,bsReduced,v2,orderShift,bsNormQ},
+Options[PFFrobeniusSolve]:=DeleteDuplicates[Join[{"bsNormalized"->False,"Verbose"->1}]];
+PFFrobeniusSolve[bsIn_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,j,den,bsCoeffs,Icoeff,I0,r,rs,order,As,out,rtemp,outL,bs0,bsReduced,v2,orderShift,bsNormQ,verb,f,y,toInfPF,x0},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFrobeniusSolve];
+verb=OptionValue["Verbose"];
 n=Length[bsIn]-1;
+If[n<1,Return[bsIn]];
 bs=bsIn;
 order=orderIn;
+x0=x0In;
 bsNormQ=OptionValue["bsNormalized"];
+
+If[x0===Infinity,
+toInfPF={f[y]};
+Do[toInfPF=Append[toInfPF,D[1/y,y]^-1 D[toInfPF[[-1]],y]],Length[bs]-1];
+toInfPF=toInfPF . Array[a,Length[bs]];
+toInfPF=Coefficient[toInfPF,#]&/@Array[D[f[y],{y,#-1}]&,Length[bs]];
+toInfPF=toInfPF/.{a[b_]:>bs[[b]]}/.{x->1/y};
+toInfPF=toInfPF/toInfPF[[-1]]//Factor;
+bs=toInfPF/.{y->x};
+x0=0;
+];
+
 If[!bsNormQ,
 bs=bs/bs[[-1]]/.{x->(x+x0)};
 bs=bs Table[x^(n-m),{m,0,n}]//Factor;
@@ -2108,22 +2124,27 @@ r=rs[[-1]];
 If[Length[rs]=!=n,Print["error: not all indicials found"];Return[$Failed]];
 
 bsCoeffs=Table[Coefficient[bs,x,m],{m,0,orderShift}];
-
 Icoeff[a_,b_]:=Sum[bsCoeffs[[a+1,m+1]]Factorial[m]Binomial[b,m],{m,0,n}]//FunctionExpand;
 As={1};
 Do[As=Append[As,
--Icoeff[0,r+s]^-1Sum[As[[k+1]]Icoeff[s-k,r+k],{k,0,s-1}]
+-Icoeff[0,r+s]^-1Sum[As[[k+1]]Icoeff[s-k,r+k],{k,0,s-1}]//Factor
 ];
 ,{s,1,orderShift}];
-As=As//Factor;
+(*As=As//Factor;*)
 out=Sum[As[[k+1]](x-x0)^k,{k,0,orderShift}];
 out=(x-x0)^r Series[out,{x,x0,orderShift}];
 If[Length[rs]>1,
+If[verb>1,Print["Remaining DE order: ",Length[rs]-1]];
 bsReduced=Table[Sum[bsCoeffs[[l+1,m+1]]As[[k+1]]x^(l+k) Binomial[m,j+1]Factorial[m-j-1]Binomial[r+k,m-j-1],{m,j+1,n},{k,0,orderShift},{l,0,orderShift-k}],{j,0,n-1}]//FunctionExpand;
 bsReduced=bsReduced//Factor;
-v2=PFFrobeniusSolve[bsReduced,{x,x0,orderShift},"bsNormalized"->True];
+v2=PFFrobeniusSolve[bsReduced,{x,x0,orderShift},"bsNormalized"->True,"Verbose"->verb];
 v2=Integrate[v2,x]out/.{Log[x0-x]->Log[x-x0]};
 out={out,v2}//Flatten;
+];
+out={out}//Flatten;
+If[x0In===Infinity,
+out[[All,2]]=Infinity;
+out[[All,3]]=out[[All,3]]/.{Log[x]->-Log[x]};
 ];
 out
 ];
