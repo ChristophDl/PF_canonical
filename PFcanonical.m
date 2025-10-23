@@ -1696,7 +1696,7 @@ Wss=WssF/.GTsol1//Factor;
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.3 FindGTSolution*)
 
 
@@ -1821,7 +1821,7 @@ allFunctionCombos=Table[allFunctionCombos/.{psi->psi[ii1]},{ii1,Length[LOListAll
 allFunctionCombos=Join[allFunctionCombos,
 {1,#}&/@fromSqrts[[All,1]]];
 allFunctionCombos=Times@@@Tuples[allFunctionCombos//Reverse];
-funsCombined=Join[Table[psi[1][ii1][x],{ii1,Length[LOListAll]}],fromSqrts[[All,1]]];
+funsCombined=Join[Table[psi[ii1][1][x],{ii1,Length[LOListAll]}],fromSqrts[[All,1]]];
 LOListCombined=Join[LOList,LOListSqrts];
 LOListCombined=Table[Sum[LOListCombined[[ii2]]Exponent[allFunctionCombos[[ii1]],funsCombined[[ii2]]],{ii2,Length[funsCombined]}],{ii1,Length[allFunctionCombos]}];
 LOinfCombined=Join[LOinf,LOinfSqrts];
@@ -2073,7 +2073,7 @@ If[!check,MessagePrint[True,"Gderv-error"]];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.7 PFFrobeniusSolve*)
 
 
@@ -2086,7 +2086,8 @@ n=Length[bsIn]-1;
 If[n<1,Return[bsIn]];
 bs=bsIn;
 order=orderIn;
-x0=x0In;
+x0=x0In//Factor//Expand//Simplify;
+(*x0=x0In;*)
 bsNormQ=OptionValue["bsNormalized"];
 
 If[x0===Infinity,
@@ -2114,7 +2115,7 @@ Return[$Failed]
 I0=Sum[bs0[[m+1]]Factorial[m]Binomial[r,m],{m,0,n}];
 I0=I0//FunctionExpand;
 rs=Solve[I0==0,r];
-rs=rs[[All,1,2]]//Sort;
+rs=rs[[All,1,2]]//Simplify//Sort;
 If[bsNormQ,
 orderShift=order;
 ,
@@ -2131,14 +2132,19 @@ Do[As=Append[As,
 ];
 ,{s,1,orderShift}];
 (*As=As//Factor;*)
-out=Sum[As[[k+1]](x-x0)^k,{k,0,orderShift}];
-out=(x-x0)^r Series[out,{x,x0,orderShift}];
+(*out=Table[As[[k+1]](x-x0)^k,{k,0,orderShift}];
+out= Series[out,{x,x0,orderShift}];*)
+out=Table[As[[k+1]],{k,0,orderShift}];
+out=SeriesData[x,x0,out,0,orderShift+1,1];
+out=(x-x0)^r out;
 If[Length[rs]>1,
 If[verb>1,Print["Remaining DE order: ",Length[rs]-1]];
 bsReduced=Table[Sum[bsCoeffs[[l+1,m+1]]As[[k+1]]x^(l+k) Binomial[m,j+1]Factorial[m-j-1]Binomial[r+k,m-j-1],{m,j+1,n},{k,0,orderShift},{l,0,orderShift-k}],{j,0,n-1}]//FunctionExpand;
 bsReduced=bsReduced//Factor;
 v2=PFFrobeniusSolve[bsReduced,{x,x0,orderShift},"bsNormalized"->True,"Verbose"->verb];
-v2=Integrate[v2,x]out/.{Log[x0-x]->Log[x-x0]};
+v2=Integrate[v2,x]/.{Log[x0-x]->Log[x-x0]};
+v2[[All,2]]=v2[[All,2]]//Factor//Expand//Simplify;
+v2=v2 out;
 out={out,v2}//Flatten;
 ];
 out={out}//Flatten;
