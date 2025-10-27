@@ -359,12 +359,12 @@ TmatrixS=Tmatrix;
 dervRl=OptionValue["DerivativeRules"];
 fromSqrts=OptionValue["SquareRoots"];
 graphvars=OptionValue["Variables"];
-If[graphvars===Automatic,graphvars=Variables[{amatrixS,TmatrixS}]];
-(*graphvars=DeleteDuplicates[Join[DeleteCases[graphvars,Alternatives@@fromSqrts[[All,1]]],fromSqrts[[All,1]]]];*)
-If[graphvars==={},graphvars={xdummy}];
 sqrtRedRl=Table[With[{sq=fromSqrts[[ii1,1]],sq2=fromSqrts[[ii1,2,1]]},sq^a_:>sq^If[EvenQ[a],0,1] sq2^((a-If[EvenQ[a],0,1])/2)],{ii1,Length[fromSqrts]}];
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],xv]->(D[fromSqrts[[All,2,1]],xv]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])];
 dervRl=Join[dervRl,sqrtDervRl];
+If[graphvars===Automatic,graphvars=Variables[{amatrixS,TmatrixS,dervRl[[All,2]]}]];
+(*graphvars=DeleteDuplicates[Join[DeleteCases[graphvars,Alternatives@@fromSqrts[[All,1]]],fromSqrts[[All,1]]]];*)
+If[graphvars==={},graphvars={xdummy}];
 sz=Length[amatrix];
 (*make graph for computing Tinv*)
 learn=PFmakePsiInvGraph[TmatrixS,Tgraph,Sequence@@Join[DeleteCases[FilterRules[opt,Options[PFmakePsiInvGraph]],"Variables"->_],{"Variables"->graphvars}]];
@@ -1759,7 +1759,7 @@ If[sola==={},Print["Cannot determine GT relations"];Return[$Failed]];
 If[Complement[as,sola[[1,All,1]]]=!={},Print["GT relations not fully determined"];Return[$Failed]];
 ZFix=ZAnsatz/.sola[[1]];
 GT=GTM-ZFix;
-(*Global`tstout2={Sig,ZFix};*)
+Global`tstout2={Sig,ZFix};
 (*GTsol1=Solve[GT==0,Derivative[1][psi[nt]][x]][[1]]//Factor;*)
 GTsol1={};
 Catch[Do[
@@ -2079,15 +2079,15 @@ If[!check,MessagePrint[True,"Gderv-error"]];
 
 (* ::Input::Initialization:: *)
 Options[PFFrobeniusSolve]:=DeleteDuplicates[Join[{"bsNormalized"->False,"Verbose"->1}]];
-PFFrobeniusSolve[bsIn_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,j,den,bsCoeffs,Icoeff,I0,r,rs,order,As,out,rtemp,outL,bs0,bsReduced,v2,orderShift,bsNormQ,verb,f,y,toInfPF,x0},
+PFFrobeniusSolve[bsIn_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,j,den,bsCoeffs,Icoeff,I0,r,rs,order,As,out,rtemp,outL,bs0,bsReduced,v2,orderShift,bsNormQ,verb,f,y,toInfPF,x0,v2c},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFrobeniusSolve];
 verb=OptionValue["Verbose"];
 n=Length[bsIn]-1;
 If[n<1,Return[bsIn]];
 bs=bsIn;
 order=orderIn;
-x0=x0In//Factor//Expand//Simplify;
-(*x0=x0In;*)
+(*x0=x0In//Factor//Expand//Simplify;*)
+x0=x0In;
 bsNormQ=OptionValue["bsNormalized"];
 
 If[x0===Infinity,
@@ -2135,15 +2135,23 @@ Do[As=Append[As,
 (*out=Table[As[[k+1]](x-x0)^k,{k,0,orderShift}];
 out= Series[out,{x,x0,orderShift}];*)
 out=Table[As[[k+1]],{k,0,orderShift}];
-out=SeriesData[x,x0,out,0,orderShift+1,1];
-out=(x-x0)^r out;
+
+(*out=SeriesData[x,x0,out,0,orderShift+1,1];
+out=(x-x0)^r out;*)
+
+out=SeriesData[x,0,out,0,orderShift+1,1];
+out=x^r out;
+
 If[Length[rs]>1,
 If[verb>1,Print["Remaining DE order: ",Length[rs]-1]];
 bsReduced=Table[Sum[bsCoeffs[[l+1,m+1]]As[[k+1]]x^(l+k) Binomial[m,j+1]Factorial[m-j-1]Binomial[r+k,m-j-1],{m,j+1,n},{k,0,orderShift},{l,0,orderShift-k}],{j,0,n-1}]//FunctionExpand;
 bsReduced=bsReduced//Factor;
-v2=PFFrobeniusSolve[bsReduced,{x,x0,orderShift},"bsNormalized"->True,"Verbose"->verb];
-v2=Integrate[v2,x]/.{Log[x0-x]->Log[x-x0]};
-v2[[All,2]]=v2[[All,2]]//Factor//Expand//Simplify;
+v2=PFFrobeniusSolve[bsReduced,{x,0,orderShift},"bsNormalized"->True,"Verbose"->verb];
+v2=Integrate[v2,x];
+(*v2c=Integrate[Series[v2,x->0],x];*)
+(*v2=Integrate[v2,{x,1,x},Assumptions\[Rule]{0<x<1}];*)
+(*v2=v2/.{Log[x0-x]->Log[x-x0]};*)
+(*v2[[All,2]]=v2[[All,2]]//Factor//Expand//Simplify;*)
 v2=v2 out;
 out={out,v2}//Flatten;
 ];
@@ -2151,6 +2159,8 @@ out={out}//Flatten;
 If[x0In===Infinity,
 out[[All,2]]=Infinity;
 out[[All,3]]=out[[All,3]]/.{Log[x]->-Log[x]};
+,
+out=Table[SeriesData[x,x0,out[[ii1,3]]/.{Log[x]->Log[x-x0]},out[[ii1,4]],out[[ii1,5]],out[[ii1,6]]],{ii1,Length[out]}];
 ];
 out
 ];
