@@ -17,7 +17,7 @@ Print["Author: Christoph Dlapa"];*)
 (*SetOptions[EvaluationNotebook[],ShowGroupOpener->True]*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*Descriptions*)
 
 
@@ -638,7 +638,7 @@ sqrtRedRl={sqrt[n_][xs__]^a_:>sqrt[n][xs]^If[EvenQ[a],0,1] (sqrt[n][xs]/.fromSqr
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
 (*Remove G's that cannot appear because their derivative has G's that don't appear*)
 GsIn=Union[Cases[{tst},G[_][__],Infinity]];
-dervRlsGRestr=Select[dervRls,SubsetQ[GsIn,Union[Cases[{#[[2]]},G[_][__],Infinity]]]&];
+dervRlsGRestr=Select[dervRls,SubsetQ[Join[GsIn,{Integrate[#[[1]],x]}],Union[Cases[{#[[2]]},G[_][__],Infinity]]]&];
 ansatzEK=Complement[ansatzEK,Integrate[Complement[dervRls[[All,1]],dervRlsGRestr[[All,1]]],x]];
 dervRls=Join[dervRlsGRestr,sqrtDervRl];
 
