@@ -562,7 +562,7 @@ sol
 PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitive*)
 
 
@@ -1472,7 +1472,7 @@ allpsisUnion=Join[allpsisUnion,temp[[3]]];
 
 (* ::Input::Initialization:: *)
 PFSolveDFactors[AIn_,x_Symbol,OptionsPattern[]]:=Module[{opt,A0,inds,out,nn,sqrts,fromSqrts,toSqrts,temp,bs,dervRl1,singsPF,LOList,Wss,GTsol1,ii1,allsqrts,allpsis,allsqrtsUnion,allWs,allpsisUnion,diffPower,bsNorm,triv,maxDerv,allpsiUnionPos,
-pos2,fromY1,dervPwr,toY1,y1dervRl},
+pos2,fromY1,dervPwr,toY1,y1dervRl,a},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSolveDFactors];
 A0=AIn;
 inds=A0//BlockIndices;
@@ -1568,7 +1568,18 @@ dervRl1[[All,2]]=dervRl1[[All,2]]//.dervRl1//Factor;
 Wss=Wss/.toY1//Factor;
 ];
 
-Return[{Wss,{},{{dervRl1,singsPF,LOList}}}];
+out={Wss,{},{{dervRl1,singsPF,LOList}}};
+out=out/.{a_^b_Rational:>(temp=PFFactorList[a];
+temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@Select[temp,MemberQ[#,x,Infinity]&])};
+
+sqrts=Union[Cases[out,_^_Rational,Infinity]][[All,1]];
+sqrts=Select[Flatten[PFFactorList/@sqrts],MemberQ[{#},x,Infinity]&]//Union;
+fromSqrts=Thread[Array[sqrt[#][x]&,Length[sqrts]]->Sqrt[sqrts]];
+toSqrts=RuleDelayed@@@Table[sqrts[[ii1]]^a_Rational->sqrt[ii1][x]sqrts[[ii1]]^(a-1/2),{ii1,Length[sqrts]}];
+out=out/.toSqrts;
+out[[2]]=fromSqrts;
+
+Return[out];
 ];
 
 
@@ -1736,7 +1747,7 @@ LOList
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.2 PFSemiSimple*)
 
 
@@ -1756,7 +1767,7 @@ as=Union[Cases[Wu,a[_,_],Infinity]];
 WssF=WM . Inverse[Wu]//Simplify//Factor;
 {Wu,WssF}={Wu,WssF}/.Solve[UpperTriangularize[WssF,1]==0,as][[1]];
 (*Global`tstout={Wu,WssF,GTsol1,bs1};*)
-Wss=WssF/.GTsol1//Factor;
+Wss=WssF/.GTsol1//Simplify;
 {Wss,GTsol1}
 ];
 
@@ -1767,7 +1778,7 @@ Wss=WssF/.GTsol1//Factor;
 
 (* ::Input::Initialization:: *)
 Options[FindGTSolution]:=DeleteDuplicates[Join[{}]];
-FindGTSolution[bs1_,x_,{singsPFIn_,LOListIn_},OptionsPattern[]]:=Module[{opt,nt,WM,xorder,psiExp,f,tst,Sig,ii1,GTM,Z,expPoint,expStartOrder,a,ZAnsatz,as,eqsZ,sola,ZFix,GT,GTsol1,singsPF,LOList,infPos,LOinf,nzPos,sol,addDervs,exponents,ansatzOrder},
+FindGTSolution[bs1_,x_,{singsPFIn_,LOListIn_},OptionsPattern[]]:=Module[{opt,nt,WM,xorder,psiExp,f,tst,Sig,ii1,GTM,Z,expPoint,expStartOrder,a,ZAnsatz,as,eqsZ,sola,ZFix,GT,GTsol1,singsPF,LOList,infPos,LOinf,nzPos,sol,addDervs,exponents,ansatzOrder,solvars},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindGTSolution];
 
 nt=Length[bs1]-1;
@@ -1778,7 +1789,9 @@ LOList=Drop[LOList,{infPos}];
 singsPF=Drop[singsPF,{infPos}];
 
 (*ZAnsatz=Table[singsPF[[ii1]]^(Ceiling[Max[-LOList[[ii1]]]]-1),{ii1,Length[singsPF]}];*)
-exponents=Table[(nt-1)(Ceiling[Max[-LOList[[ii1]]]]-(nt-1)),{ii1,Length[singsPF]}];
+(*exponents=Table[(nt-1)(Ceiling[Max[-LOList[[ii1]]]]-(nt-1)),{ii1,Length[singsPF]}];*)
+(*exponents=Table[(nt-1)(Ceiling[Min[-LOList[[ii1]]]]-(nt-1)),{ii1,Length[singsPF]}];*)
+exponents=Table[2(Ceiling[Min[-LOList[[ii1]]]]-(nt-1)),{ii1,Length[singsPF]}];
 exponents=If[#>0,0,#]&/@exponents;
 ZAnsatz=Table[singsPF[[ii1]]^exponents[[ii1]],{ii1,Length[singsPF]}];
 (*ZAnsatz=Table[singsPF[[ii1]]^((nt-1)(Ceiling[-SortBy[LOList[[ii1]],Abs][[-1]]]-(nt-1))),{ii1,Length[singsPF]}];*)
@@ -1830,7 +1843,11 @@ GTsol1={};
 Catch[Do[
 nzPos=Position[Map[PossibleZeroQ,GT,{2}],False];
 If[nzPos==={},Break[]];
-sol=Quiet[Solve[GT[[Sequence@@nzPos[[1]]]]==0,Flatten[WM]],{Solve::svars}];
+solvars=Intersection[Variables[GT[[Sequence@@nzPos[[1]]]]],Flatten[Transpose[WM]]];
+solvars=SortBy[solvars,Position[Flatten[Transpose[WM]],#][[1,1]]&];
+solvars=solvars[[-1]];
+(*sol=Quiet[Solve[GT[[Sequence@@nzPos[[1]]]]==0,Flatten[WM]],{Solve::svars}];*)
+sol=Quiet[Solve[GT[[Sequence@@nzPos[[1]]]]==0,solvars],{Solve::svars}];
 If[sol==={},Print["error while solving"];Throw[Return[$Failed]],
 sol=sol[[1,1]]];
 GTsol1=Append[GTsol1,sol];
@@ -1846,7 +1863,7 @@ GTsol1=Append[GTsol1,sol];
 GTsol1[[All,2]]=GTsol1[[All,2]]/.sol;
 ,addDervs];
 
-GTsol1=GTsol1//Simplify;
+GTsol1=GTsol1//Simplify//PowerExpand//Simplify;
 GT=GT/.GTsol1//Simplify;
 ,nt^2]];
 
@@ -1916,6 +1933,7 @@ Itst=BFunctions (PolynomialLCM@@Denominator[Flatten[BFunctions]]);
 If[(PFfindIndependentFunctions[#,Join[funsCombined,{x}]]&/@Itst)=!=Itst,Print["BFunctions not independent"]];
 (*BFunctionsF=Flatten[KroneckerProduct[Times@@@Subsets[fromSqrts[[All,1]]],#]&/@BFunctions,1];*)
 BFunctionsF=BFunctions;
+BFunctionsF=DeleteCases[BFunctionsF,{}];
 BFunctionsF
 ];
 
@@ -1983,7 +2001,7 @@ BFunctionsF
 
 (* ::Input::Initialization:: *)
 Options[DefinePoleFreeG]:=DeleteDuplicates[Join[{"SquareRoots"->{},"SkipGPoleSubtraction"->False,"Verbose"->1}]];
-DefinePoleFreeG[in_,x_,{singsAll_,LOListAll_},OptionsPattern[]]:=Module[{opt,newGDerv,sqrtsFacL,sqrtsFac,psiCoeff,psiFacs,sPos,pole,eq,c,csol,totalDadd,newGDervRl,LOList,singsPF,infPos,LOinf,fromSqrts,sqrtDervRl,addI,addITotal,dervs,dervCoeffs,noPolePsiFactorR,noPolePsiFactor,poleTotalOld,newGDervO,infp,infpS,infAdd,infAddS,minInfOrder,ansatzInfOrder,infAddAnsatz,cs,poleSqrtQ,sqrtSplit1,addITotalO,GLOinf,cAnsatz,check,skipQ,verb},
+DefinePoleFreeG[in_,x_,{singsAll_,LOListAll_},OptionsPattern[]]:=Module[{opt,newGDerv,sqrtsFacL,sqrtsFac,psiCoeff,psiFacs,sPos,pole,eq,c,csol,totalDadd,newGDervRl,LOList,singsPF,infPos,LOinf,fromSqrts,sqrtDervRl,addI,addITotal,dervs,dervCoeffs,noPolePsiFactorR,noPolePsiFactor,poleTotalOld,newGDervO,infp,infpS,infAdd,infAddS,minInfOrder,ansatzInfOrder,infAddAnsatz,cs,poleSqrtQ,sqrtSplit1,addITotalO,GLOinf,cAnsatz,check,skipQ,verb,t,a},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[DefinePoleFreeG];
 skipQ=OptionValue["SkipGPoleSubtraction"];
 verb=OptionValue["Verbose"];
@@ -2042,7 +2060,31 @@ ShowSpecialCharacters->False,
 ShowStringCharacters->True,
 NumberMarks->True],
 FullForm]\)]|
-G[_][__],Infinity],
+G[_][__],Infinity]||
+MemberQ[{Denominator[in]},psi[_][_][__]|HoldPattern[\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)],Infinity]||
+(Exponent[in/.{a:psi[_][_][__]|HoldPattern[\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)]:>t a},t]>1),
 MessagePrint[(verb>0)&&(!skipQ),"skipping pole subtraction"];
 skipQ=True;
 ];
