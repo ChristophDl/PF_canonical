@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFPolySeries","PFPolyFrobeniusSolve"};
 
 
 (* ::Input::Initialization:: *)
@@ -203,6 +203,16 @@ PFFrobeniusSolve[bs,{x,x0,order}] solves the Picard-Fuchs equation given by the 
 (* ::Input::Initialization:: *)
 EllipticScaling::usage="\
 EllipticScaling[Functions,DerivativeRules,x] gives the elliptic scaling of the functions determined through their derivatives."
+
+
+(* ::Input::Initialization:: *)
+PFPolySeries::usage="\
+PFPolySeries[expr,{x,poly,order}] uses partial fraction decomposition to expand the expression \"expr\" in the polynomial \"poly\" in \"x\" to the given \"order\"."
+
+
+(* ::Input::Initialization:: *)
+PFPolyFrobeniusSolve::usage="\
+PFPolyFrobeniusSolve[bs,{x,poly,order}] solves the Picard-Fuchs equation given by the coefficients \"bs\" in an expansion in the polynomial \"poly\" in \"x\" to the given \"order\"."
 
 
 (* ::Input::Initialization:: *)
@@ -1121,6 +1131,41 @@ temp
 ];
 
 
+(* ::Subsection::Closed:: *)
+(*1.1.16 PFPolySeries*)
+
+
+(* ::Input::Initialization:: *)
+PFPolySeries[in_List,{x_,poly_,order_}]:=PFPolySeries[#,{x,poly,order}]&/@in;
+
+PFPolySeries[in_,{x_,polyIn_,order_}]:=Module[{opt,out,poly,denPos,a},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFPolySeries];
+poly=polyIn;
+out=in;
+If[(polyIn===Infinity)||(polyIn===1/x),
+out=out/.{x->1/x,x^a_:>x^-a};
+poly=x;
+,
+poly=PFFactorList[poly];
+poly=Select[poly,MemberQ[#,x,Infinity]&];
+If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
+poly=Times@@Power@@@poly;
+];
+out=Apart[out/poly^(order+1),x];
+out=If[Head[out]===Plus,List@@out,{out}];
+out=Factor[out];
+denPos=Denominator[out];
+denPos=PFFactorList/@denPos;
+denPos=Position[MemberQ[#,poly]&/@denPos[[All,All,1]],True][[All,1]];
+out=out[[denPos]]poly^(order+1);
+If[(polyIn===Infinity)||(polyIn===1/x),
+out=out/.{x->1/x};
+];
+out=out//Factor//Total;
+out
+];
+
+
 (* ::Section:: *)
 (*1.2 Functions from INITIAL*)
 
@@ -1304,12 +1349,17 @@ psi1];
 
 
 (* ::Subsection::Closed:: *)
-(*1.1.4 PFdenominators*)
+(*1.1.4 PFdenominators & PFFactorList*)
 
 
 (* ::Input::Initialization:: *)
 PFFactorList[in_]:=Module[{out,temp},
 out=FactorList[in];
+out=Table[If[Head[out[[ii1,1]]]===Power,
+{out[[ii1,1,1]],out[[ii1,1,2]]out[[ii1,2]]},
+out[[ii1]]
+]
+,{ii1,Length[out]}];
 out=Table[temp=FactorList[out[[ii1,1]]];
 temp[[All,2]]=temp[[All,2]]out[[ii1,2]];
 temp
@@ -1317,7 +1367,7 @@ temp
 out=Flatten[out,1];
 out=GatherBy[out,#[[1]]&];
 out={#[[1,1]],Total[#[[All,2]]]}&/@out;
-out=DeleteCases[out,{-1,_?EvenQ}]//Sort;
+out=DeleteCases[out,{1,_}|{-1,_?EvenQ}]//Sort;
 out=Replace[#,{{1,_Integer}->{1,1},{-1,_?OddQ}->{-1,1}}]&/@out;
 out
 ];
@@ -2065,7 +2115,7 @@ BFunctionsF
 (*];*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6 DefinePoleFreeG*)
 
 
@@ -2362,13 +2412,13 @@ If[skipQ,sqrtsFac=False];
 
 (* ::Input::Initialization:: *)
 Options[PFFrobeniusSolve]:=DeleteDuplicates[Join[{"bsNormalized"->False,"Verbose"->1}]];
-PFFrobeniusSolve[bsIn_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,j,den,bsCoeffs,Icoeff,I0,r,rs,order,As,out,rtemp,outL,bs0,bsReduced,v2,orderShift,bsNormQ,verb,f,y,toInfPF,x0,v2c},
+PFFrobeniusSolve[bsIn_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,j,den,bsCoeffs,Icoeff,I0,r,rr,rs,order,As,out,rtemp,outL,bs0,bsReduced,v2,orderShift,bsNormQ,verb,f,y,toInfPF,x0,v2c},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFrobeniusSolve];
 verb=OptionValue["Verbose"];
 n=Length[bsIn]-1;
 If[n<1,Return[bsIn]];
 bs=bsIn;
-order=orderIn//Ceiling;
+order=orderIn;
 (*x0=x0In//Factor//Expand//Simplify;*)
 x0=x0In;
 bsNormQ=OptionValue["bsNormalized"];
@@ -2390,20 +2440,22 @@ bs=bs Table[x^(n-m),{m,0,n}]//Factor;
 den=PolynomialLCM@@Denominator[bs];
 bs=bs den//Factor;
 ];
+
 bs0=Coefficient[bs,x,0];
 If[AllTrue[bs0,PossibleZeroQ],
 Print["Not regular at ",x,"=",x0];
 Return[$Failed]
 ];
-I0=Sum[bs0[[m+1]]Factorial[m]Binomial[r,m],{m,0,n}];
+I0=Sum[bs0[[m+1]]Factorial[m]Binomial[rr,m],{m,0,n}];
 I0=I0//FunctionExpand;
-rs=Solve[I0==0,r];
+rs=Solve[I0==0,rr];
 rs=rs[[All,1,2]]//Simplify//Sort;
 If[bsNormQ,
 orderShift=order;
 ,
 orderShift=order-rs[[1]];
 ];
+orderShift=orderShift//Ceiling;
 r=rs[[-1]];
 If[Length[rs]=!=n,Print["error: not all indicials found"];Return[$Failed]];
 
@@ -2450,7 +2502,106 @@ out
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.8 EllipticScaling*)
+(*4.1.8 PFPolyFrobeniusSolve*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFPolyFrobeniusSolve]:=DeleteDuplicates[Join[{"bsNormalized"->False,"Verbose"->1}]];
+PFPolyFrobeniusSolve[bsIn_,{x_,polyIn_,orderIn_},OptionsPattern[]]:=Module[{opt,verb,n,bs,order,poly,f,a,b,y,toInfPF,dd,ansatzR,rr,rs,r,I0,orderShift,ansatz,eqs,eqsN,asol,out,bsNormQ,bs0,bsExp,bsReduced,v2,as,den},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFPolyFrobeniusSolve];
+verb=OptionValue["Verbose"];
+n=Length[bsIn]-1;
+If[n<1,Return[bsIn]];
+bs=bsIn;
+order=orderIn;
+poly=polyIn;
+bsNormQ=OptionValue["bsNormalized"];
+
+If[(polyIn===Infinity)||(polyIn===1/x),
+toInfPF={f[y]};
+Do[toInfPF=Append[toInfPF,D[1/y,y]^-1 D[toInfPF[[-1]],y]],Length[bs]-1];
+toInfPF=toInfPF . Array[a,Length[bs]];
+toInfPF=Table[Coefficient[toInfPF,\!\(\*SuperscriptBox[\(f\), 
+TagBox[
+RowBox[{"(", "ii1", ")"}],
+Derivative],
+MultilineFunction->None]\)[y]],{ii1,0,n}];
+toInfPF=toInfPF/.{a[b_]:>bs[[b]]}/.{x->1/y};
+toInfPF=toInfPF/toInfPF[[-1]]//Factor;
+bs=toInfPF/.{y->x};
+poly=x;
+];
+
+dd=Exponent[poly,x];
+
+If[!bsNormQ,
+bs=bs/bs[[-1]];
+bs=bs Table[x^(n-m),{m,0,n}]//Factor;
+den=PolynomialLCM@@Denominator[bs];
+bs=bs den Table[x^(-n+m),{m,0,n}]//Factor;
+];
+
+bs0=Table[PFPolySeries[bs[[ii1+1]],{x,poly,-n+ii1}],{ii1,0,n}];
+I0=Sum[bs0[[ii1+1]]D[poly^rr,{x,ii1}],{ii1,0,n}];
+I0=I0 poly^(n-rr);
+I0=PFPolySeries[I0,{x,poly,0}];
+rs=Solve[I0==0,rr];
+rs=rs[[All,1,2]]//Simplify//Sort;
+If[bsNormQ,
+orderShift=order;
+,
+orderShift=order-rs[[1]];
+];
+orderShift=orderShift//Ceiling;
+r=rs[[-1]];
+If[Length[rs]=!=n,Print["error: not all indicials found"];Return[$Failed]];
+
+ansatz=Sum[PFpolyAnsatz[x,dd-1,a[ii1]]poly^(r+ii1),{ii1,0,orderShift}];
+ansatz=ansatz/.{a[0][0]->1}/.{a[0][_]->0};
+
+If[!bsNormQ,
+bsExp=Table[PFPolySeries[bs[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,0,n}];
+,
+bsExp=bs;
+];
+
+eqs=Sum[bsExp[[ii1+1]]D[ansatz,{x,ii1}],{ii1,0,n}];
+as=Union[Cases[{ansatz},a[_][_],Infinity]];
+eqs=eqs poly^(n-1-r);
+eqs=PFPolySeries[eqs,{x,poly,orderShift-1}];
+eqsN=CoefficientList[eqs,x];
+asol=Solve[eqsN==0,as][[1]];
+out=ansatz/.asol;
+
+If[Length[rs]>1,
+(*If[False,*)
+If[verb>1,Print["Remaining DE order: ",Length[rs]-1]];
+bsReduced=Sum[bsExp[[ii1+1]]D[f[x]out,{x,ii1}],{ii1,0,n}];
+bsReduced=Table[Coefficient[bsReduced,\!\(\*SuperscriptBox[\(f\), 
+TagBox[
+RowBox[{"(", "ii1", ")"}],
+Derivative],
+MultilineFunction->None]\)[x] ],{ii1,0,n}];
+bsReduced=bsReduced poly^-r;
+(*bsReduced=bsReduced/bsReduced[[-1]];*)
+bsReduced=Table[PFPolySeries[bsReduced[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,n}];
+v2=PFPolyFrobeniusSolve[bsReduced,{x,poly,orderShift},"bsNormalized"->True,"Verbose"->verb];
+v2=Integrate[v2,x];
+v2=v2 out;
+v2=PFPolySeries[v2,{x,poly,orderShift}];
+out={out,v2}//Flatten;
+];
+
+out={out}//Flatten;
+If[(polyIn===Infinity)||(polyIn===1/x)===Infinity,
+out=out/.{x->1/x};
+];
+out
+];
+
+
+(* ::Subsection::Closed:: *)
+(*4.1.9 EllipticScaling*)
 
 
 (* ::Input::Initialization:: *)
