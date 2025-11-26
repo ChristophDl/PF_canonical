@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFPolySeries","PFPolyFrobeniusSolve"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFPolySeries","PFPolyFrobeniusSolve","PFWeightAlign"};
 
 
 (* ::Input::Initialization:: *)
@@ -115,6 +115,11 @@ EliminatePoleDependence[A0,x,AnsatzFunctions] eliminates linearly dependent func
 (* ::Input::Initialization:: *)
 RemoveRestA0::usage="\
 RemoveRestA0[AMatrix,x,eps,CFunctions,{singularities,LOList}] integrates out the remaining leading terms in \"eps\".";
+
+
+(* ::Input::Initialization:: *)
+PFWeightAlign::usage="\
+PFWeightAlign[AMatrix0,variables,eps] finds a constant transformation that pushes the canonical functions in \"AMatrix0\" to the next order in \"eps\".";
 
 
 (* ::Input::Initialization:: *)
@@ -1756,8 +1761,8 @@ out=out//Factor;
 
 
 (* ::Input::Initialization:: *)
-Options[RemoveRestA0]:=DeleteDuplicates[Join[{"MaxIterations"->20,"Verbose"->1},Options[PFFuchsify0]]];
-RemoveRestA0[A_,x_,ep_,BFunctionsIn_,{singsAll_,LOListAll_},OptionsPattern[]]:=Module[{opt,out,nn,Atemp,TFuchs,Atemp0,fs,fsol,fT,f,tst,Ttemp,nmax,verb,ii3,dervRl,BFunctions,ansatzFunctions,loopTest,fromSqrts,extraVars,canGs},
+Options[RemoveRestA0]:=DeleteDuplicates[Join[{"MaxIterations"->20},Options[PFFuchsify0],Options[PFWeightAlign]]];
+RemoveRestA0[A_,x_,ep_,BFunctionsIn_,{singsAll_,LOListAll_},OptionsPattern[]]:=Module[{opt,out,nn,Atemp,TFuchs,Atemp0,fT,tst,Ttemp,nmax,verb,ii3,dervRl,BFunctions,ansatzFunctions,loopTest,fromSqrts,extraVars,canGs,elimVars},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[RemoveRestA0];
 nmax=OptionValue["MaxIterations"];
 verb=OptionValue["Verbose"];
@@ -1785,15 +1790,11 @@ TFuchs=PFFuchsify0[Atemp0,x,BFunctions,{singsAll,LOListAll},"Functions"->ansatzF
 If[TFuchs===$Failed,MessagePrint[verb>0,"Error: cannot Fuchsify"];Throw[Return[{out,$Failed}]]];
 (*{TFuchs,Atemp0}=TFuchs;*)
 {TFuchs,Atemp0,BFunctions,dervRl,ansatzFunctions,canGs}=TFuchs;
-fs=Array[f,nn];
-fsol=Atemp0(PolynomialLCM@@@Denominator[Atemp0]);
-fsol=fsol//Cancel;
-extraVars=Union[extraVars,Complement[Variables[{fsol}],{x},ansatzFunctions,fromSqrts[[All,1]]]];
-fsol=PFSampleSolve[fsol . fs,fs,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("ExtraVariables"->_)]];
-If[fsol===$Failed,Throw[Return[{out,$Failed}]]];
-fsol=fsol[[1]];
-fT=fs/.Thread[fsol[[All,1]]->(ep^-1 (fsol[[All,1]]-fsol[[All,2]]))];
-fT=CoefficientArrays[fT,fs][[2]]//Normal//Inverse;
+
+elimVars=Join[{x},ansatzFunctions,fromSqrts[[All,1]]];
+extraVars=Union[extraVars,Complement[Variables[Atemp0],elimVars]];
+fT=PFWeightAlign[Atemp0,elimVars,ep,"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFWeightAlign]],("ExtraVariables"->_)]];
+If[fT===$Failed,Throw[Return[{out,$Failed}]]];
 Ttemp=TFuchs . fT//Together;
 Atemp=PFTransform[Atemp,Ttemp,x,"DerivativeRules"->dervRl,Sequence@@DeleteCases[FilterRules[opt,Options[PFTransform]],("DerivativeRules"->_)]];
 If[Atemp===$Failed,Throw[Return[{out,$Failed}]]];
@@ -1806,6 +1807,27 @@ TimePrint[verb>0];
 (*TimePrint[verb>0];*)
 If[!tst,Print["Warning: maximum iterations reached"]];
 {out,Atemp,BFunctions,dervRl,ansatzFunctions}
+];
+
+
+(* ::Subsection::Closed:: *)
+(*3.1.6 PFWeightAlign*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFWeightAlign]:=DeleteDuplicates[Join[{},Options[PFSampleSolve]]];
+PFWeightAlign[Atemp0_,elimvarsIn_,ep_,OptionsPattern[]]:=Module[{opt,fs,f,nn,fsol,fT},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFWeightAlign];
+nn=Length[Atemp0];
+fs=Array[f,nn];
+fsol=Atemp0(PolynomialLCM@@@Denominator[Atemp0]);
+fsol=fsol//Cancel;
+fsol=PFSampleSolve[fsol . fs,fs,elimvarsIn,Sequence@@FilterRules[opt,Options[PFSampleSolve]]];
+If[fsol===$Failed,Throw[Return[$Failed]]];
+fsol=fsol[[1]];
+fT=fs/.Thread[fsol[[All,1]]->(ep^-1 (fsol[[All,1]]-fsol[[All,2]]))];
+fT=CoefficientArrays[fT,fs][[2]]//Normal//Inverse//Factor;
+fT
 ];
 
 
@@ -2254,6 +2276,7 @@ noPolePsiFactorR=Table[singsPF[[ii1]]^(Ceiling[Max[LOList[[ii1]]]]),{ii1,Length[
 noPolePsiFactorR=Times@@noPolePsiFactorR;
 
 If[PossibleZeroQ[newGDerv],Return[{G[0]'[x]->0,addITotal,0}]];
+(*Return[{{G[0]'[x]->newGDerv},G[0][x]+addITotal,0}];*)
 
 newGDervO=newGDerv;
 addITotalO=addITotal;
