@@ -2646,8 +2646,8 @@ out={out,v2}//Flatten;
 ];
 
 out={out}//Flatten;
-If[(polyIn===Infinity)||(polyIn===1/x)===Infinity,
-out=out/.{x->1/x};
+If[(polyIn===Infinity)||(polyIn===1/x),
+out=out/.{x->1/x}/.{Log[1/x]->-Log[x]};
 ];
 out
 ];
