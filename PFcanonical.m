@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFPolySeries","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFNeededOrder"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFNeededOrder"};
 
 
 (* ::Input::Initialization:: *)
@@ -207,7 +207,8 @@ PFSquareRootParity[in,DerivativeRules] determines the square roots w.r.t. which 
 
 (* ::Input::Initialization:: *)
 PFFrobeniusSolve::usage="\
-PFFrobeniusSolve[bs,{x,x0,order}] solves the Picard-Fuchs equation given by the coefficients \"bs\" in an expansion around the point \"x\"=\"x0\"."
+PFFrobeniusSolve[bs,{x,x0,order}] solves the Picard-Fuchs equation given by the coefficients \"bs\" in an expansion around the point \"x\"=\"x0\".
+PFFrobeniusSolve[bs,{x,poly,order}] uses PFPolyFrobeniusSolve."
 
 
 (* ::Input::Initialization:: *)
@@ -216,13 +217,13 @@ EllipticScaling[Functions,DerivativeRules,x] gives the elliptic scaling of the f
 
 
 (* ::Input::Initialization:: *)
-PFPolySeries::usage="\
-PFPolySeries[expr,{x,poly,order}] uses partial fraction decomposition to expand the expression \"expr\" in the polynomial \"poly\" in \"x\" to the given \"order\"."
+PFApartSeries::usage="\
+PFApartSeries[expr,{x,poly,order}] uses partial fraction decomposition to expand the rational expression \"expr\" in the polynomial \"poly\" in \"x\" to the given \"order\"."
 
 
 (* ::Input::Initialization:: *)
 PFPolyFrobeniusSolve::usage="\
-PFPolyFrobeniusSolve[bs,{x,poly,order}] solves the Picard-Fuchs equation given by the coefficients \"bs\" in an expansion in the polynomial \"poly\" in \"x\" to the given \"order\"."
+PFPolyFrobeniusSolve[bs,{x,poly,order}] solves the Picard-Fuchs equation given by the coefficients \"bs\" in an expansion in the polynomial \"poly\" in \"x\" to the given \"order\". See PFApartSeries for the definition of the polynomial series expansion."
 
 
 (* ::Input::Initialization:: *)
@@ -1152,14 +1153,14 @@ temp
 
 
 (* ::Subsection::Closed:: *)
-(*1.1.16 PFPolySeries*)
+(*1.1.16 PFApartSeries*)
 
 
 (* ::Input::Initialization:: *)
-PFPolySeries[in_List,{x_,poly_,order_}]:=PFPolySeries[#,{x,poly,order}]&/@in;
+PFApartSeries[in_List,{x_,poly_,order_}]:=PFApartSeries[#,{x,poly,order}]&/@in;
 
-PFPolySeries[in_,{x_,polyIn_,order_}]:=Module[{opt,out,poly,denPos,a},
-opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFPolySeries];
+PFApartSeries[in_,{x_,polyIn_,order_}]:=Module[{opt,out,poly,denPos,a},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeries];
 poly=polyIn;
 out=in;
 If[(polyIn===Infinity)||(polyIn===1/x),
@@ -2449,6 +2450,7 @@ If[skipQ,sqrtsFac=False];
 Options[PFFrobeniusSolve]:=DeleteDuplicates[Join[{"bsNormalized"->False,"Verbose"->1,"OnlyHighestIndicial"->False}]];
 PFFrobeniusSolve[bsIn_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,j,den,bsCoeffs,Icoeff,I0,r,rr,rs,order,As,out,rtemp,outL,bs0,bsReduced,v2,orderShift,bsNormQ,verb,f,y,toInfPF,x0,v2c,allrsQ},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFrobeniusSolve];
+If[MemberQ[{x0In},x,Infinity],Return[PFPolyFrobeniusSolve[bsIn,{x,x0In,orderIn},Sequence@@FilterRules[opt,Options[PFPolyFrobeniusSolve]]]]];
 verb=OptionValue["Verbose"];
 allrsQ=!OptionValue["OnlyHighestIndicial"];
 n=Length[bsIn]-1;
@@ -2548,7 +2550,7 @@ out
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.8 PFPolyFrobeniusSolve*)
 
 
@@ -2584,15 +2586,15 @@ dd=Exponent[poly,x];
 
 If[!bsNormQ,
 bs=bs/bs[[-1]];
-bs=bs Table[x^(n-m),{m,0,n}]//Factor;
+bs=bs Table[poly^(n-m),{m,0,n}]//Factor;
 den=PolynomialLCM@@Denominator[bs];
-bs=bs den Table[x^(-n+m),{m,0,n}]//Factor;
+bs=bs den Table[poly^(-n+m),{m,0,n}]//Factor;
 ];
 
-bs0=Table[PFPolySeries[bs[[ii1+1]],{x,poly,-n+ii1}],{ii1,0,n}];
+bs0=Table[PFApartSeries[bs[[ii1+1]],{x,poly,-n+ii1}],{ii1,0,n}];
 I0=Sum[bs0[[ii1+1]]D[poly^rr,{x,ii1}],{ii1,0,n}];
 I0=I0 poly^(n-rr);
-I0=PFPolySeries[I0,{x,poly,0}];
+I0=PFApartSeries[I0,{x,poly,0}];
 rs=Solve[I0==0,rr];
 rs=rs[[All,1,2]]//Simplify//Sort;
 
@@ -2610,7 +2612,7 @@ ansatz=Sum[PFpolyAnsatz[x,dd-1,a[ii1]]poly^(r+ii1),{ii1,0,orderShift}];
 ansatz=ansatz/.{a[0][0]->1}/.{a[0][_]->0};
 
 If[!bsNormQ,
-bsExp=Table[PFPolySeries[bs[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,0,n}];
+bsExp=Table[PFApartSeries[bs[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,0,n}];
 ,
 bsExp=bs;
 ];
@@ -2618,7 +2620,7 @@ bsExp=bs;
 eqs=Sum[bsExp[[ii1+1]]D[ansatz,{x,ii1}],{ii1,0,n}];
 as=Union[Cases[{ansatz},a[_][_],Infinity]];
 eqs=eqs poly^(n-1-r);
-eqs=PFPolySeries[eqs,{x,poly,orderShift-1}];
+eqs=PFApartSeries[eqs,{x,poly,orderShift-1}];
 eqsN=CoefficientList[eqs,x];
 asol=Solve[eqsN==0,as][[1]];
 out=ansatz/.asol;
@@ -2634,12 +2636,12 @@ Derivative],
 MultilineFunction->None]\)[x] ],{ii1,0,n}];
 bsReduced=bsReduced poly^-r;
 (*bsReduced=bsReduced/bsReduced[[-1]];*)
-bsReduced=Table[PFPolySeries[bsReduced[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,n}];
+bsReduced=Table[PFApartSeries[bsReduced[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,n}];
 v2=PFPolyFrobeniusSolve[bsReduced,{x,poly,orderShift},"bsNormalized"->True,"Verbose"->verb];
-v2=Integrate[v2,x];
+v2=Integrate[v2,x]/.{Log[-poly]->Log[poly]};
 v2=v2 out;
 (*v2=PFPolySeries[v2,{x,poly,orderShift}];*)
-v2=PFPolySeries[v2,{x,poly,order}];
+v2=PFApartSeries[v2,{x,poly,order}];
 out={out,v2}//Flatten;
 ];
 
@@ -2839,7 +2841,7 @@ functionOrders
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.11 PFSeries*)
 
 
@@ -2894,6 +2896,7 @@ allExps=Append[allExps,GtempExp];
 ,{ii2,Length[Gs]}];
 
 out=out/.allExps;
+out=Series[out,{x,x0,order}];
 out
 ];
 
