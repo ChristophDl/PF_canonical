@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFPolySeries","PFPolyFrobeniusSolve","PFWeightAlign"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFPolySeries","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFNeededOrder"};
 
 
 (* ::Input::Initialization:: *)
@@ -223,6 +223,16 @@ PFPolySeries[expr,{x,poly,order}] uses partial fraction decomposition to expand 
 (* ::Input::Initialization:: *)
 PFPolyFrobeniusSolve::usage="\
 PFPolyFrobeniusSolve[bs,{x,poly,order}] solves the Picard-Fuchs equation given by the coefficients \"bs\" in an expansion in the polynomial \"poly\" in \"x\" to the given \"order\"."
+
+
+(* ::Input::Initialization:: *)
+PFNeededOrder::usage="\
+PFNeededOrder[Expression,{x,x0,order}] determines the orders in all functions that is needed for PFSeries[Expression,{x,x0,order}]."
+
+
+(* ::Input::Initialization:: *)
+PFSeries::usage="\
+PFSeries[Expression,{x,x0,order}] acts like Series, but is able to expand non-algebraic expressions when provided with the correct options."
 
 
 (* ::Input::Initialization:: *)
@@ -2362,7 +2372,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
@@ -2436,10 +2446,11 @@ If[skipQ,sqrtsFac=False];
 
 
 (* ::Input::Initialization:: *)
-Options[PFFrobeniusSolve]:=DeleteDuplicates[Join[{"bsNormalized"->False,"Verbose"->1}]];
-PFFrobeniusSolve[bsIn_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,j,den,bsCoeffs,Icoeff,I0,r,rr,rs,order,As,out,rtemp,outL,bs0,bsReduced,v2,orderShift,bsNormQ,verb,f,y,toInfPF,x0,v2c},
+Options[PFFrobeniusSolve]:=DeleteDuplicates[Join[{"bsNormalized"->False,"Verbose"->1,"OnlyHighestIndicial"->False}]];
+PFFrobeniusSolve[bsIn_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,j,den,bsCoeffs,Icoeff,I0,r,rr,rs,order,As,out,rtemp,outL,bs0,bsReduced,v2,orderShift,bsNormQ,verb,f,y,toInfPF,x0,v2c,allrsQ},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFrobeniusSolve];
 verb=OptionValue["Verbose"];
+allrsQ=!OptionValue["OnlyHighestIndicial"];
 n=Length[bsIn]-1;
 If[n<1,Return[bsIn]];
 bs=bsIn;
@@ -2512,7 +2523,7 @@ out=(x-x0)^r out;*)
 out=SeriesData[x,0,out,0,orderShift+1,1];
 out=x^r out;
 
-If[Length[rs]>1,
+If[allrsQ&&(Length[rs]>1),
 If[verb>1,Print["Remaining DE order: ",Length[rs]-1]];
 bsReduced=Table[Sum[bsCoeffs[[l+1,m+1]]As[[k+1]]x^(l+k) Binomial[m,j+1]Factorial[m-j-1]Binomial[r+k,m-j-1],{m,j+1,n},{k,0,orderShift},{l,0,orderShift-k}],{j,0,n-1}]//FunctionExpand;
 bsReduced=bsReduced//Factor;
@@ -2532,6 +2543,7 @@ out[[All,3]]=out[[All,3]]/.{Log[x]->-Log[x]};
 ,
 out=Table[SeriesData[x,x0,out[[ii1,3]]/.{Log[x]->Log[x-x0]},out[[ii1,4]],out[[ii1,5]],out[[ii1,6]]],{ii1,Length[out]}];
 ];
+If[!allrsQ,out=out[[1]]];
 out
 ];
 
@@ -2675,6 +2687,213 @@ scalePsi=Exponent[Numerator[functions]/.scalePsi,t]-Exponent[Denominator[functio
 scaleY=Exponent[Numerator[functions]/.scaleY,t]-Exponent[Denominator[functions]/.scaleY,t];
 (*out=Transpose[{scalePsi,scaleY}];*)
 out={scalePsi,scaleY};
+out
+];
+
+
+(* ::Subsection::Closed:: *)
+(*4.1.10 PFNeededOrder*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFNeededOrder]:=DeleteDuplicates[Join[{"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}},"RecursiveGs"->True,"RecursiveYs"->True}]];
+
+
+(* ::Input::Initialization:: *)
+PFNeededOrder[in_,{x_,x0_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,singsAll,LOListAll,functions,rem,denfs,numfs,singPos,functionsLO,ratLO,tst,temp,numfsLOs,orderShift,functionOrders,ii1,numfsL,Gs,GsNO,rGsQ,GsDone,YsDone,Ys,Ytemp,bsY,ii2,YsNO,rYsQ},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFNeededOrder];
+dervRls=OptionValue["DerivativeRules"];
+{singsAll,LOListAll}=OptionValue["LOInfo"];
+rGsQ=OptionValue["RecursiveGs"];
+rYsQ=OptionValue["RecursiveYs"];
+functions=Integrate[dervRls[[All,1]],x];
+rem=functions;
+rem=Cases[rem,Derivative[_][_][__]];
+While[rem=!={},
+rem=Integrate[rem,x];
+functions=Union[functions,rem];
+rem=Cases[rem,Derivative[_][_][__]];
+];
+out=in//Factor;
+If[Head[out]=!=List,out={out}];
+functions=Intersection[functions,Variables[out]];
+
+numfsL=Table[
+{numfs,denfs}=NumeratorDenominator[out[[ii1]]];
+denfs=CoefficientRules[denfs,functions];
+If[Length[denfs]>1,MessagePrint[True,"Sum in denominator not allowed"];Return[$Failed]];
+numfs=CoefficientRules[numfs,functions];
+numfs[[All,1]]=(#-denfs[[1,1]])&/@numfs[[All,1]];
+numfs[[All,2]]=numfs[[All,2]]/denfs[[1,2]]//Factor;
+numfs
+,{ii1,Length[out]}];
+numfs=Union@@numfsL;
+
+If[x0===Infinity,
+singPos=Position[singsAll,Infinity];
+,
+singPos=Position[Solve[#==0,x][[All,All,2]]&/@singsAll,x0];
+];
+If[singPos==={},
+LOListAll[[All,2]]=0;
+,
+LOListAll[[All,2]]=LOListAll[[All,2,singPos[[1,1]]]];
+];
+ratLO=Series[numfs[[All,2]],x->x0];
+ratLO=If[Head[#]===SeriesData,#[[4]]/#[[6]],0]&/@ratLO;
+numfs[[All,2]]=ratLO;
+functionsLO=functions/.{G[_][__]->0}/.LOListAll;
+temp=LOListAll;
+While[tst=!=functionsLO,
+temp[[All,1]]=D[temp[[All,1]],x];
+temp[[All,2]]=If[#<0,#-1,#]&/@temp[[All,2]];
+tst=functionsLO;
+functionsLO=functionsLO/.temp;
+];
+If[!AllTrue[functionsLO,Head[#]===Integer&],Print["error LO"]];
+numfsLOs=Total[# functionsLO]&/@numfs[[All,1]];
+numfsLOs=numfsLOs+numfs[[All,2]];
+numfsLOs=Min[numfsLOs];
+orderShift=order-numfsLOs;
+functionOrders=functionsLO+orderShift;
+functionOrders=Thread[functions->functionOrders];
+
+While[MemberQ[functionOrders[[All,1]],\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "_", "]"}], "[", "_", "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)],
+Do[
+If[MatchQ[functionOrders[[ii1,1]],\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "_", "]"}], "[", "_", "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)],
+functionOrders[[ii1,1]]=Integrate[functionOrders[[ii1,1]],x];
+functionOrders[[ii1,2]]=functionOrders[[ii1,2]]+1;
+];
+,{ii1,Length[functionOrders]}];
+];
+
+(*Now we determine the orders for the G's and in retrospect new orders for psi's and Y's*)
+GsDone={};
+Label["Grem"];
+functionOrders=GatherBy[functionOrders,#[[1]]&];
+functionOrders=Thread[functionOrders[[All,1,1]]->(Max/@functionOrders[[All,All,2]])];
+Gs=Select[functionOrders,MatchQ[#[[1]],G[_][__]]&];
+Gs=SortBy[Gs,First];
+
+If[(Gs=!={})&&rGsQ,
+Gs=Gs[[-1]];
+GsDone=Prepend[GsDone,Gs];
+functionOrders=DeleteCases[functionOrders,Gs];
+GsNO=PFNeededOrder[D[Gs[[1]],x]/.dervRls,{x,x0,Gs[[2]]},"RecursiveGs"->False,Sequence@@DeleteCases[opt,"RecursiveGs"->_]];
+functionOrders=Join[functionOrders,GsNO];
+Goto["Grem"];
+];
+functionOrders=Join[functionOrders,GsDone];
+
+(*Now we determine the orders for the Y's and in retrospect new orders for psi's*)
+YsDone={};
+Label["Yrem"];
+functionOrders=GatherBy[functionOrders,#[[1]]&];
+functionOrders=Thread[functionOrders[[All,1,1]]->(Max/@functionOrders[[All,All,2]])];
+Ys=Select[functionOrders,MatchQ[#[[1]],Y[_][_][__]]&];
+Ys=SortBy[Ys,First];
+
+If[(Ys=!={})&&rYsQ,
+Ys=Ys[[-1]];
+YsDone=Prepend[YsDone,Ys];
+functionOrders=DeleteCases[functionOrders,Ys];
+Ytemp=Ys[[1,0]];
+bsY=Select[dervRls,MatchQ[#[[1]],\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "_", "]"}], "[", "Ytemp", "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)]&];
+If[bsY==={},Print["error bsY"];Throw[Return[$Failed]],bsY=bsY[[1]]];
+bsY=Table[Coefficient[bsY[[1]]-bsY[[2]],D[Ys[[1]],{x,ii1}]],{ii1,0,bsY[[1,0,0,1]]}]//Factor;
+bsY=bsY Table[(x-x0)^ii1,{ii1,Length[bsY]-1,0,-1}];
+YsNO=PFNeededOrder[bsY,{x,x0,Ys[[2]]-(Ys[[1]]/.LOListAll)},"RecursiveYs"->False,Sequence@@DeleteCases[opt,"RecursiveYs"->_]];
+functionOrders=Join[functionOrders,YsNO];
+Goto["Yrem"];
+];
+functionOrders=Join[functionOrders,YsDone];
+
+functionOrders
+];
+
+
+(* ::Subsection:: *)
+(*4.1.11 PFSeries*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFSeries]:=DeleteDuplicates[Join[{"OnlyHighestIndicial"->True},DeleteCases[Join[Options[PFNeededOrder],Options[PFFrobeniusSolve]],("OnlyHighestIndicial"->_)]]];
+
+
+(* ::Input::Initialization:: *)
+PFSeries[in_,{x_,x0_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,allExps,psiYs,Gtemp,GtempExp},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeries];
+dervRls=OptionValue["DerivativeRules"];
+out=in;
+neededOrders=PFNeededOrder[out,{x,x0,order},Sequence@@FilterRules[opt,Options[PFNeededOrder]]];
+psis=Select[neededOrders,MatchQ[#[[1]],psi[_][_][__]]&];
+Ys=Select[neededOrders,MatchQ[#[[1]],Y[_][_][__]]&];
+Ys=SortBy[Ys,#[[1]]&];
+Gs=Select[neededOrders,MatchQ[#[[1]],G[_][__]]&];
+Gs=SortBy[Gs,#[[1]]&];
+If[Complement[neededOrders,psis,Ys,Gs]=!={},Print["error: unkown functions"]];
+
+allExps={};
+(*psi and Y expansions*)
+psiYs=Join[psis,Ys];
+Do[psiTemp=psiYs[[ii2]];
+psif=psiTemp[[1,0]];
+bspsi=Select[dervRls,MatchQ[#[[1]],\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "_", "]"}], "[", "psif", "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)]&];
+If[bspsi==={},Print["error bspsi"];Throw[Return[$Failed]],bspsi=bspsi[[1]]];
+dervOrderPsi=bspsi[[1,0,0,1]];
+bspsi=Table[Coefficient[bspsi[[1]]-bspsi[[2]],D[psiTemp[[1]],{x,ii1}]],{ii1,0,dervOrderPsi}]//Factor;
+bspsi=bspsi/.allExps;
+psiExpTemp=PFFrobeniusSolve[bspsi,{x,x0,psiTemp[[2]]},Sequence@@FilterRules[opt,Options[PFFrobeniusSolve]]];
+psiExpTemp={psiTemp[[1]]->psiExpTemp};
+Do[psiExpTemp=Append[psiExpTemp,D[psiExpTemp[[-1]],x]],dervOrderPsi-1];
+allExps=Join[allExps,psiExpTemp];
+,{ii2,Length[psiYs]}];
+
+(*G expansions*)
+Do[Gtemp=Gs[[ii2,1]];
+GtempExp=D[Gtemp,x]/.dervRls/.allExps;
+GtempExp=Integrate[GtempExp,x]+Gtemp[[0]];
+GtempExp=Gtemp->GtempExp;
+allExps=Append[allExps,GtempExp];
+,{ii2,Length[Gs]}];
+
+out=out/.allExps;
 out
 ];
 
