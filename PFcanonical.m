@@ -1914,7 +1914,7 @@ LOinf=Solve[CoefficientList[temp,y]==0,c][[All,1,2]];
 LOList=Insert[LOList,LOinf,infPos];
 ];
 
-LOList=LOList//Factor;
+LOList=-LOList//Factor;
 If[!AllTrue[Flatten[LOList],Element[#,Reals]&],Print["indicials are not real numbers"];Return[$Failed]];
 LOList
 ];
@@ -1955,7 +1955,7 @@ FindGTSolution[bs1_,x_,{singsPFIn_,LOListIn_},OptionsPattern[]]:=Module[{opt,nt,
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindGTSolution];
 
 nt=Length[bs1]-1;
-{singsPF,LOList}={singsPFIn,LOListIn};
+{singsPF,LOList}={singsPFIn,-LOListIn};
 infPos=Position[singsPF,\[Infinity],1][[1,1]];
 LOinf=LOList[[infPos]];
 LOList=Drop[LOList,{infPos}];
@@ -2055,7 +2055,7 @@ BFunctionsFromPF[x_,{singsAll_,LOListAll_},OptionsPattern[]]:=Module[{opt,BFunct
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[BFunctionsFromPF];
 (*only one elliptic curve for now*)
 fromSqrts=OptionValue["SquareRoots"];
-LOList=LOListAll;
+LOList=-LOListAll;
 
 singsPF=singsAll;
 infPos=Position[singsPF,\[Infinity],1][[1,1]];
@@ -2211,7 +2211,7 @@ skipQ=True;
 newGDerv=in;
 sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][_],Infinity]];
 sqrtsFac=Times@@sqrtsFacL;
-LOList=LOListAll[[1]];
+LOList=-LOListAll[[1]];
 
 singsPF=singsAll;
 infPos=Position[singsPF,\[Infinity],1][[1,1]];
@@ -2413,13 +2413,13 @@ singsPF=singsAll;
 infPos=Position[singsPF,\[Infinity],1][[1,1]];
 singsPF=Drop[singsPF,{infPos}];
 
-LOList=LOListAll;
+LOList=-LOListAll;
 LOinf=LOList[[All,infPos]];
 LOList=Drop[#,{infPos}]&/@LOList;
 LOList=Max/@LOList;
 LOinf=Max[LOinf];
 
-LOListY=LOListYs;
+LOListY=-LOListYs;
 LOinfY=LOListY[[All,infPos]];
 LOListY=Drop[#,{infPos}]&/@LOListY;
 LOListY=Max/@LOListY;
@@ -2806,7 +2806,7 @@ numfsLOs
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.11 PFNeededOrder*)
 
 
@@ -3158,7 +3158,7 @@ TCan
 (*6.1 Combined functions*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*6.1.1 PFCanonicalize*)
 
 
@@ -3197,9 +3197,13 @@ functions=Complement[Variables[dervRls[[All,2]]],{x}];
 Ys=Union[Cases[Adec,Y[_][_][__],Infinity]];
 
 Yind=Ys[[All,0,0,1]];
-LOListY=Table[temp=2(Max/@LOListAll[[ii1]])+1;
+(*LOListY=Table[temp=2(Max/@LOListAll[[ii1]])+1;
+temp[[-1]]=temp[[-1]]-2;
+temp,{ii1,Yind}];*)
+LOListY=Table[temp=2(Max/@(-LOListAll[[ii1]]))+1;
 temp[[-1]]=temp[[-1]]-2;
 temp,{ii1,Yind}];
+LOListY=-LOListY;
 BFunctions=BFunctionsFromPF[x,{singsAll,Join[LOListAll,LOListY]},"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[BFunctionsFromPF]]];
 BFunctions=BFunctions/.Thread[Array[psi[#+Length[LOListAll]][1][x]&,Length[Ys]]->Ys];
 
