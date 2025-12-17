@@ -228,7 +228,8 @@ PFPolyFrobeniusSolve[bs,{x,poly,order}] solves the Picard-Fuchs equation given b
 
 (* ::Input::Initialization:: *)
 PFNeededOrder::usage="\
-PFNeededOrder[Expression,{x,x0,order}] determines the orders in all functions that is needed for PFSeries[Expression,{x,x0,order}]."
+PFNeededOrder[Expression,{x,x0,order}] determines the orders in all functions that is needed for PFSeries[Expression,{x,x0,order}].
+PFNeededOrder[Expression,{x,poly,order}] uses the series-expansion definition of PFApartSeries."
 
 
 (* ::Input::Initialization:: *)
@@ -2462,6 +2463,7 @@ x0=x0In;
 bsNormQ=OptionValue["bsNormalized"];
 
 If[x0===Infinity,
+bs=bs//Normal;
 toInfPF={f[y]};
 Do[toInfPF=Append[toInfPF,D[1/y,y]^-1 D[toInfPF[[-1]],y]],Length[bs]-1];
 toInfPF=toInfPF . Array[a,Length[bs]];
@@ -2473,6 +2475,7 @@ x0=0;
 ];
 
 If[!bsNormQ,
+bs=bs//Normal;
 bs=bs/bs[[-1]]/.{x->(x+x0)};
 bs=bs Table[x^(n-m),{m,0,n}]//Factor;
 den=PolynomialLCM@@Denominator[bs];
@@ -2488,6 +2491,7 @@ I0=Sum[bs0[[m+1]]Factorial[m]Binomial[rr,m],{m,0,n}];
 I0=I0//FunctionExpand;
 rs=Solve[I0==0,rr];
 rs=rs[[All,1,2]]//Simplify//Sort;
+If[Variables[rs]=!={},Print["Indicials not numbers"];Return[$Failed]];
 If[bsNormQ,
 orderShift=order;
 ,
@@ -2550,7 +2554,7 @@ out
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.8 PFPolyFrobeniusSolve*)
 
 
@@ -2561,7 +2565,7 @@ opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFPolyFrobeniusSolve];
 verb=OptionValue["Verbose"];
 n=Length[bsIn]-1;
 If[n<1,Return[bsIn]];
-bs=bsIn;
+bs=bsIn//Normal;
 order=orderIn//Ceiling;
 poly=polyIn;
 bsNormQ=OptionValue["bsNormalized"];
@@ -2584,6 +2588,11 @@ If[FreeQ[{poly},x,Infinity],poly=x-poly];
 
 dd=Exponent[poly,x];
 
+poly=PFFactorList[poly];
+poly=Select[poly,MemberQ[#,x,Infinity]&];
+If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
+poly=Times@@Power@@@poly;
+
 If[!bsNormQ,
 bs=bs/bs[[-1]];
 bs=bs Table[poly^(n-m),{m,0,n}]//Factor;
@@ -2597,6 +2606,7 @@ I0=I0 poly^(n-rr);
 I0=PFApartSeries[I0,{x,poly,0}];
 rs=Solve[I0==0,rr];
 rs=rs[[All,1,2]]//Simplify//Sort;
+If[Variables[rs]=!={},Print["Indicials not numbers"];Return[$Failed]];
 
 If[bsNormQ,
 orderShift=order;
@@ -2702,12 +2712,15 @@ Options[PFNeededOrder]:=DeleteDuplicates[Join[{"SquareRoots"->{},"DerivativeRule
 
 
 (* ::Input::Initialization:: *)
-PFNeededOrder[in_,{x_,x0_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,singsAll,LOListAll,functions,rem,denfs,numfs,singPos,functionsLO,ratLO,tst,temp,numfsLOs,orderShift,functionOrders,ii1,numfsL,Gs,GsNO,rGsQ,GsDone,YsDone,Ys,Ytemp,bsY,ii2,YsNO,rYsQ},
+PFNeededOrder[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,singsAll,LOListAll,functions,rem,denfs,numfs,singPos,functionsLO,ratLO,tst,temp,numfsLOs,orderShift,functionOrders,ii1,numfsL,Gs,GsNO,rGsQ,GsDone,YsDone,Ys,Ytemp,bsY,ii2,YsNO,rYsQ,polyQ,poly,x0},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFNeededOrder];
 dervRls=OptionValue["DerivativeRules"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 rGsQ=OptionValue["RecursiveGs"];
 rYsQ=OptionValue["RecursiveYs"];
+x0=x0In;
+polyQ=MemberQ[{x0},x,Infinity];
+poly=x0;
 functions=Integrate[dervRls[[All,1]],x];
 rem=functions;
 rem=Cases[rem,Derivative[_][_][__]];
@@ -2716,9 +2729,10 @@ rem=Integrate[rem,x];
 functions=Union[functions,rem];
 rem=Cases[rem,Derivative[_][_][__]];
 ];
-out=in//Factor;
+out=in//Normal//Factor;
 If[Head[out]=!=List,out={out}];
 functions=Intersection[functions,Variables[out]];
+If[functions==={},Return[{}]];
 
 numfsL=Table[
 {numfs,denfs}=NumeratorDenominator[out[[ii1]]];
@@ -2730,19 +2744,38 @@ numfs[[All,2]]=numfs[[All,2]]/denfs[[1,2]]//Factor;
 numfs
 ,{ii1,Length[out]}];
 numfs=Union@@numfsL;
-
-If[x0===Infinity,
+If[(x0===Infinity)||(poly===1/x),
 singPos=Position[singsAll,Infinity];
+x0=Infinity;
+poly=1/x;
 ,
-singPos=Position[Solve[#==0,x][[All,All,2]]&/@singsAll,x0];
+If[polyQ,
+poly=PFFactorList[poly];
+poly=Select[poly,MemberQ[#,x,Infinity]&];
+If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
+poly=Times@@Power@@@poly;
+x0=poly;
+singPos=Position[singsAll,poly,{1}];
+,
+singPos=Position[Solve[#==0,x][[All,All,2]]&/@singsAll,x0,{3}];
+poly=x-x0;
+];
 ];
 If[singPos==={},
 LOListAll[[All,2]]=0;
 ,
 LOListAll[[All,2]]=LOListAll[[All,2,singPos[[1,1]]]];
 ];
+If[polyQ&&(x0=!=Infinity),
+ratLO=Table[temp=PFFactorList[numfs[[ii1,2]]];
+temp=Select[temp,#[[1]]===poly&];
+temp=temp[[All,2]]//Total;
+temp
+,{ii1,Length[numfs]}];
+,
 ratLO=Series[numfs[[All,2]],x->x0];
 ratLO=If[Head[#]===SeriesData,#[[4]]/#[[6]],0]&/@ratLO;
+];
 numfs[[All,2]]=ratLO;
 functionsLO=functions/.{G[_][__]->0}/.LOListAll;
 temp=LOListAll;
@@ -2756,6 +2789,7 @@ If[!AllTrue[functionsLO,Head[#]===Integer&],Print["error LO"]];
 numfsLOs=Total[# functionsLO]&/@numfs[[All,1]];
 numfsLOs=numfsLOs+numfs[[All,2]];
 numfsLOs=Min[numfsLOs];
+
 orderShift=order-numfsLOs;
 functionOrders=functionsLO+orderShift;
 functionOrders=Thread[functions->functionOrders];
@@ -2800,6 +2834,7 @@ Gs=Gs[[-1]];
 GsDone=Prepend[GsDone,Gs];
 functionOrders=DeleteCases[functionOrders,Gs];
 GsNO=PFNeededOrder[D[Gs[[1]],x]/.dervRls,{x,x0,Gs[[2]]},"RecursiveGs"->False,Sequence@@DeleteCases[opt,"RecursiveGs"->_]];
+(*Integration will give the same or higher orders, so no need to correct the order.*)
 functionOrders=Join[functionOrders,GsNO];
 Goto["Grem"];
 ];
@@ -2830,7 +2865,7 @@ NumberMarks->True],
 FullForm]\)]&];
 If[bsY==={},Print["error bsY"];Throw[Return[$Failed]],bsY=bsY[[1]]];
 bsY=Table[Coefficient[bsY[[1]]-bsY[[2]],D[Ys[[1]],{x,ii1}]],{ii1,0,bsY[[1,0,0,1]]}]//Factor;
-bsY=bsY Table[(x-x0)^ii1,{ii1,Length[bsY]-1,0,-1}];
+bsY=bsY Table[poly^ii1,{ii1,Length[bsY]-1,0,-1}];
 YsNO=PFNeededOrder[bsY,{x,x0,Ys[[2]]-(Ys[[1]]/.LOListAll)},"RecursiveYs"->False,Sequence@@DeleteCases[opt,"RecursiveYs"->_]];
 functionOrders=Join[functionOrders,YsNO];
 Goto["Yrem"];
@@ -2841,7 +2876,7 @@ functionOrders
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.11 PFSeries*)
 
 
@@ -2850,10 +2885,22 @@ Options[PFSeries]:=DeleteDuplicates[Join[{"OnlyHighestIndicial"->True},DeleteCas
 
 
 (* ::Input::Initialization:: *)
-PFSeries[in_,{x_,x0_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,allExps,psiYs,Gtemp,GtempExp},
+PFSeries[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,allExps,psiYs,Gtemp,GtempExp,ohiQ,x0,poly,polyQ},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeries];
 dervRls=OptionValue["DerivativeRules"];
-out=in;
+ohiQ=OptionValue["OnlyHighestIndicial"];
+x0=x0In;
+polyQ=MemberQ[{x0},x,Infinity];
+poly=x0;
+If[polyQ,
+poly=PFFactorList[poly];
+poly=Select[poly,MemberQ[#,x,Infinity]&];
+If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
+poly=Times@@Power@@@poly;
+x0=poly;
+];
+
+out=in//Normal;
 neededOrders=PFNeededOrder[out,{x,x0,order},Sequence@@FilterRules[opt,Options[PFNeededOrder]]];
 psis=Select[neededOrders,MatchQ[#[[1]],psi[_][_][__]]&];
 Ys=Select[neededOrders,MatchQ[#[[1]],Y[_][_][__]]&];
@@ -2865,7 +2912,7 @@ If[Complement[neededOrders,psis,Ys,Gs]=!={},Print["error: unkown functions"]];
 allExps={};
 (*psi and Y expansions*)
 psiYs=Join[psis,Ys];
-Do[psiTemp=psiYs[[ii2]];
+Catch[Do[psiTemp=psiYs[[ii2]];
 psif=psiTemp[[1,0]];
 bspsi=Select[dervRls,MatchQ[#[[1]],\!\(\*
 TagBox[
@@ -2882,21 +2929,35 @@ dervOrderPsi=bspsi[[1,0,0,1]];
 bspsi=Table[Coefficient[bspsi[[1]]-bspsi[[2]],D[psiTemp[[1]],{x,ii1}]],{ii1,0,dervOrderPsi}]//Factor;
 bspsi=bspsi/.allExps;
 psiExpTemp=PFFrobeniusSolve[bspsi,{x,x0,psiTemp[[2]]},Sequence@@FilterRules[opt,Options[PFFrobeniusSolve]]];
+If[psiExpTemp===$Failed,Throw[Return[$Failed]]];
+If[!ohiQ,
+psiExpTemp=psiExpTemp . Table[psiTemp[[1,0]][ii1],{ii1,Length[psiExpTemp]}];
+];
 psiExpTemp={psiTemp[[1]]->psiExpTemp};
 Do[psiExpTemp=Append[psiExpTemp,D[psiExpTemp[[-1]],x]],dervOrderPsi-1];
 allExps=Join[allExps,psiExpTemp];
-,{ii2,Length[psiYs]}];
+,{ii2,Length[psiYs]}]];
 
 (*G expansions*)
 Do[Gtemp=Gs[[ii2,1]];
 GtempExp=D[Gtemp,x]/.dervRls/.allExps;
+If[polyQ,
+GtempExp=PFApartSeries[GtempExp,{x,poly,Gs[[ii2,2]]}];
+];
 GtempExp=Integrate[GtempExp,x]+Gtemp[[0]];
+If[polyQ,
+GtempExp=PFApartSeries[GtempExp,{x,poly,Gs[[ii2,2]]}];
+];
 GtempExp=Gtemp->GtempExp;
 allExps=Append[allExps,GtempExp];
 ,{ii2,Length[Gs]}];
 
 out=out/.allExps;
+If[polyQ,
+out=PFApartSeries[out,{x,poly,order}];
+,
 out=Series[out,{x,x0,order}];
+];
 out
 ];
 
