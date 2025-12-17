@@ -2808,7 +2808,7 @@ numfsLOs
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.11 PFNeededOrder*)
 
 
@@ -2948,19 +2948,21 @@ functionOrders
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.12 PFSeries*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFSeries]:=DeleteDuplicates[Join[{"OnlyHighestIndicial"->True},DeleteCases[Join[Options[PFNeededOrder],Options[PFFrobeniusSolve]],("OnlyHighestIndicial"->_)]]];
+Options[PFSeries]:=DeleteDuplicates[Join[{"OnlyHighestIndicial"->True,"RemoveLogs"->True,"ReturnBcSolution"->False},DeleteCases[Join[Options[PFNeededOrder],Options[PFFrobeniusSolve]],("OnlyHighestIndicial"->_)]]];
 
 
 (* ::Input::Initialization:: *)
-PFSeries[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,allExps,psiYs,Gtemp,GtempExp,ohiQ,x0,poly,polyQ,infextra},
+PFSeries[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,allExps,psiYs,Gtemp,GtempExp,ohiQ,x0,poly,polyQ,infextra,logsQ,bcsolQ,bcsol,bcsolL,logs,bcGs,bceqs},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeries];
 dervRls=OptionValue["DerivativeRules"];
 ohiQ=OptionValue["OnlyHighestIndicial"];
+logsQ=OptionValue["RemoveLogs"];
+bcsolQ=OptionValue["ReturnBcSolution"];
 x0=x0In;
 polyQ=MemberQ[{x0},x,Infinity];
 poly=x0;
@@ -3011,6 +3013,7 @@ allExps=Join[allExps,psiExpTemp];
 ,{ii2,Length[psiYs]}]];
 
 (*G expansions*)
+bcsolL={};
 Do[Gtemp=Gs[[ii2,1]];
 GtempExp=D[Gtemp,x]/.dervRls/.allExps;
 If[polyQ,
@@ -3020,6 +3023,28 @@ GtempExp=PFApartSeries[GtempExp,{x,poly,Gs[[ii2,2]]+infextra}];
 GtempExp=Integrate[GtempExp,x]+Gtemp[[0]];
 If[polyQ,
 GtempExp=PFApartSeries[GtempExp,{x,poly,Gs[[ii2,2]]}];
+];
+If[logsQ,
+logs=Union[Cases[GtempExp,Log[_],Infinity]];
+If[Length[logs]>1,Print["too many logs: ",logs]];
+If[Length[logs]===1,
+logs=logs[[1]];
+bcGs=Union[Cases[GtempExp,G[_],Infinity]];
+If[polyQ,
+bceqs=CoefficientList[Numerator[Factor[GtempExp]],x];
+,
+bceqs=GtempExp[[3]];
+];
+bceqs=bceqs-(bceqs/.Log[_]->0);
+bcsol=Quiet[Solve[bceqs==0,bcGs],{Solve::svars}];
+If[bcsol==={},Print["Cannot remove logs"],
+bcsol=bcsol[[1]];
+bcsolL=Join[bcsolL,bcsol];
+bcsolL[[All,2]]=bcsolL[[All,2]]//.bcsolL;
+GtempExp=GtempExp/.bcsolL;
+allExps[[All,2]]=allExps[[All,2]]/.bcsolL;
+];
+];
 ];
 GtempExp=Gtemp->GtempExp;
 allExps=Append[allExps,GtempExp];
@@ -3031,6 +3056,8 @@ out=PFApartSeries[out,{x,poly,order}];
 ,
 out=Series[out,{x,x0,order}];
 ];
+
+If[bcsolQ,out={out,bcsolL}];
 out
 ];
 
