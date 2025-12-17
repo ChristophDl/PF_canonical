@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFNeededOrder"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder"};
 
 
 (* ::Input::Initialization:: *)
@@ -224,6 +224,12 @@ PFApartSeries[expr,{x,poly,order}] uses partial fraction decomposition to expand
 (* ::Input::Initialization:: *)
 PFPolyFrobeniusSolve::usage="\
 PFPolyFrobeniusSolve[bs,{x,poly,order}] solves the Picard-Fuchs equation given by the coefficients \"bs\" in an expansion in the polynomial \"poly\" in \"x\" to the given \"order\". See PFApartSeries for the definition of the polynomial series expansion."
+
+
+(* ::Input::Initialization:: *)
+PFSeriesLO::usage="\
+PFSeriesLO[Expression,{x,x0}] determines what the power of the leading order for the series expansion of \"Expression\" is. Is able to handle non-algebraic expressions when provided with the correct options.
+PFSeriesLO[Expression,{x,poly}] uses the series-expansion definition of PFApartSeries."
 
 
 (* ::Input::Initialization:: *)
@@ -2704,20 +2710,19 @@ out
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.10 PFNeededOrder*)
+(*4.1.10 PFSeriesLO*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFNeededOrder]:=DeleteDuplicates[Join[{"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}},"RecursiveGs"->True,"RecursiveYs"->True}]];
+Options[PFSeriesLO]:=DeleteDuplicates[Join[{"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}},"ReturnFunctionsLO"->False}]];
 
 
 (* ::Input::Initialization:: *)
-PFNeededOrder[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,singsAll,LOListAll,functions,rem,denfs,numfs,singPos,functionsLO,ratLO,tst,temp,numfsLOs,orderShift,functionOrders,ii1,numfsL,Gs,GsNO,rGsQ,GsDone,YsDone,Ys,Ytemp,bsY,ii2,YsNO,rYsQ,polyQ,poly,x0},
-opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFNeededOrder];
+PFSeriesLO[in_,{x_,x0In_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,singsAll,LOListAll,functions,rem,denfs,numfs,singPos,functionsLO,ratLO,tst,temp,numfsLOs,ii1,ii2,polyQ,poly,x0,numfsL,f,functionsLOQ},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeriesLO];
 dervRls=OptionValue["DerivativeRules"];
+functionsLOQ=OptionValue["ReturnFunctionsLO"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
-rGsQ=OptionValue["RecursiveGs"];
-rYsQ=OptionValue["RecursiveYs"];
 x0=x0In;
 polyQ=MemberQ[{x0},x,Infinity];
 poly=x0;
@@ -2732,7 +2737,8 @@ rem=Cases[rem,Derivative[_][_][__]];
 out=in//Normal//Factor;
 If[Head[out]=!=List,out={out}];
 functions=Intersection[functions,Variables[out]];
-If[functions==={},Return[{}]];
+(*If[functions==={},Return[{}]];*)
+If[functions==={},functions={f}];
 
 numfsL=Table[
 {numfs,denfs}=NumeratorDenominator[out[[ii1]]];
@@ -2744,6 +2750,7 @@ numfs[[All,2]]=numfs[[All,2]]/denfs[[1,2]]//Factor;
 numfs
 ,{ii1,Length[out]}];
 numfs=Union@@numfsL;
+
 If[(x0===Infinity)||(poly===1/x),
 singPos=Position[singsAll,Infinity];
 x0=Infinity;
@@ -2777,7 +2784,7 @@ ratLO=Series[numfs[[All,2]],x->x0];
 ratLO=If[Head[#]===SeriesData,#[[4]]/#[[6]],0]&/@ratLO;
 ];
 numfs[[All,2]]=ratLO;
-functionsLO=functions/.{G[_][__]->0}/.LOListAll;
+functionsLO=functions/.{G[_][__]->0,f->0}/.LOListAll;
 temp=LOListAll;
 While[tst=!=functionsLO,
 temp[[All,1]]=D[temp[[All,1]],x];
@@ -2789,10 +2796,67 @@ If[!AllTrue[functionsLO,Head[#]===Integer&],Print["error LO"]];
 numfsLOs=Total[# functionsLO]&/@numfs[[All,1]];
 numfsLOs=numfsLOs+numfs[[All,2]];
 numfsLOs=Min[numfsLOs];
+If[functions==={f},
+functionsLO={},
+functionsLO=Thread[functions->functionsLO]];
+
+If[functionsLOQ,numfsLOs={numfsLOs,functionsLO}];
+
+numfsLOs
+];
+
+
+(* ::Subsection:: *)
+(*4.1.11 PFNeededOrder*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFNeededOrder]:=DeleteDuplicates[Join[{"RecursiveGs"->True,"RecursiveYs"->True},DeleteCases[Options[PFSeriesLO],("ReturnFunctionsLO"->_)]]];
+
+
+(* ::Input::Initialization:: *)
+PFNeededOrder[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,dervRls,functions,rem,functionsLO,tst,temp,orderShift,functionOrders,ii1,Gs,GsNO,rGsQ,GsDone,YsDone,Ys,Ytemp,bsY,ii2,YsNO,rYsQ,polyQ,poly,x0,numfsLOs},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFNeededOrder];
+dervRls=OptionValue["DerivativeRules"];
+rGsQ=OptionValue["RecursiveGs"];
+rYsQ=OptionValue["RecursiveYs"];
+x0=x0In;
+polyQ=MemberQ[{x0},x,Infinity];
+poly=x0;
+functions=Integrate[dervRls[[All,1]],x];
+rem=functions;
+rem=Cases[rem,Derivative[_][_][__]];
+While[rem=!={},
+rem=Integrate[rem,x];
+functions=Union[functions,rem];
+rem=Cases[rem,Derivative[_][_][__]];
+];
+functions=Intersection[functions,Variables[in]];
+If[functions==={},Return[{}]];
+
+If[(x0===Infinity)||(poly===1/x),
+x0=Infinity;
+poly=1/x;
+,
+If[polyQ,
+poly=PFFactorList[poly];
+poly=Select[poly,MemberQ[#,x,Infinity]&];
+If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
+poly=Times@@Power@@@poly;
+x0=poly;
+,
+poly=x-x0;
+];
+];
+
+{numfsLOs,functionsLO}=PFSeriesLO[in,{x,x0},"ReturnFunctionsLO"->True,Sequence@@DeleteCases[FilterRules[opt,Options[PFSeriesLO]],("ReturnFunctionsLO"->_)]];
 
 orderShift=order-numfsLOs;
-functionOrders=functionsLO+orderShift;
-functionOrders=Thread[functions->functionOrders];
+If[functions=!=functionsLO[[All,1]],Print["function error"]];
+functionOrders=functionsLO;
+functionOrders[[All,2]]=functionOrders[[All,2]]+orderShift;
+(*functionOrders=functionsLO+orderShift;
+functionOrders=Thread[functions->functionOrders];*)
 
 While[MemberQ[functionOrders[[All,1]],\!\(\*
 TagBox[
@@ -2866,7 +2930,7 @@ FullForm]\)]&];
 If[bsY==={},Print["error bsY"];Throw[Return[$Failed]],bsY=bsY[[1]]];
 bsY=Table[Coefficient[bsY[[1]]-bsY[[2]],D[Ys[[1]],{x,ii1}]],{ii1,0,bsY[[1,0,0,1]]}]//Factor;
 bsY=bsY Table[poly^ii1,{ii1,Length[bsY]-1,0,-1}];
-YsNO=PFNeededOrder[bsY,{x,x0,Ys[[2]]-(Ys[[1]]/.LOListAll)},"RecursiveYs"->False,Sequence@@DeleteCases[opt,"RecursiveYs"->_]];
+YsNO=PFNeededOrder[bsY,{x,x0,Ys[[2]]-(Ys[[1]]/.functionsLO)},"RecursiveYs"->False,Sequence@@DeleteCases[opt,"RecursiveYs"->_]];
 functionOrders=Join[functionOrders,YsNO];
 Goto["Yrem"];
 ];
@@ -2876,8 +2940,8 @@ functionOrders
 ];
 
 
-(* ::Subsection:: *)
-(*4.1.11 PFSeries*)
+(* ::Subsection::Closed:: *)
+(*4.1.12 PFSeries*)
 
 
 (* ::Input::Initialization:: *)
