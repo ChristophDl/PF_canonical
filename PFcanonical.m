@@ -2454,7 +2454,7 @@ If[skipQ,sqrtsFac=False];
 
 
 (* ::Input::Initialization:: *)
-Options[PFFrobeniusSolve]:=DeleteDuplicates[Join[{"bsNormalized"->False,"Verbose"->1,"OnlyHighestIndicial"->False}]];
+Options[PFFrobeniusSolve]:=DeleteDuplicates[Join[{},Options[PFPolyFrobeniusSolve]]];
 PFFrobeniusSolve[bsIn_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,j,den,bsCoeffs,Icoeff,I0,r,rr,rs,order,As,out,rtemp,outL,bs0,bsReduced,v2,orderShift,bsNormQ,verb,f,y,toInfPF,x0,v2c,allrsQ},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFrobeniusSolve];
 If[MemberQ[{x0In},x,Infinity],Return[PFPolyFrobeniusSolve[bsIn,{x,x0In,orderIn},Sequence@@FilterRules[opt,Options[PFPolyFrobeniusSolve]]]]];
@@ -2565,10 +2565,11 @@ out
 
 
 (* ::Input::Initialization:: *)
-Options[PFPolyFrobeniusSolve]:=DeleteDuplicates[Join[{"bsNormalized"->False,"Verbose"->1}]];
-PFPolyFrobeniusSolve[bsIn_,{x_,polyIn_,orderIn_},OptionsPattern[]]:=Module[{opt,verb,n,bs,order,poly,f,a,b,y,toInfPF,dd,ansatzR,rr,rs,r,I0,orderShift,ansatz,eqs,eqsN,asol,out,bsNormQ,bs0,bsExp,bsReduced,v2,as,den},
+Options[PFPolyFrobeniusSolve]:=DeleteDuplicates[Join[{"bsNormalized"->False,"Verbose"->1,"OnlyHighestIndicial"->False}]];
+PFPolyFrobeniusSolve[bsIn_,{x_,polyIn_,orderIn_},OptionsPattern[]]:=Module[{opt,verb,n,bs,order,poly,f,a,b,y,toInfPF,dd,ansatzR,rr,rs,r,I0,orderShift,ansatz,eqs,eqsN,asol,out,bsNormQ,bs0,bsExp,bsReduced,v2,as,den,allrsQ},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFPolyFrobeniusSolve];
 verb=OptionValue["Verbose"];
+allrsQ=!OptionValue["OnlyHighestIndicial"];
 n=Length[bsIn]-1;
 If[n<1,Return[bsIn]];
 bs=bsIn//Normal;
@@ -2641,7 +2642,7 @@ eqsN=CoefficientList[eqs,x];
 asol=Solve[eqsN==0,as][[1]];
 out=ansatz/.asol;
 
-If[Length[rs]>1,
+If[allrsQ&&(Length[rs]>1),
 (*If[False,*)
 If[verb>1,Print["Remaining DE order: ",Length[rs]-1]];
 bsReduced=Sum[bsExp[[ii1+1]]D[f[x]out,{x,ii1}],{ii1,0,n}];
@@ -2665,6 +2666,7 @@ out={out}//Flatten;
 If[(polyIn===Infinity)||(polyIn===1/x),
 out=out/.{x->1/x}/.{Log[1/x]->-Log[x]};
 ];
+If[!allrsQ,out=out[[1]]];
 out
 ];
 
@@ -3158,7 +3160,7 @@ TCan
 (*6.1 Combined functions*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*6.1.1 PFCanonicalize*)
 
 
