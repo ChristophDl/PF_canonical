@@ -2808,18 +2808,19 @@ numfsLOs
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.11 PFNeededOrder*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFNeededOrder]:=DeleteDuplicates[Join[{"RecursiveGs"->True,"RecursiveYs"->True},DeleteCases[Options[PFSeriesLO],("ReturnFunctionsLO"->_)]]];
+Options[PFNeededOrder]:=DeleteDuplicates[Join[{"RecursiveGs"->True,"RecursiveYs"->True},Options[PFSeriesLO]]];
 
 
 (* ::Input::Initialization:: *)
-PFNeededOrder[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,dervRls,functions,rem,functionsLO,tst,temp,orderShift,functionOrders,ii1,Gs,GsNO,rGsQ,GsDone,YsDone,Ys,Ytemp,bsY,ii2,YsNO,rYsQ,polyQ,poly,x0,numfsLOs},
+PFNeededOrder[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,dervRls,functions,rem,functionsLO,tst,temp,orderShift,functionOrders,ii1,Gs,GsNO,rGsQ,GsDone,YsDone,Ys,Ytemp,bsY,ii2,YsNO,rYsQ,polyQ,poly,x0,numfsLOs,functionsLOQ,newfs,infextra},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFNeededOrder];
 dervRls=OptionValue["DerivativeRules"];
+functionsLOQ=OptionValue["ReturnFunctionsLO"];
 rGsQ=OptionValue["RecursiveGs"];
 rYsQ=OptionValue["RecursiveYs"];
 x0=x0In;
@@ -2899,7 +2900,10 @@ If[(Gs=!={})&&rGsQ,
 Gs=Gs[[-1]];
 GsDone=Prepend[GsDone,Gs];
 functionOrders=DeleteCases[functionOrders,Gs];
-GsNO=PFNeededOrder[D[Gs[[1]],x]/.dervRls,{x,x0,Gs[[2]]},"RecursiveGs"->False,Sequence@@DeleteCases[opt,"RecursiveGs"->_]];
+(*needed because the integration removes an order in the case of expansion around infinity*)
+infextra=If[(x0===Infinity)||(poly===1/x),1,0];
+{GsNO,newfs}=PFNeededOrder[D[Gs[[1]],x]/.dervRls,{x,x0,Gs[[2]]+infextra},"RecursiveGs"->False,"RecursiveYs"->False,"ReturnFunctionsLO"->True,Sequence@@DeleteCases[opt,("RecursiveGs"->_)|("RecursiveYs"->_)|("ReturnFunctionsLO"->_)]];
+functionsLO=Union[functionsLO,newfs];
 (*Integration will give the same or higher orders, so no need to correct the order.*)
 functionOrders=Join[functionOrders,GsNO];
 Goto["Grem"];
@@ -2932,12 +2936,14 @@ FullForm]\)]&];
 If[bsY==={},Print["error bsY"];Throw[Return[$Failed]],bsY=bsY[[1]]];
 bsY=Table[Coefficient[bsY[[1]]-bsY[[2]],D[Ys[[1]],{x,ii1}]],{ii1,0,bsY[[1,0,0,1]]}]//Factor;
 bsY=bsY Table[poly^ii1,{ii1,Length[bsY]-1,0,-1}];
-YsNO=PFNeededOrder[bsY,{x,x0,Ys[[2]]-(Ys[[1]]/.functionsLO)},"RecursiveYs"->False,Sequence@@DeleteCases[opt,"RecursiveYs"->_]];
+{YsNO,newfs}=PFNeededOrder[bsY,{x,x0,Ys[[2]]-(Ys[[1]]/.functionsLO)},"RecursiveGs"->False,"RecursiveYs"->False,"ReturnFunctionsLO"->True,Sequence@@DeleteCases[opt,("RecursiveGs"->_)|("RecursiveYs"->_)|("ReturnFunctionsLO"->_)]];
+functionsLO=Union[functionsLO,newfs];
 functionOrders=Join[functionOrders,YsNO];
 Goto["Yrem"];
 ];
 functionOrders=Join[functionOrders,YsDone];
 
+If[functionsLOQ,functionOrders={functionOrders,functionsLO}];
 functionOrders
 ];
 
@@ -2951,7 +2957,7 @@ Options[PFSeries]:=DeleteDuplicates[Join[{"OnlyHighestIndicial"->True},DeleteCas
 
 
 (* ::Input::Initialization:: *)
-PFSeries[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,allExps,psiYs,Gtemp,GtempExp,ohiQ,x0,poly,polyQ},
+PFSeries[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,allExps,psiYs,Gtemp,GtempExp,ohiQ,x0,poly,polyQ,infextra},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeries];
 dervRls=OptionValue["DerivativeRules"];
 ohiQ=OptionValue["OnlyHighestIndicial"];
@@ -3008,7 +3014,8 @@ allExps=Join[allExps,psiExpTemp];
 Do[Gtemp=Gs[[ii2,1]];
 GtempExp=D[Gtemp,x]/.dervRls/.allExps;
 If[polyQ,
-GtempExp=PFApartSeries[GtempExp,{x,poly,Gs[[ii2,2]]}];
+infextra=If[(x0===Infinity)||(poly===1/x),1,0];
+GtempExp=PFApartSeries[GtempExp,{x,poly,Gs[[ii2,2]]+infextra}];
 ];
 GtempExp=Integrate[GtempExp,x]+Gtemp[[0]];
 If[polyQ,
