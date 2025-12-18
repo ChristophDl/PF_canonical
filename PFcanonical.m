@@ -1915,7 +1915,7 @@ LOList=Insert[LOList,LOinf,infPos];
 ];
 
 LOList=-LOList//Factor;
-If[!AllTrue[Flatten[LOList],Element[#,Reals]&],Print["indicials are not real numbers"];Return[$Failed]];
+If[!AllTrue[Flatten[LOList],Element[#,Reals]&],Print["indicials are not real numbers"];(*Return[$Failed]*)];
 LOList
 ];
 
@@ -2455,11 +2455,13 @@ If[skipQ,sqrtsFac=False];
 
 (* ::Input::Initialization:: *)
 Options[PFFrobeniusSolve]:=DeleteDuplicates[Join[{},Options[PFPolyFrobeniusSolve]]];
-PFFrobeniusSolve[bsIn_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,j,den,bsCoeffs,Icoeff,I0,r,rr,rs,order,As,out,rtemp,outL,bs0,bsReduced,v2,orderShift,bsNormQ,verb,f,y,toInfPF,x0,v2c,allrsQ},
+PFFrobeniusSolve[bsIn_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,j,den,bsCoeffs,Icoeff,I0,r,rr,rs,order,As,out,rtemp,outL,bs0,bsReduced,v2,orderShift,bsNormQ,verb,f,y,toInfPF,x0,v2c,ohiQ,lowestNonLogQ},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFrobeniusSolve];
 If[MemberQ[{x0In},x,Infinity],Return[PFPolyFrobeniusSolve[bsIn,{x,x0In,orderIn},Sequence@@FilterRules[opt,Options[PFPolyFrobeniusSolve]]]]];
 verb=OptionValue["Verbose"];
-allrsQ=!OptionValue["OnlyHighestIndicial"];
+ohiQ=OptionValue["OnlyHighestIndicial"];
+lowestNonLogQ=OptionValue["LowestNonLogarithmic"];
+If[lowestNonLogQ&&ohiQ,Print["Options OnlyHighestIndicial and LowestNonLogarithmic are exclusive"];Return[$Failed]];
 n=Length[bsIn]-1;
 If[n<1,Return[bsIn]];
 bs=bsIn;
@@ -2497,14 +2499,38 @@ I0=Sum[bs0[[m+1]]Factorial[m]Binomial[rr,m],{m,0,n}];
 I0=I0//FunctionExpand;
 rs=Solve[I0==0,rr];
 rs=rs[[All,1,2]]//Simplify//Sort;
-If[Variables[rs]=!={},Print["Indicials not numbers"];Return[$Failed]];
+If[Length[rs]=!=n,Print["error: not all indicials found"];Return[$Failed]];
+If[Variables[rs]=!={},Print["Indicials not numbers: ",rs];
+rs=Select[rs,Variables[#]==={}&];
+If[rs==={},Return[$Failed]]];
 If[bsNormQ,
 orderShift=order;
 ,
+If[ohiQ,
+orderShift=order-rs[[-1]],
 orderShift=order-rs[[1]];
 ];
+];
 orderShift=orderShift//Ceiling;
-If[orderShift<0,Return[\!\(\*
+If[orderShift<0,
+If[ohiQ,
+Return[\!\(\*
+TagBox[
+StyleBox[
+RowBox[{"SeriesData", "[", 
+RowBox[{"x", ",", "x0In", ",", 
+RowBox[{"List", "[", "]"}], ",", 
+RowBox[{"Part", "[", 
+RowBox[{"rs", ",", 
+RowBox[{"-", "1"}]}], "]"}], ",", 
+RowBox[{"Part", "[", 
+RowBox[{"rs", ",", 
+RowBox[{"-", "1"}]}], "]"}], ",", "1"}], "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)],
+Return[\!\(\*
 TagBox[
 StyleBox[
 RowBox[{"SeriesData", "[", 
@@ -2513,9 +2539,10 @@ RowBox[{"List", "[", "]"}], ",", "#", ",", "#", ",", "1"}], "]"}],
 ShowSpecialCharacters->False,
 ShowStringCharacters->True,
 NumberMarks->True],
-FullForm]\)&/@rs]];
+FullForm]\)&/@rs]
+]
+];
 r=rs[[-1]];
-If[Length[rs]=!=n,Print["error: not all indicials found"];Return[$Failed]];
 
 bsCoeffs=Table[Coefficient[bs,x,m],{m,0,orderShift}];
 Icoeff[a_,b_]:=Sum[bsCoeffs[[a+1,m+1]]Factorial[m]Binomial[b,m],{m,0,n}]//FunctionExpand;
@@ -2535,7 +2562,7 @@ out=(x-x0)^r out;*)
 out=SeriesData[x,0,out,0,orderShift+1,1];
 out=x^r out;
 
-If[allrsQ&&(Length[rs]>1),
+If[(!ohiQ)&&(Length[rs]>1),
 If[verb>1,Print["Remaining DE order: ",Length[rs]-1]];
 bsReduced=Table[Sum[bsCoeffs[[l+1,m+1]]As[[k+1]]x^(l+k) Binomial[m,j+1]Factorial[m-j-1]Binomial[r+k,m-j-1],{m,j+1,n},{k,0,orderShift},{l,0,orderShift-k}],{j,0,n-1}]//FunctionExpand;
 bsReduced=bsReduced//Factor;
@@ -2545,8 +2572,10 @@ v2=Integrate[v2,x];
 (*v2=Integrate[v2,{x,1,x},Assumptions\[Rule]{0<x<1}];*)
 (*v2=v2/.{Log[x0-x]->Log[x-x0]};*)
 (*v2[[All,2]]=v2[[All,2]]//Factor//Expand//Simplify;*)
+If[(!lowestNonLogQ)||FreeQ[{v2},Log[_],Infinity],
 v2=v2 out;
 out={out,v2}//Flatten;
+];
 ];
 out={out}//Flatten;
 If[x0In===Infinity,
@@ -2555,21 +2584,24 @@ out[[All,3]]=out[[All,3]]/.{Log[x]->-Log[x]};
 ,
 out=Table[SeriesData[x,x0,out[[ii1,3]]/.{Log[x]->Log[x-x0]},out[[ii1,4]],out[[ii1,5]],out[[ii1,6]]],{ii1,Length[out]}];
 ];
-If[!allrsQ,out=out[[1]]];
+If[ohiQ,out=out[[1]]];
+If[lowestNonLogQ,out=out[[-1]]];
 out
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.8 PFPolyFrobeniusSolve*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFPolyFrobeniusSolve]:=DeleteDuplicates[Join[{"bsNormalized"->False,"Verbose"->1,"OnlyHighestIndicial"->False}]];
-PFPolyFrobeniusSolve[bsIn_,{x_,polyIn_,orderIn_},OptionsPattern[]]:=Module[{opt,verb,n,bs,order,poly,f,a,b,y,toInfPF,dd,ansatzR,rr,rs,r,I0,orderShift,ansatz,eqs,eqsN,asol,out,bsNormQ,bs0,bsExp,bsReduced,v2,as,den,allrsQ},
+Options[PFPolyFrobeniusSolve]:=DeleteDuplicates[Join[{"bsNormalized"->False,"Verbose"->1,"OnlyHighestIndicial"->False,"LowestNonLogarithmic"->False}]];
+PFPolyFrobeniusSolve[bsIn_,{x_,polyIn_,orderIn_},OptionsPattern[]]:=Module[{opt,verb,n,bs,order,poly,f,a,b,y,toInfPF,dd,ansatzR,rr,rs,r,I0,orderShift,ansatz,eqs,eqsN,asol,out,bsNormQ,bs0,bsExp,bsReduced,v2,as,den,ohiQ,lowestNonLogQ},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFPolyFrobeniusSolve];
 verb=OptionValue["Verbose"];
-allrsQ=!OptionValue["OnlyHighestIndicial"];
+ohiQ=OptionValue["OnlyHighestIndicial"];
+lowestNonLogQ=OptionValue["LowestNonLogarithmic"];
+If[lowestNonLogQ&&ohiQ,Print["Options OnlyHighestIndicial and LowestNonLogarithmic are exclusive"];Return[$Failed]];
 n=Length[bsIn]-1;
 If[n<1,Return[bsIn]];
 bs=bsIn//Normal;
@@ -2613,17 +2645,26 @@ I0=I0 poly^(n-rr);
 I0=PFApartSeries[I0,{x,poly,0}];
 rs=Solve[I0==0,rr];
 rs=rs[[All,1,2]]//Simplify//Sort;
-If[Variables[rs]=!={},Print["Indicials not numbers"];Return[$Failed]];
+If[Length[rs]=!=n,Print["error: not all indicials found"];Return[$Failed]];
+If[Variables[rs]=!={},Print["Indicials not numbers: ",rs];rs=Select[rs,Variables[#]==={}&];
+If[rs==={},Return[$Failed]]];
 
 If[bsNormQ,
 orderShift=order;
 ,
+If[ohiQ,
+orderShift=order-rs[[-1]],
 orderShift=order-rs[[1]];
 ];
+];
 orderShift=orderShift//Ceiling;
-If[orderShift<0,Return[ConstantArray[0,Length[rs]]]];
+If[orderShift<0,
+If[ohiQ,
+Return[0],
+Return[ConstantArray[0,Length[rs]]]
+]
+];
 r=rs[[-1]];
-If[Length[rs]=!=n,Print["error: not all indicials found"];Return[$Failed]];
 
 ansatz=Sum[PFpolyAnsatz[x,dd-1,a[ii1]]poly^(r+ii1),{ii1,0,orderShift}];
 ansatz=ansatz/.{a[0][0]->1}/.{a[0][_]->0};
@@ -2642,7 +2683,7 @@ eqsN=CoefficientList[eqs,x];
 asol=Solve[eqsN==0,as][[1]];
 out=ansatz/.asol;
 
-If[allrsQ&&(Length[rs]>1),
+If[(!ohiQ)&&(Length[rs]>1),
 (*If[False,*)
 If[verb>1,Print["Remaining DE order: ",Length[rs]-1]];
 bsReduced=Sum[bsExp[[ii1+1]]D[f[x]out,{x,ii1}],{ii1,0,n}];
@@ -2655,18 +2696,22 @@ bsReduced=bsReduced poly^-r;
 (*bsReduced=bsReduced/bsReduced[[-1]];*)
 bsReduced=Table[PFApartSeries[bsReduced[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,n}];
 v2=PFPolyFrobeniusSolve[bsReduced,{x,poly,orderShift},"bsNormalized"->True,"Verbose"->verb];
-v2=Integrate[v2,x]/.{Log[-poly]->Log[poly]};
+v2=Integrate[v2,x];
+If[(!lowestNonLogQ)||FreeQ[{v2},Log[_],Infinity],
+v2=v2/.{Log[-poly]->Log[poly]};
 v2=v2 out;
 (*v2=PFPolySeries[v2,{x,poly,orderShift}];*)
 v2=PFApartSeries[v2,{x,poly,order}];
 out={out,v2}//Flatten;
+];
 ];
 
 out={out}//Flatten;
 If[(polyIn===Infinity)||(polyIn===1/x),
 out=out/.{x->1/x}/.{Log[1/x]->-Log[x]};
 ];
-If[!allrsQ,out=out[[1]]];
+If[ohiQ,out=out[[1]]];
+If[lowestNonLogQ,out=out[[-1]]];
 out
 ];
 
@@ -2948,7 +2993,7 @@ functionOrders
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.12 PFSeries*)
 
 
@@ -3002,6 +3047,7 @@ If[bspsi==={},Print["error bspsi"];Throw[Return[$Failed]],bspsi=bspsi[[1]]];
 dervOrderPsi=bspsi[[1,0,0,1]];
 bspsi=Table[Coefficient[bspsi[[1]]-bspsi[[2]],D[psiTemp[[1]],{x,ii1}]],{ii1,0,dervOrderPsi}]//Factor;
 bspsi=bspsi/.allExps;
+Global`tstout={bspsi,psiTemp[[2]]};
 psiExpTemp=PFFrobeniusSolve[bspsi,{x,x0,psiTemp[[2]]},Sequence@@FilterRules[opt,Options[PFFrobeniusSolve]]];
 If[psiExpTemp===$Failed,Throw[Return[$Failed]]];
 If[!ohiQ,
