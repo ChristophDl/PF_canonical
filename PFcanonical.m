@@ -2590,7 +2590,7 @@ out
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.8 PFPolyFrobeniusSolve*)
 
 
@@ -2993,21 +2993,23 @@ functionOrders
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.12 PFSeries*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFSeries]:=DeleteDuplicates[Join[{"OnlyHighestIndicial"->True,"RemoveLogs"->True,"ReturnBcSolution"->False},DeleteCases[Join[Options[PFNeededOrder],Options[PFFrobeniusSolve]],("OnlyHighestIndicial"->_)]]];
+Options[PFSeries]:=DeleteDuplicates[Join[{"OnlyHighestIndicial"->False,"LowestNonLogarithmic"->True,"RemoveGLogs"->True,"ReturnBcSolution"->False,"OnlyNonLogarithmicPsiY"->True},DeleteCases[Join[Options[PFNeededOrder],Options[PFFrobeniusSolve]],("OnlyHighestIndicial"->_)|("LowestNonLogarithmic"->_)]]];
 
 
 (* ::Input::Initialization:: *)
-PFSeries[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,allExps,psiYs,Gtemp,GtempExp,ohiQ,x0,poly,polyQ,infextra,logsQ,bcsolQ,bcsol,bcsolL,logs,bcGs,bceqs},
+PFSeries[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,allExps,psiYs,Gtemp,GtempExp,ohiQ,x0,poly,polyQ,infextra,logsQ,bcsolQ,bcsol,bcsolL,logs,bcGs,bceqs,lowestNonLogQ,noLogQ},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeries];
 dervRls=OptionValue["DerivativeRules"];
 ohiQ=OptionValue["OnlyHighestIndicial"];
-logsQ=OptionValue["RemoveLogs"];
+lowestNonLogQ=OptionValue["LowestNonLogarithmic"];
+logsQ=OptionValue["RemoveGLogs"];
 bcsolQ=OptionValue["ReturnBcSolution"];
+noLogQ=OptionValue["OnlyNonLogarithmicPsiY"];
 x0=x0In;
 polyQ=MemberQ[{x0},x,Infinity];
 poly=x0;
@@ -3047,10 +3049,12 @@ If[bspsi==={},Print["error bspsi"];Throw[Return[$Failed]],bspsi=bspsi[[1]]];
 dervOrderPsi=bspsi[[1,0,0,1]];
 bspsi=Table[Coefficient[bspsi[[1]]-bspsi[[2]],D[psiTemp[[1]],{x,ii1}]],{ii1,0,dervOrderPsi}]//Factor;
 bspsi=bspsi/.allExps;
-Global`tstout={bspsi,psiTemp[[2]]};
 psiExpTemp=PFFrobeniusSolve[bspsi,{x,x0,psiTemp[[2]]},Sequence@@FilterRules[opt,Options[PFFrobeniusSolve]]];
 If[psiExpTemp===$Failed,Throw[Return[$Failed]]];
-If[!ohiQ,
+If[noLogQ&&Head[psiExpTemp]===List,
+psiExpTemp=Select[psiExpTemp,FreeQ[{#},Log[_],Infinity]&];
+];
+If[(!ohiQ)&&(!lowestNonLogQ),
 psiExpTemp=psiExpTemp . Table[psiTemp[[1,0]][ii1],{ii1,Length[psiExpTemp]}];
 ];
 psiExpTemp={psiTemp[[1]]->psiExpTemp};
