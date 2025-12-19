@@ -1573,7 +1573,7 @@ Return[T0dec];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.1.3 PFSolveDFactors*)
 
 
@@ -1599,7 +1599,7 @@ allpsisUnion=Join[allpsisUnion,temp[[3]]];
 
 (* ::Input::Initialization:: *)
 PFSolveDFactors[AIn_,x_Symbol,OptionsPattern[]]:=Module[{opt,A0,inds,out,nn,sqrts,fromSqrts,toSqrts,temp,bs,dervRl1,singsPF,LOList,Wss,GTsol1,ii1,allsqrts,allpsis,allsqrtsUnion,allWs,allpsisUnion,diffPower,bsNorm,triv,maxDerv,allpsiUnionPos,
-pos2,fromY1,dervPwr,toY1,y1dervRl,a},
+pos2,fromY1,dervPwr,toY1,y1dervRl,a,psiExp,nonLogPos,LOListNonLog},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSolveDFactors];
 A0=AIn;
 inds=A0//BlockIndices;
@@ -1657,6 +1657,9 @@ singsPF=PFdenominators[bs,x];
 singsPF=Append[SortBy[singsPF,{Exponent[#,x],LeafCount[#]}&],\[Infinity]];
 LOList=PFFindLO[bs,singsPF,x,Sequence@@FilterRules[opt,Options[PFFindLO]]];
 If[LOList===$Failed,Return[$Failed]];
+
+(*removing log-solutions from LOList*)
+
 dervRl1={\!\(\*SuperscriptBox[\(psi[1]\), 
 TagBox[
 RowBox[{"(", "nn", ")"}],
@@ -1674,6 +1677,15 @@ dervRl1[[All,2]]=dervRl1[[All,2]]//.dervRl1//Factor;
 maxDerv=Complement[Variables[Wss],{x}];
 maxDerv=Complement[D[maxDerv,x],maxDerv];
 dervRl1=Thread[maxDerv->Factor[maxDerv/.dervRl1]];
+
+(*removing log-solutions from LOList*)
+psiExp=Table[PFFrobeniusSolve[bs,{x,singsPF[[ii1]],Max[LOList[[ii1]]]}]
+,{ii1,Length[singsPF]}];
+nonLogPos=Union[Position[#,Log[_]][[All,1]]]&/@psiExp;
+nonLogPos=Complement[Range[Length[bs]-1],#]&/@nonLogPos;
+LOListNonLog=Table[LOList[[ii1,nonLogPos[[ii1]]]],{ii1,Length[singsPF]}];
+If[(Min/@LOList)=!=(Min/@LOListNonLog),MessagePrint[True,"LO is not equal LO without log."]];
+(*LOList=LOListNonLog;*)
 
 pos2=Position[dervRl1[[All,1,0,1,1]],2];
 If[pos2=!={},
@@ -1695,7 +1707,7 @@ dervRl1[[All,2]]=dervRl1[[All,2]]//.dervRl1//Factor;
 Wss=Wss/.toY1//Factor;
 ];
 
-out={Wss,{},{{dervRl1,singsPF,LOList}}};
+out={Wss,{},{{dervRl1,singsPF,psi[1][x]->LOList}}};
 out=out/.{a_^b_Rational:>(temp=PFFactorList[a];
 temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@Select[temp,MemberQ[#,x,Infinity]&])};
 
@@ -1824,7 +1836,7 @@ fTT=PFWeightAlign[Atemp0//Transpose,elimVars,1,"ExtraVariables"->extraVars,Seque
 If[fTT===$Failed,Throw[Return[{out,$Failed}]]];
 fTT=fTT//Transpose//Inverse;
 Atemp0=Inverse[fTT] . Atemp0 . fTT//Factor;
-MessagePrint[True,{BlockIndices[Atemp0],Position[(Union[#]==={0})&/@Atemp0,True][[All,1]],Position[(Union[#]==={0})&/@Transpose[Atemp0],True][[All,1]],MatrixRank[Atemp0]}];
+(*MessagePrint[True,{BlockIndices[Atemp0],Position[(Union[#]==={0})&/@Atemp0,True][[All,1]],Position[(Union[#]==={0})&/@Transpose[Atemp0],True][[All,1]],MatrixRank[Atemp0]}];*)
 tep=(And@@@PossibleZeroQ/@Transpose[Atemp0])/.{False->ep,True->1}//DiagonalMatrix;
 tep2=PFWeightAlign[Atemp0,elimVars,ep,"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFWeightAlign]],("ExtraVariables"->_)]];
 If[tep=!=tep2,Print["error tep ",tep,tep2]];
@@ -2055,7 +2067,7 @@ BFunctionsFromPF[x_,{singsAll_,LOListAll_},OptionsPattern[]]:=Module[{opt,BFunct
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[BFunctionsFromPF];
 (*only one elliptic curve for now*)
 fromSqrts=OptionValue["SquareRoots"];
-LOList=-LOListAll;
+LOList=-LOListAll[[All,2]];
 
 singsPF=singsAll;
 infPos=Position[singsPF,\[Infinity],1][[1,1]];
@@ -2110,6 +2122,7 @@ If[(PFfindIndependentFunctions[#,Join[funsCombined,{x}]]&/@Itst)=!=Itst,Print["B
 (*BFunctionsF=Flatten[KroneckerProduct[Times@@@Subsets[fromSqrts[[All,1]]],#]&/@BFunctions,1];*)
 BFunctionsF=BFunctions;
 BFunctionsF=DeleteCases[BFunctionsF,{}];
+BFunctionsF=BFunctionsF/.Thread[Table[psi[ii1][1][x],{ii1,Length[LOListAll]}]->LOListAll[[All,1]]];
 BFunctionsF
 ];
 
@@ -2211,7 +2224,7 @@ skipQ=True;
 newGDerv=in;
 sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][_],Infinity]];
 sqrtsFac=Times@@sqrtsFacL;
-LOList=-LOListAll[[1]];
+LOList=-LOListAll[[1,2]];
 
 singsPF=singsAll;
 infPos=Position[singsPF,\[Infinity],1][[1,1]];
@@ -2246,7 +2259,8 @@ MultilineFunction->None]\)[x]};
 addITotal=addITotal+dervs . dervCoeffs;
 dervCoeffs=D[dervCoeffs,x]/.sqrtDervRl;
 newGDerv=Coefficient[newGDerv,psi[1][1][x]]psi[1][1][x]-dervCoeffs . dervs;
-,Max[Length/@LOListAll[[1]]]];
+,20];
+(*,Max[Length/@LOListAll[[1,1]]]];*)
 newGDerv=newGDerv//Factor;
 
 noPolePsiFactorR=Table[singsPF[[ii1]]^(Ceiling[Max[LOList[[ii1]]]]),{ii1,Length[singsPF]}];
@@ -2993,7 +3007,7 @@ functionOrders
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.12 PFSeries*)
 
 
@@ -3273,7 +3287,9 @@ singsAll=Append[singsAll,\[Infinity]];
 LOListAll=Table[
 tempP=Position[singsAll,#,1][[1,1]]&/@nonPolInfo[[ii1,2]];
 temp=ConstantArray[0,Length[singsAll]];
-temp[[tempP]]=nonPolInfo[[ii1,3]];
+(*temp[[tempP]]=nonPolInfo[[ii1,3]];*)
+temp[[tempP]]=nonPolInfo[[ii1,3,2]];
+temp=nonPolInfo[[ii1,3,1]]->temp;
 temp
 ,{ii1,Length[nonPolInfo]}];
 
@@ -3286,10 +3302,11 @@ Yind=Ys[[All,0,0,1]];
 (*LOListY=Table[temp=2(Max/@LOListAll[[ii1]])+1;
 temp[[-1]]=temp[[-1]]-2;
 temp,{ii1,Yind}];*)
-LOListY=Table[temp=2(Max/@(-LOListAll[[ii1]]))+1;
+LOListY=Table[temp=2(Max/@(-LOListAll[[ii1,2]]))+1;
 temp[[-1]]=temp[[-1]]-2;
+temp=-temp;
+temp=(LOListAll[[ii1,1]]/.{psi->Y})->temp;
 temp,{ii1,Yind}];
-LOListY=-LOListY;
 BFunctions=BFunctionsFromPF[x,{singsAll,Join[LOListAll,LOListY]},"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[BFunctionsFromPF]]];
 BFunctions=BFunctions/.Thread[Array[psi[#+Length[LOListAll]][1][x]&,Length[Ys]]->Ys];
 
