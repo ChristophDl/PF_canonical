@@ -17,7 +17,7 @@ Print["Author: Christoph Dlapa"];*)
 (*SetOptions[EvaluationNotebook[],ShowGroupOpener->True]*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*Descriptions*)
 
 
@@ -162,7 +162,7 @@ PFCanonicalize[AMatrix,x,eps] attempts to transform the differential-equations m
 
 (* ::Input::Initialization:: *)
 PFFindLO::usage="\
-PFFindLO[bs,polynomials,x] finds the leading orders of the solutions of the Picard-Fuchs equation given by the coefficients \"bs\". The singular points are given by the vanishing of each polynomial in \"x\" given in the List \"polynomials\"."
+PFFindLO[bs,{x,polynomials}] finds the leading orders of the solutions of the Picard-Fuchs equation given by the coefficients \"bs\". The singular points are given by the vanishing of each polynomial in \"x\" given in the List \"polynomials\"."
 
 
 (* ::Input::Initialization:: *)
@@ -1655,7 +1655,7 @@ bs=Append[-bs,1];
 
 singsPF=PFdenominators[bs,x];
 singsPF=Append[SortBy[singsPF,{Exponent[#,x],LeafCount[#]}&],\[Infinity]];
-LOList=PFFindLO[bs,singsPF,x,Sequence@@FilterRules[opt,Options[PFFindLO]]];
+LOList=PFFindLO[bs,{x,singsPF},Sequence@@FilterRules[opt,Options[PFFindLO]]];
 If[LOList===$Failed,Return[$Failed]];
 
 (*removing log-solutions from LOList*)
@@ -1881,15 +1881,15 @@ fT
 (*4.1 Non-polylog functions*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.1 PFFindLO*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFFindLO]:=DeleteDuplicates[Join[{}]];
-PFFindLO[bs1_,singsPFIn_,x_,OptionsPattern[]]:=Module[{opt,LOList,temp,tempsing,dentst,c,ii1,ii2,toInfPF,f,y,a,LOinf,infPos,singsPF},
+PFFindLO[bs1_,{x_,singsPFIn_},OptionsPattern[]]:=Module[{opt,LOList,temp,tempsing,dentst,c,ii1,ii2,toInfPF,f,y,a,LOinf,infPos,singsPF,poly},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFindLO];
-singsPF=singsPFIn;
+singsPF=Flatten[{singsPFIn}];
 infPos=Position[singsPF,\[Infinity]][[All,1]];
 If[infPos==={},
 infPos=False;
@@ -1898,6 +1898,13 @@ singsPF=singsPF;
 infPos=infPos[[1]];
 singsPF=Drop[singsPF,{infPos}];
 ];
+singsPF=Table[poly=singsPF[[ii1]];
+poly=PFFactorList[poly];
+poly=Select[poly,MemberQ[#,x,Infinity]&];
+If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
+poly=Times@@Power@@@poly;
+poly
+,{ii1,Length[singsPF]}];
 
 LOList=Table[
 tempsing=singsPF[[ii2]];
@@ -1928,6 +1935,7 @@ LOList=Insert[LOList,LOinf,infPos];
 
 LOList=-LOList//Factor;
 If[!AllTrue[Flatten[LOList],Element[#,Reals]&],Print["indicials are not real numbers"];(*Return[$Failed]*)];
+If[Head[singsPFIn]=!=List,LOList=LOList[[1]]];
 LOList
 ];
 
