@@ -17,7 +17,7 @@ Print["Author: Christoph Dlapa"];*)
 (*SetOptions[EvaluationNotebook[],ShowGroupOpener->True]*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*Descriptions*)
 
 
@@ -1573,7 +1573,7 @@ Return[T0dec];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.1.3 PFSolveDFactors*)
 
 
@@ -1679,7 +1679,9 @@ maxDerv=Complement[D[maxDerv,x],maxDerv];
 dervRl1=Thread[maxDerv->Factor[maxDerv/.dervRl1]];
 
 (*removing log-solutions from LOList*)
-psiExp=Table[PFFrobeniusSolve[bs,{x,singsPF[[ii1]],Max[LOList[[ii1]]]}]
+(*psiExp=Table[PFFrobeniusSolve[bs,{x,singsPF[[ii1]],Max[LOList[[ii1]]]}]
+,{ii1,Length[singsPF]}];*)
+psiExp=Table[PFFrobeniusSolve[bs,{x,singsPF[[ii1]],Min[LOList[[ii1]]]}]
 ,{ii1,Length[singsPF]}];
 nonLogPos=Union[Position[#,Log[_]][[All,1]]]&/@psiExp;
 nonLogPos=Complement[Range[Length[bs]-1],#]&/@nonLogPos;
@@ -1881,7 +1883,7 @@ fT
 (*4.1 Non-polylog functions*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.1 PFFindLO*)
 
 
@@ -2738,20 +2740,25 @@ out
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.9 EllipticScaling*)
 
 
 (* ::Input::Initialization:: *)
 Options[EllipticScaling]:=DeleteDuplicates[Join[{}]];
-EllipticScaling[functions_,dervRls_,x_,OptionsPattern[]]:=Module[{opt,out,functionsRem,temp,nextFunctionsPos,nextFunctions,t,ii1,scalePsi,scaleY,tempPsi,tempY},
+EllipticScaling[functions_,dervRls_,x_,OptionsPattern[]]:=Module[{opt,out,functionsRem,old,temp,nextFunctionsPos,nextFunctions,t,ii1,scalePsi,scaleY,tempPsi,tempY},
 functionsRem=Union[Cases[{functions},G[_][__],Infinity]];
-scalePsi=Union[Cases[{functions},psi[_][_][__]|\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
+old={};
+While[old=!=functionsRem,
+old=functionsRem;
+functionsRem=Union[Cases[{functionsRem,D[functionsRem,x]/.dervRls},G[_][__],Infinity]];
+];
+scalePsi=Union[Cases[{functions,D[functionsRem,x]/.dervRls},psi[_][_][__]|\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
 TagBox[
 RowBox[{"(", "__", ")"}],
 Derivative],
 MultilineFunction->None]\)[__],Infinity]];
-scaleY=Union[Cases[{functions},Y[_][_][__]|\!\(\*SuperscriptBox[\(\(Y[_]\)[_]\), 
+scaleY=Union[Cases[{functions,D[functionsRem,x]/.dervRls},Y[_][_][__]|\!\(\*SuperscriptBox[\(\(Y[_]\)[_]\), 
 TagBox[
 RowBox[{"(", "__", ")"}],
 Derivative],
