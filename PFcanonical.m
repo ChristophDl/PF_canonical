@@ -2508,7 +2508,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.7 PFFrobeniusSolve*)
 
 
@@ -2649,7 +2649,7 @@ out
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.8 PFPolyFrobeniusSolve*)
 
 
@@ -3298,7 +3298,7 @@ out
 (*];*)*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.13 PFcMatrices*)
 
 
@@ -3307,7 +3307,7 @@ Options[PFcMatrices]:=DeleteDuplicates[Join[{"ReturnBcSolution"->False,"FixConst
 
 
 (* ::Input::Initialization:: *)
-PFcMatrices[x_,x0In_,OptionsPattern[]]:=Module[{opt,dervRls,bcsolQ,x0,poly,polyQ,singsAll,LOListAll,fs,psis,Ys,psif,bspsi,dervOrderPsi,psiTemp,singPos,psiExpTemp,expOrder,Yf,cM,cs,temp1,logs,csolL1,Yexp,csolL2,temp2,bsY,YTemp,dervOrderY,bsyExp,temp3,csolY,csolComb,fixcpsisQ,nzcond,cfix,allcMs,ii1,iipsi,poleOrder,poleOrderY,nzPsi1,nzY},
+PFcMatrices[x_,x0In_,OptionsPattern[]]:=Module[{opt,dervRls,bcsolQ,x0,poly,polyQ,singsAll,LOListAll,fs,psis,Ys,psif,bspsi,dervOrderPsi,psiTemp,singPos,psiExpTemp,expOrder,Yf,cM,cs,temp1,logs,csolL1,Yexp,csolL2,temp2,bsY,YTemp,dervOrderY,bsyExp,temp3,csolY,csolComb,fixcpsisQ,nzcond,cfix,allcMs,ii1,iipsi,poleOrder,poleOrderY,nzPsi1,nzY,nzcondden},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFcMatrices];
 dervRls=OptionValue["DerivativeRules"];
 bcsolQ=OptionValue["ReturnBcSolution"];
@@ -3346,7 +3346,8 @@ Ys=Select[fs,MatchQ[#,Y[_][_]]&]//Union;
 
 allcMs={};
 (*psi and Y expansions*)
-(*Catch[Do[*)
+Catch[Do[
+
 psif=psis[[1]];
 Yf=Cases[Ys,psif/.psi->Y];
 If[Length[Yf]>1,Print["too many Ys ",Yf]];
@@ -3395,6 +3396,7 @@ psiExpTemp=psiExpTemp/.csolL1;
 
 If[Yf==={},
 csolY={};
+csolL2={};
 ,
 Yf=Yf[[1]];
 (*Yexp=psiExpTemp[[1]]^2D[psiExpTemp[[2]]/psiExpTemp[[1]],x];*)
@@ -3408,7 +3410,7 @@ Yexp=poly^poleOrderY temp2;
 temp2=CoefficientList[temp2,x];
 nzPsi1=PFApartSeries[psiExpTemp[[1]],x->poly];
 nzPsi1=CoefficientList[Numerator[nzPsi1],x]//Flatten;
-nzPsi1=Thread[nzPsi1!=0];
+nzPsi1={Or@@Thread[nzPsi1!=0]};
 ,
 temp2=Yexp[[3]];
 nzPsi1={psiExpTemp[[1,3,1]]!=0};
@@ -3421,11 +3423,11 @@ csolL2={},
 temp2=Table[Coefficient[temp2,logs[[1]],ii1],{ii1,Max[Exponent[temp2,logs[[1]]]]}];
 temp2=Flatten[temp2]==0//Thread;
 temp2=Join[temp2,nzPsi1];
-Print[temp2];
 csolL2=Quiet[Solve[temp2,cs],{Solve::svars}];
 csolL2=SortBy[csolL2,Length];
 csolL2=csolL2[[1]];
 ];
+
 psiExpTemp=psiExpTemp[[1]]/.csolL2;
 Yexp=Yexp/.csolL2;
 psiExpTemp={psiTemp->psiExpTemp};
@@ -3457,7 +3459,7 @@ poleOrderY=poleOrderY//Total//Min;
 temp3=PFApartSeries[bsyExp . temp3,{x,poly,poleOrderY}];
 temp3=Flatten[CoefficientList[Numerator[temp3],x]];
 {nzPsi1,nzY}=Flatten[CoefficientList[Numerator[PFApartSeries[#,x->poly]],x]]&/@{psiExpTemp[[1,2]],Yexp};
-nzY=Thread[Join[nzPsi1,nzY]!=0];
+nzY={Or@@Thread[nzPsi1!=0],Or@@Thread[nzY!=0]};
 ,
 temp3=bsyExp . temp3;
 temp3=temp3[[3]];
@@ -3479,41 +3481,43 @@ cM=cM/.csolComb;
 cM=cM//Factor;
 
 If[fixcpsisQ,
-{Yexp,psiExpTemp}={Yexp,psiExpTemp[[1]]}/.csolY;
+psiExpTemp=psiExpTemp[[1]]/.csolY;
 If[Yf==={},
 If[polyQ,
-nzcond=Numerator[PFApartSeries[{psiExpTemp,Yexp},x->poly]];
+nzcond=Numerator[PFApartSeries[psiExpTemp,x->poly]];
+nzcond=Flatten[CoefficientList[nzcond,x]];
+nzcond={Or@@Thread[nzcond!=0]};
 ,
-nzcond={psiExpTemp[[3,1]]};
+nzcond={psiExpTemp[[3,1]]!=0};
 ];
 ,
+Yexp=Yexp/.csolY;
 If[polyQ,
-nzcond=Numerator[PFApartSeries[psiExpTemp[[2]],x->poly]];
+nzcond=Numerator[PFApartSeries[{psiExpTemp[[2]],Yexp},x->poly]];
+nzcond=(Or@@Thread[Flatten[CoefficientList[#,x]]!=0])&/@nzcond;
 ,
-nzcond={psiExpTemp[[2,3,1]],Yexp[[3,1]]};
+nzcond={psiExpTemp[[2,3,1]]!=0,Yexp[[3,1]]!=0};
 ];
 ];
-nzcond=Union[Flatten[CoefficientList[Union[Flatten[{nzcond,Denominator[cM]}]],x]]];
-nzcond=Select[nzcond,MemberQ[{#},cpsi[_][__],Infinity]&];
-nzcond=Thread[nzcond!=0];
+nzcondden=Select[Flatten[Denominator[cM]],MemberQ[{#},cpsi[_][__],Infinity]&];
+nzcondden=Thread[nzcondden!=0];
+
+nzcond=Union[nzcondden,nzcond];
 cfix=Union[Cases[cM,cpsi[_][__],Infinity]];
 (*cfix=FindInstance[Thread[Join[Flatten[Denominator[cM]],nzcond]!=0],cfix,Integers];
 cfix=cfix[[1]];*)
-cfix=Maximize[{-Total[Abs/@cfix],nzcond},cfix,Integers];
+(*cfix=Maximize[{-Total[Abs/@cfix],nzcond},cfix,Integers];*)
+cfix=Minimize[{Total[Abs/@cfix],nzcond/.{a:cpsi[_][__]:>-a}},cfix,Integers];
+cfix[[2,All,2]]=-cfix[[2,All,2]];
 cfix=cfix[[2]];
 cM=cM/.cfix;
 csolComb=Join[csolComb,cfix];
 ];
 
-(*If[polyQ,
-out=PFApartSeries[out,{x,poly,order}];
-,
-out=Series[out,{x,x0,order}];
-];*)
 If[bcsolQ,cM={cM,csolComb}];
 allcMs=Append[allcMs,psiTemp->cM];
 
-(*,{iipsi,Length[psis]}]];*)
+,{iipsi,Length[psis]}]];
 
 allcMs
 ];
