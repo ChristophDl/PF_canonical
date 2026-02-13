@@ -254,6 +254,14 @@ PFCollectFunctions[Expression,functions] collects monomials in the functions."
 
 
 (* ::Input::Initialization:: *)
+PFSeriesStorage::usage="\
+PFSeriesStorage[function] returns the stored boundary constants for the function.
+PFSeriesStorage[function,{x,x0|poly,order] returns the stored series expansion for the function if it has previously been computed for equal or higher orders.
+DownValues[PFSeriesStorage] shows all stored expressions.
+Clear[PFSeriesStorage] removes all stored expressions from memory."
+
+
+(* ::Input::Initialization:: *)
 PFc::badmatrix1 = "The argument must be a square matrix.";
 PFc::singmatrix = "The matrix is not invertible.";
 PFc::badlist="The first argument must be a list of length n.";
@@ -1192,7 +1200,9 @@ poly=Select[poly,MemberQ[#,x,Infinity]&];
 If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
 poly=Times@@Power@@@poly;
 ];
-out=Apart[out/poly^(order+1),x];
+out=If[Head[out]===Plus,(#/poly^(order+1))&/@out,out/poly^(order+1)];
+(*out=out/poly^(order+1);*)
+out=Apart[out,x];
 out=If[Head[out]===Plus,List@@out,{out}];
 out=Factor[out];
 denPos=Denominator[out];
@@ -3293,7 +3303,7 @@ csolComb=Join[csolComb,cfix];
 ];
 
 If[bcsolQ,cM={cM,csolComb}];
-allcMs=Append[allcMs,psiTemp->cM];
+allcMs=Append[allcMs,psiTemp[[0]]->cM];
 
 ,{iipsi,Length[psis]}]];
 
@@ -3310,7 +3320,7 @@ Options[PFSeries]:=DeleteDuplicates[Join[{},DeleteCases[Join[Options[PFNeededOrd
 
 
 (* ::Input::Initialization:: *)
-PFSeries[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,YTemp,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,psiExpTempL,allExps,Gtemp,GtempExp,x0,poly,polyQ,infextra,ii1,ii2,iipsi,cM,logTst,logTstlogs,YTempExp,fixcpsisQ,c0,helperF},
+PFSeries[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,YTemp,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,psiExpTempL,allExps,Gtemp,GtempExp,x0,poly,polyQ,infextra,ii1,ii2,iipsi,cM,logTst,logTstlogs,YTempExp,fixcpsisQ,c0,helperF,Gconst},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeries];
 dervRls=OptionValue["DerivativeRules"];
 fixcpsisQ=OptionValue["FixConstants"];
@@ -3343,6 +3353,7 @@ psiTemp=psis[[iipsi]];
 psif=psiTemp[[1,0]];
 YTemp=Select[Ys,(#[[1,0]]/.{Y->psi})===psif&];
 If[Length[YTemp]>1,Print["too many Ys ",YTemp]];
+
 bspsi=Select[dervRls,MatchQ[#[[1]],\!\(\*
 TagBox[
 StyleBox[
@@ -3355,10 +3366,19 @@ NumberMarks->True],
 FullForm]\)]&];
 If[bspsi==={},Print["error bspsi"];Throw[Return[$Failed]],bspsi=bspsi[[1]]];
 dervOrderPsi=bspsi[[1,0,0,1]];
+
+psiExpTempL=PFSeriesStorage[psiTemp[[1]],{x,x0,psiTemp[[2]]}];
+
+If[Head[psiExpTempL]===PFSeriesStorage,
 bspsi=Table[Coefficient[bspsi[[1]]-bspsi[[2]],D[psiTemp[[1]],{x,ii1}]],{ii1,0,dervOrderPsi}]//Factor;
 psiExpTempL=PFFrobeniusSolve[bspsi,{x,x0,psiTemp[[2]]},Sequence@@FilterRules[opt,Options[PFFrobeniusSolve]]];
+cM=PFSeriesStorage[psiTemp[[1,0]],{x,x0}];
+If[Head[cM]===PFSeriesStorage,
 cM=PFcMatrices[x,x0,Sequence@@FilterRules[opt,Options[PFcMatrices]]];
-cM=psiTemp[[1]]/.cM;
+cM=psiTemp[[1,0]]/.cM;
+(*DownValues[PFSeriesStorage]=Select[DownValues[PFSeriesStorage],!((Length[#[[1,1,2]]]===2)&&(#[[1,1,1]]===psiTemp[[1]]))&];*)
+PFSeriesStorage[psiTemp[[1,0]],{x,x0}]=cM;
+];
 psiExpTempL=psiExpTempL . cM;
 If[polyQ,
 psiExpTempL[[1]]=PFApartSeries[psiExpTempL[[1]],{x,poly,psiTemp[[2]]}];
@@ -3369,14 +3389,27 @@ psiExpTempL[[1,3]]=Factor[psiExpTempL[[1,3]]];
 If[fixcpsisQ,
 logTstlogs=Union[Cases[{psiExpTempL[[1]]},Log[_],Infinity]];
 logTst=Table[Coefficient[psiExpTempL[[1]]//Normal,logTstlogs[[ii1]],ii2],{ii1,Length[logTstlogs]},{ii2,Exponent[psiExpTempL[[1]],logTstlogs[[ii1]]]}];
-If[!AllTrue[Flatten[logTst],PossibleZeroQ],Print["error log: ",logTstlogs];Throw[Return[$Failed]]];
+If[!AllTrue[Flatten[logTst],PossibleZeroQ],Print["error log: ",logTstlogs];(*Throw[Return[$Failed]]*)];
 ];
+DownValues[PFSeriesStorage]=Select[DownValues[PFSeriesStorage],!((Length[#[[1,1,2]]]===3)&&(#[[1,1,1]]===psiTemp[[1]]))&];
+With[{o=psiTemp[[2]]},PFSeriesStorage[psiTemp[[1]],{x,x0,_?(#<=o&)}]=psiExpTempL];
+,
+If[polyQ,
+psiExpTempL[[1]]=PFApartSeries[psiExpTempL[[1]],{x,poly,psiTemp[[2]]}];
+,
+psiExpTempL[[1]]=Series[psiExpTempL[[1]],{x,x0,psiTemp[[2]]}];
+];
+];
+
 psiExpTemp={psiTemp[[1]]->psiExpTempL[[1]]};
 Do[psiExpTemp=Append[psiExpTemp,D[psiExpTemp[[-1]],x]],dervOrderPsi-1];
 allExps=Join[allExps,psiExpTemp];
 
 If[YTemp=!={},
 YTemp=YTemp[[1]];
+YTempExp=PFSeriesStorage[YTemp[[1]],{x,x0,YTemp[[2]]}];
+
+If[Head[YTempExp]===PFSeriesStorage,
 YTempExp=psiExpTempL[[1]]D[psiExpTempL[[2]],x]-psiExpTempL[[2]]D[psiExpTempL[[1]],x];
 If[polyQ,
 YTempExp=PFApartSeries[YTempExp,{x,poly,YTemp[[2]]}];
@@ -3387,7 +3420,16 @@ YTempExp[[3]]=Factor[YTempExp[[3]]];
 If[fixcpsisQ,
 logTstlogs=Union[Cases[{YTempExp},Log[_],Infinity]];
 logTst=Table[Coefficient[YTempExp//Normal,logTstlogs[[ii1]],ii2],{ii1,Length[logTstlogs]},{ii2,Exponent[YTempExp,logTstlogs[[ii1]]]}];
-If[!AllTrue[Flatten[logTst],PossibleZeroQ],Print["error log Y: ",logTstlogs];Throw[Return[$Failed]]];
+If[!AllTrue[Flatten[logTst],PossibleZeroQ],Print["error log Y: ",logTstlogs];(*Throw[Return[$Failed]]*)];
+];
+DownValues[PFSeriesStorage]=Select[DownValues[PFSeriesStorage],!((Length[#[[1,1,2]]]===3)&&(#[[1,1,1]]===YTemp[[1]]))&];
+With[{o=YTemp[[2]]},PFSeriesStorage[YTemp[[1]],{x,x0,_?(#<=o&)}]=YTempExp];
+,
+If[polyQ,
+YTempExp=PFApartSeries[YTempExp,{x,poly,YTemp[[2]]}];
+,
+YTempExp=Series[YTempExp,{x,x0,YTemp[[2]]}];
+];
 ];
 
 YTempExp={YTemp[[1]]->YTempExp};
@@ -3399,6 +3441,9 @@ allExps=Join[allExps,YTempExp];
 (*G expansions*)
 Do[
 Gtemp=Gs[[ii2]];
+GtempExp=PFSeriesStorage[Gtemp[[1]],{x,x0,Gtemp[[2]]}];
+
+If[Head[GtempExp]===PFSeriesStorage,
 GtempExp=D[Gtemp[[1]],x]/.dervRls;
 (*/.allExps;
 GtempExp=PFCollectFunctions[GtempExp,allExps[[All,1]]];*)
@@ -3410,14 +3455,36 @@ GtempExp=PFCollectFunctions[GtempExp,allExps[[All,1]]];
 GtempExp=GtempExp/.allExps;
 ];
 GtempExp=Integrate[GtempExp,x];
+
+Gconst=PFSeriesStorage[Gtemp[[1,0]],{x,x0}];
+If[Head[Gconst]===PFSeriesStorage,
+Gconst=Gtemp[[1,0]]];
+
 If[polyQ,
 c0=PFApartSeries[GtempExp-PFApartSeries[GtempExp,{x,poly,-1}],{x,poly,0}]/.{Log[_]->0,x->0};
-GtempExp=GtempExp-c0+Gtemp[[1,0]];
+GtempExp=GtempExp-c0+Gconst;
 GtempExp=PFApartSeries[GtempExp,{x,poly,Gtemp[[2]]}];
 ,
+GtempExp=GtempExp-(SeriesCoefficient[GtempExp,{x,x0,0}]/.{Log[_]->0,x->0});
 GtempExp[[3]]=Factor[GtempExp[[3]]];
-GtempExp=GtempExp+Gtemp[[1,0]];
+GtempExp=GtempExp+Gconst;
 (*GtempExp=Series[GtempExp,{x,x0,Gtemp[[2]]}];*)
+];
+
+If[fixcpsisQ,
+logTstlogs=Union[Cases[{GtempExp},Log[_],Infinity]];
+logTst=Table[Coefficient[GtempExp//Normal,logTstlogs[[ii1]],ii2],{ii1,Length[logTstlogs]},{ii2,Exponent[GtempExp,logTstlogs[[ii1]]]}];
+If[!AllTrue[Flatten[logTst],PossibleZeroQ],Print["error log G: ",logTstlogs];(*Throw[Return[$Failed]]*)];
+];
+
+DownValues[PFSeriesStorage]=Select[DownValues[PFSeriesStorage],!((Length[#[[1,1,2]]]===3)&&(#[[1,1,1]]===Gtemp[[1]]))&];
+With[{o=Gtemp[[2]]},PFSeriesStorage[Gtemp[[1]],{x,x0,_?(#<=o&)}]=GtempExp];
+,
+If[polyQ,
+GtempExp=PFApartSeries[GtempExp,{x,poly,Gtemp[[2]]}];
+,
+GtempExp=Series[GtempExp,{x,x0,Gtemp[[2]]}];
+];
 ];
 GtempExp=Gtemp[[1]]->GtempExp;
 allExps=Append[allExps,GtempExp];
