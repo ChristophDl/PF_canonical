@@ -626,7 +626,7 @@ sol
 PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitive*)
 
 
@@ -2605,7 +2605,7 @@ out
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.8 PFPolyFrobeniusSolve*)
 
 
@@ -3024,7 +3024,7 @@ functionOrders
 
 
 (* ::Input::Initialization:: *)
-Options[PFcMatrices]:=DeleteDuplicates[Join[{"ReturnBcSolution"->False,"FixConstants"->True,"DerivativeRules"->{},"LOInfo"->{{},{}},"ReturnNewLO"->False},DeleteCases[Join[Options[PFFrobeniusSolve]],("OnlyHighestIndicial"->_)|("LowestNonLogarithmic"->_)]]];
+Options[PFcMatrices]:=DeleteDuplicates[Join[{"ReturnBcSolution"->False,"FixConstants"->True,"DerivativeRules"->{},"LOInfo"->{{},{}},"ReturnNewLO"->False},DeleteCases[Join[Options[PFFrobeniusSolve]],("NrOfSolutions"->_)]]];
 
 
 (* ::Input::Initialization:: *)
@@ -3270,7 +3270,7 @@ allcMs
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.13 PFSeries*)
 
 
@@ -3279,7 +3279,7 @@ Options[PFSeries]:=DeleteDuplicates[Join[{},DeleteCases[Join[Options[PFNeededOrd
 
 
 (* ::Input::Initialization:: *)
-PFSeries[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,YTemp,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,psiExpTempL,allExps,Gtemp,GtempExp,x0,poly,polyQ,infextra,ii1,ii2,iipsi,cM,logTst,logTstlogs,YTempExp,fixcpsisQ,c0,helperF,Gconst},
+PFSeries[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,YTemp,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,psiExpTempL,allExps,Gtemp,GtempExp,x0,poly,polyQ,infextra,ii1,ii2,iipsi,cM,logTst,logTstlogs,YTempExp,fixcpsisQ,c0,helperF,Gconst,neededSolutions},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeries];
 dervRls=OptionValue["DerivativeRules"];
 fixcpsisQ=OptionValue["FixConstants"];
@@ -3330,7 +3330,6 @@ psiExpTempL=PFSeriesStorage[psiTemp[[1]],{x,x0,psiTemp[[2]]}];
 
 If[Head[psiExpTempL]===PFSeriesStorage,
 bspsi=Table[Coefficient[bspsi[[1]]-bspsi[[2]],D[psiTemp[[1]],{x,ii1}]],{ii1,0,dervOrderPsi}]//Factor;
-psiExpTempL=PFFrobeniusSolve[bspsi,{x,x0,psiTemp[[2]]},Sequence@@FilterRules[opt,Options[PFFrobeniusSolve]]];
 cM=PFSeriesStorage[psiTemp[[1,0]],{x,x0}];
 If[Head[cM]===PFSeriesStorage,
 cM=PFcMatrices[x,x0,Sequence@@FilterRules[opt,Options[PFcMatrices]]];
@@ -3338,6 +3337,9 @@ cM=psiTemp[[1,0]]/.cM;
 (*DownValues[PFSeriesStorage]=Select[DownValues[PFSeriesStorage],!((Length[#[[1,1,2]]]===2)&&(#[[1,1,1]]===psiTemp[[1]]))&];*)
 PFSeriesStorage[psiTemp[[1,0]],{x,x0}]=cM;
 ];
+neededSolutions=Position[AllTrue[#,PossibleZeroQ]&/@cM,False][[-1,1]];
+cM=cM[[1;;neededSolutions]];
+psiExpTempL=PFFrobeniusSolve[bspsi,{x,x0,psiTemp[[2]]},"NrOfSolutions"->neededSolutions,Sequence@@DeleteCases[FilterRules[opt,Options[PFFrobeniusSolve]],"NrOfSolutions"->_]];
 psiExpTempL=psiExpTempL . cM;
 If[polyQ,
 psiExpTempL[[1]]=PFApartSeries[psiExpTempL[[1]],{x,poly,psiTemp[[2]]}];
@@ -3517,116 +3519,6 @@ out=Factor[MonomialList[Numerator[out],functions]/Denominator[out]];
 If[!listQ,out=Total[out]];
 out
 ];
-
-
-(* ::Subsection::Closed:: *)
-(*4.1.14 PFSeries (old)*)
-
-
-(* ::Input:: *)
-(*(*Options[PFSeries]:=DeleteDuplicates[Join[{"OnlyHighestIndicial"->False,"LowestNonLogarithmic"->True,"RemoveGLogs"->True,"ReturnBcSolution"->False,"OnlyNonLogarithmicPsiY"->True},DeleteCases[Join[Options[PFNeededOrder],Options[PFFrobeniusSolve]],("OnlyHighestIndicial"->_)|("LowestNonLogarithmic"->_)]]];*)*)
-
-
-(* ::Input:: *)
-(*(*PFSeries[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,allExps,psiYs,Gtemp,GtempExp,ohiQ,x0,poly,polyQ,infextra,logsQ,bcsolQ,bcsol,bcsolL,logs,bcGs,bceqs,lowestNonLogQ,noLogQ},*)
-(*opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeries];*)
-(*dervRls=OptionValue["DerivativeRules"];*)
-(*ohiQ=OptionValue["OnlyHighestIndicial"];*)
-(*lowestNonLogQ=OptionValue["LowestNonLogarithmic"];*)
-(*logsQ=OptionValue["RemoveGLogs"];*)
-(*bcsolQ=OptionValue["ReturnBcSolution"];*)
-(*noLogQ=OptionValue["OnlyNonLogarithmicPsiY"];*)
-(*x0=x0In;*)
-(*polyQ=MemberQ[{x0},x,Infinity];*)
-(*poly=x0;*)
-(*If[polyQ,*)
-(*poly=PFFactorList[poly];*)
-(*poly=Select[poly,MemberQ[#,x,Infinity]&];*)
-(*If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];*)
-(*poly=Times@@Power@@@poly;*)
-(*x0=poly;*)
-(*];*)
-(**)
-(*out=in//Normal;*)
-(*neededOrders=PFNeededOrder[out,{x,x0,order},Sequence@@FilterRules[opt,Options[PFNeededOrder]]];*)
-(*psis=Select[neededOrders,MatchQ[#[[1]],psi[_][_][__]]&];*)
-(*Ys=Select[neededOrders,MatchQ[#[[1]],Y[_][_][__]]&];*)
-(*Ys=SortBy[Ys,#[[1]]&];*)
-(*Gs=Select[neededOrders,MatchQ[#[[1]],G[_][__]]&];*)
-(*Gs=SortBy[Gs,#[[1]]&];*)
-(*If[Complement[neededOrders,psis,Ys,Gs]=!={},Print["error: unkown functions"]];*)
-(**)
-(*allExps={};*)
-(*(*psi and Y expansions*)*)
-(*psiYs=Join[psis,Ys];*)
-(*Catch[Do[psiTemp=psiYs[[ii2]];*)
-(*psif=psiTemp[[1,0]];*)
-(*bspsi=Select[dervRls,MatchQ[#[[1]],Derivative[_][psif][__]]&];*)
-(*If[bspsi==={},Print["error bspsi"];Throw[Return[$Failed]],bspsi=bspsi[[1]]];*)
-(*dervOrderPsi=bspsi[[1,0,0,1]];*)
-(*bspsi=Table[Coefficient[bspsi[[1]]-bspsi[[2]],D[psiTemp[[1]],{x,ii1}]],{ii1,0,dervOrderPsi}]//Factor;*)
-(*bspsi=bspsi/.allExps;*)
-(*psiExpTemp=PFFrobeniusSolve[bspsi,{x,x0,psiTemp[[2]]},Sequence@@FilterRules[opt,Options[PFFrobeniusSolve]]];*)
-(*If[psiExpTemp===$Failed,Throw[Return[$Failed]]];*)
-(*If[noLogQ&&Head[psiExpTemp]===List,*)
-(*psiExpTemp=Select[psiExpTemp,FreeQ[{#},Log[_],Infinity]&];*)
-(*];*)
-(*If[(!ohiQ)&&(!lowestNonLogQ),*)
-(*psiExpTemp=psiExpTemp . Table[psiTemp[[1,0]][ii1],{ii1,Length[psiExpTemp]}];*)
-(*];*)
-(*psiExpTemp={psiTemp[[1]]->psiExpTemp};*)
-(*Do[psiExpTemp=Append[psiExpTemp,D[psiExpTemp[[-1]],x]],dervOrderPsi-1];*)
-(*allExps=Join[allExps,psiExpTemp];*)
-(*,{ii2,Length[psiYs]}]];*)
-(**)
-(*(*G expansions*)*)
-(*bcsolL={};*)
-(*Do[Gtemp=Gs[[ii2,1]];*)
-(*GtempExp=D[Gtemp,x]/.dervRls/.allExps;*)
-(*If[polyQ,*)
-(*infextra=If[(x0===Infinity)||(poly===1/x),1,0];*)
-(*GtempExp=PFApartSeries[GtempExp,{x,poly,Gs[[ii2,2]]+infextra}];*)
-(*];*)
-(*GtempExp=Integrate[GtempExp,x]+Gtemp[[0]];*)
-(*If[polyQ,*)
-(*GtempExp=PFApartSeries[GtempExp,{x,poly,Gs[[ii2,2]]}];*)
-(*];*)
-(*If[logsQ,*)
-(*logs=Union[Cases[GtempExp,Log[_],Infinity]];*)
-(*If[Length[logs]>1,Print["too many logs: ",logs]];*)
-(*If[Length[logs]===1,*)
-(*logs=logs[[1]];*)
-(*bcGs=Union[Cases[GtempExp,G[_],Infinity]];*)
-(*If[polyQ,*)
-(*bceqs=CoefficientList[Numerator[Factor[GtempExp]],x];*)
-(*,*)
-(*bceqs=GtempExp[[3]];*)
-(*];*)
-(*bceqs=bceqs-(bceqs/.Log[_]->0);*)
-(*bcsol=Quiet[Solve[bceqs==0,bcGs],{Solve::svars}];*)
-(*If[bcsol==={},Print["Cannot remove logs"],*)
-(*bcsol=bcsol[[1]];*)
-(*bcsolL=Join[bcsolL,bcsol];*)
-(*bcsolL[[All,2]]=bcsolL[[All,2]]//.bcsolL;*)
-(*GtempExp=GtempExp/.bcsolL;*)
-(*allExps[[All,2]]=allExps[[All,2]]/.bcsolL;*)
-(*];*)
-(*];*)
-(*];*)
-(*GtempExp=Gtemp->GtempExp;*)
-(*allExps=Append[allExps,GtempExp];*)
-(*,{ii2,Length[Gs]}];*)
-(**)
-(*out=out/.allExps;*)
-(*If[polyQ,*)
-(*out=PFApartSeries[out,{x,poly,order}];*)
-(*,*)
-(*out=Series[out,{x,x0,order}];*)
-(*];*)
-(**)
-(*If[bcsolQ,out={out,bcsolL}];*)
-(*out*)
-(*];*)*)
 
 
 (* ::Section:: *)
