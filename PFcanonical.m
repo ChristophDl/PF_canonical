@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule"};
 
 
 (* ::Input::Initialization:: *)
@@ -259,6 +259,11 @@ PFSeriesStorage[function] returns the stored boundary constants for the function
 PFSeriesStorage[function,{x,x0|poly,order] returns the stored series expansion for the function if it has previously been computed for equal or higher orders.
 DownValues[PFSeriesStorage] shows all stored expressions.
 Clear[PFSeriesStorage] removes all stored expressions from memory."
+
+
+(* ::Input::Initialization:: *)
+PFbsFromRule::usage="\
+PFbsFromRule[DerivativeRule,x] translates a replacement rule for the nth derivative of a function to the coefficients of a higher-order differential equation that can be used in PFFrobeniousSolve."
 
 
 (* ::Input::Initialization:: *)
@@ -2538,8 +2543,9 @@ I0=I0//FunctionExpand;
 rs=Solve[I0==0,rr];
 rs=rs[[All,1,2]]//Simplify//Sort;
 If[Length[rs]=!=n,Print["error: not all indicials found"];Return[$Failed]];
-If[Variables[rs]=!={},Print["Indicials not numbers: ",rs];
-rs=Select[rs,Variables[#]==={}&];
+
+If[!AllTrue[rs,Element[#,Reals]&],Print["Indicials not numbers: ",rs];
+rs=Select[rs,Element[#,Reals]&];
 If[rs==={},Return[$Failed]]];
 If[(sNr===All)||(sNr>Length[rs]),sNr=Length[rs]];
 rs=rs[[(Length[rs]-sNr+1);;-1]];
@@ -2660,7 +2666,8 @@ I0=PFApartSeries[I0,{x,poly,0}];
 rs=Solve[I0==0,rr];
 rs=rs[[All,1,2]]//Simplify//Sort;
 If[Length[rs]=!=n,Print["error: not all indicials found"];Return[$Failed]];
-If[Variables[rs]=!={},Print["Indicials not numbers: ",rs];rs=Select[rs,Variables[#]==={}&];
+If[!AllTrue[rs,Element[#,Reals]&],Print["Indicials not numbers: ",rs];
+rs=Select[rs,Element[#,Reals]&];
 If[rs==={},Return[$Failed]]];
 If[(sNr===All)||(sNr>Length[rs]),sNr=Length[rs]];
 rs=rs[[(Length[rs]-sNr+1);;-1]];
@@ -3087,7 +3094,8 @@ If[bspsi==={},Print["error bspsi"];Throw[Return[$Failed]],bspsi=bspsi[[1]]];
 psiTemp=bspsi[[1]];
 dervOrderPsi=psiTemp[[0,0,1]];
 Do[psiTemp=Integrate[psiTemp,x],dervOrderPsi];
-bspsi=Table[Coefficient[bspsi[[1]]-bspsi[[2]],D[psiTemp,{x,ii1}]],{ii1,0,dervOrderPsi}]//Factor;
+(*bspsi=Table[Coefficient[bspsi[[1]]-bspsi[[2]],D[psiTemp,{x,ii1}]],{ii1,0,dervOrderPsi}]//Factor;*)
+bspsi=PFbsFromRule[bspsi,x];
 
 expOrder=Max[psiTemp/.LOListAll]+1+Length[Yf];
 psiExpTemp=PFFrobeniusSolve[bspsi,{x,x0,expOrder},Sequence@@FilterRules[opt,Options[PFFrobeniusSolve]]];
@@ -3170,7 +3178,8 @@ If[bsY==={},Print["error bsY"];Throw[Return[$Failed]],bsY=bsY[[1]]];
 YTemp=bsY[[1]];
 dervOrderY=YTemp[[0,0,1]];
 Do[YTemp=Integrate[YTemp,x],dervOrderY];
-bsY=Table[Coefficient[bsY[[1]]-bsY[[2]],D[YTemp,{x,ii1}]],{ii1,0,dervOrderY}]//Factor;
+(*bsY=Table[Coefficient[bsY[[1]]-bsY[[2]],D[YTemp,{x,ii1}]],{ii1,0,dervOrderY}]//Factor;*)
+bsY=PFbsFromRule[bsY,x];
 
 bsyExp=bsY/.psiExpTemp;
 temp3={Yexp};
@@ -3270,7 +3279,7 @@ allcMs
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.13 PFSeries*)
 
 
@@ -3329,7 +3338,8 @@ dervOrderPsi=bspsi[[1,0,0,1]];
 psiExpTempL=PFSeriesStorage[psiTemp[[1]],{x,x0,psiTemp[[2]]}];
 
 If[Head[psiExpTempL]===PFSeriesStorage,
-bspsi=Table[Coefficient[bspsi[[1]]-bspsi[[2]],D[psiTemp[[1]],{x,ii1}]],{ii1,0,dervOrderPsi}]//Factor;
+(*bspsi=Table[Coefficient[bspsi[[1]]-bspsi[[2]],D[psiTemp[[1]],{x,ii1}]],{ii1,0,dervOrderPsi}]//Factor;*)
+bspsi=PFbsFromRule[bspsi,x];
 cM=PFSeriesStorage[psiTemp[[1,0]],{x,x0}];
 If[Head[cM]===PFSeriesStorage,
 cM=PFcMatrices[x,x0,Sequence@@FilterRules[opt,Options[PFcMatrices]]];
@@ -3521,6 +3531,44 @@ out
 ];
 
 
+(* ::Subsection::Closed:: *)
+(*4.1.15 PFbsFromRule*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFbsFromRule]:={};
+
+
+(* ::Input::Initialization:: *)
+PFbsFromRule[dervRlIn_,x_,OptionsPattern[]]:=Module[{opt,dervRl,lhs,varPos,dervOrder,fs,ordinaryQ,bs,dervTable,a,asol},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFbsFromRule];
+dervRl=Flatten[{dervRlIn}];
+If[Length[dervRl]=!=1,Print["error: need exactly one rule"];Return[$Failed]];
+dervRl=dervRl[[1]];
+lhs=dervRl[[1]];
+varPos=Position[List@@lhs,x][[1,1]];
+dervOrder=lhs[[0,0,varPos]];
+fs={lhs};
+Do[fs=Append[fs,Integrate[fs[[-1]],x]],dervOrder];
+fs=fs//Reverse;
+ordinaryQ=PolynomialQ[dervRl[[2]],fs]&&AllTrue[fs,Exponent[dervRl[[2]],#]<=1&];
+If[ordinaryQ,
+bs=Coefficient[dervRl[[1]]-dervRl[[2]],#]&/@fs//Factor;
+,
+dervOrder=dervOrder+1;
+dervTable=fs/.dervRl;
+dervTable=Append[dervTable,D[dervTable[[-1]],x]/.dervRl]//Factor;
+bs=Array[a,dervOrder+1]/.{a[dervOrder+1]->1};
+dervTable=dervTable(PolynomialLCM@@Denominator[dervTable]);
+asol=CoefficientRules[bs . dervTable,fs][[All,2]];
+asol=Solve[asol==0,Most[bs]];
+If[asol==={},Print["no higher-order solution"];Return[$Failed]];
+bs=bs/.asol[[1]]//Factor;
+];
+bs
+];
+
+
 (* ::Section:: *)
 (*5.1 Higher-order terms*)
 
@@ -3653,7 +3701,7 @@ TCan
 (*6.1 Combined functions*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*6.1.1 PFCanonicalize*)
 
 
@@ -3661,6 +3709,7 @@ TCan
 Options[PFCanonicalize]:=DeleteDuplicates[DeleteCases[Join[{},Options[PFdecoupleA0],Options[PFTransform],Options[PFSolveDFactors],Options[BFunctionsFromPF],Options[RemoveRestA0],Options[RemoveSubLeading]],("SquareRoots"->_)|("DerivativeRules"->_)|("Functions"->_)]];
 PFCanonicalize[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,Atstx0,T0dec,A0dec,T0Norm,fromSqrts,nonPolInfo,Adec,dervRls,BFunctions,singsAll,ii1,ii2,LOListAll,Adec0,functions,ARem,TRem,TRest,Tcan,verb,Ys,cM,singsAllN,rem,psis,temp,tempP},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCanonicalize];
+Clear[PFSeriesStorage];
 verb=OptionValue["Verbose"];
 Atstx=Ain;
 MessagePrintTime[verb>0,"Decoupling..."];
@@ -3705,16 +3754,12 @@ Ys=Cases[functions,Y[_][_][__]];
 
 cM=PFcMatrices[x,#,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"ReturnNewLO"->True,Sequence@@DeleteCases[FilterRules[opt,Options[PFcMatrices]],("DerivativeRules"->_)|("LOInfo"->_)|("ReturnNewLO"->_)]]&/@singsAllN;
 
-BFunctionsOld=BFunctionsFromPF[x,{singsAll,LOListAll},"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[BFunctionsFromPF]]];
-
-LOListAllOld=LOListAll;
 LOListAll=Join[psis,Ys];
 LOListAll=Thread[LOListAll->Transpose[(LOListAll/.#)&/@cM]];
-(*Return[{dervRls,singsAllN,LOListAll,cM}];*)
+
 Do[PFSeriesStorage[psis[[ii1,0]],{x,singsAllN[[ii2]]}]=psis[[ii1,0]]/.cM[[ii2]],{ii1,Length[psis]},{ii2,Length[singsAll]}];
 
 BFunctions=BFunctionsFromPF[x,{singsAll,LOListAll},"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[BFunctionsFromPF]]];
-(*Return[{singsAll,LOListAllOld,BFunctionsOld,LOListAll,BFunctions}];*)
 
 TimePrint[verb>0];
 (*Return[{T0Norm,fromSqrts,dervRls,BFunctions,{singsAll,LOListAll},functions}];*)
