@@ -3129,7 +3129,7 @@ functionOrders
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.12 PFcMatrices*)
 
 
@@ -3262,7 +3262,6 @@ csolL2=Quiet[Solve[temp2,cs],{Solve::svars}];
 csolL2=SortBy[csolL2,Length];
 csolL2=csolL2[[1]];
 ];
-
 psiExpTemp=psiExpTemp[[1]]/.csolL2;
 Yexp=Yexp/.csolL2;
 psiExpTemp={psiTemp->psiExpTemp};
@@ -3284,8 +3283,7 @@ dervOrderY=YTemp[[0,0,1]];
 Do[YTemp=Integrate[YTemp,x],dervOrderY];
 (*bsY=Table[Coefficient[bsY[[1]]-bsY[[2]],D[YTemp,{x,ii1}]],{ii1,0,dervOrderY}]//Factor;*)
 bsY=PFbsFromRule[bsY,x];
-
-bsyExp=bsY/.psiExpTemp;
+bsyExp=PFCollectFunctions[bsY]/.psiExpTemp;
 temp3={Yexp};
 Do[temp3=Append[temp3,D[temp3[[-1]],x]],dervOrderY];
 If[polyQ,
@@ -3316,15 +3314,18 @@ csolComb[[All,2]]=csolComb[[All,2]]//.csolComb;
 cM=cM/.csolComb;
 cM=cM//Factor;
 
-If[fixcpsisQ,
 psiExpTemp=psiExpTemp[[1]]/.csolY;
+
+If[fixcpsisQ,
+(*psiExpTemp=psiExpTemp[[1]]/.csolY;*)
 If[Yf==={},
 If[polyQ,
 nzcond=Numerator[PFApartSeries[psiExpTemp,x->poly]];
 nzcond=Flatten[CoefficientList[nzcond,x]];
 nzcond={Or@@Thread[nzcond!=0]};
 ,
-nzcond={psiExpTemp[[3,1]]!=0};
+nzcond={psiExpTemp[[3,1]]}/.{HoldPattern[Complex[a_,b_]]:>{a,b}}//Flatten;
+nzcond=Thread[nzcond!=0];
 ];
 ,
 Yexp=Yexp/.csolY;
@@ -3332,7 +3333,8 @@ If[polyQ,
 nzcond=Numerator[PFApartSeries[{psiExpTemp[[2]],Yexp},x->poly]];
 nzcond=(Or@@Thread[Flatten[CoefficientList[#,x]]!=0])&/@nzcond;
 ,
-nzcond={psiExpTemp[[2,3,1]]!=0,Yexp[[3,1]]!=0};
+nzcond={psiExpTemp[[2,3,1]],Yexp[[3,1]]}/.{HoldPattern[Complex[a_,b_]]:>{a,b}}//Flatten;
+nzcond=Thread[nzcond!=0];
 ];
 ];
 nzcondden=Select[Flatten[Denominator[cM]],MemberQ[{#},cpsi[_][__],Infinity]&];
@@ -3343,12 +3345,19 @@ cfix=Union[Cases[cM,cpsi[_][__],Infinity]];
 (*cfix=FindInstance[Thread[Join[Flatten[Denominator[cM]],nzcond]!=0],cfix,Integers];
 cfix=cfix[[1]];*)
 (*cfix=Maximize[{-Total[Abs/@cfix],nzcond},cfix,Integers];*)
+Global`tstout={nzcond,cfix};
+TimeConstrained[
 cfix=Minimize[{Total[Abs/@cfix],nzcond/.{a:cpsi[_][__]:>-a}},cfix,Integers];
 cfix[[2,All,2]]=-cfix[[2,All,2]];
 cfix=cfix[[2]];
+,
+1,
+cfix=FindInstance[nzcond,cfix,Integers];
+];
 cM=cM/.cfix;
 csolComb=Join[csolComb,cfix];
 ];
+
 If[newLOQ,
 If[Yf==={},
 If[polyQ,
@@ -3415,7 +3424,6 @@ Ys=SortBy[Ys,#[[1]]&];
 Gs=Select[neededOrders,MatchQ[#[[1]],G[_][__]]&];
 Gs=SortBy[Gs,#[[1]]&];
 If[Complement[neededOrders,psis,Ys,Gs]=!={},Print["error: unkown functions"]];
-
 allExps={};
 (*psi and Y expansions*)
 Catch[Do[
@@ -3803,7 +3811,7 @@ TCan
 (*6.1 Combined functions*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*6.1.1 PFCanonicalize*)
 
 
