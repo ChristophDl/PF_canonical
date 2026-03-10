@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRule"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRule","PFFunctionAnsatz","PFCoefficientRules"};
 
 
 (* ::Input::Initialization:: *)
@@ -269,6 +269,16 @@ PFbsFromRule[DerivativeRule,x] translates a replacement rule for the nth derivat
 (* ::Input::Initialization:: *)
 logFactorRl::usage="\
 logFactorRl"
+
+
+(* ::Input::Initialization:: *)
+PFFunctionAnsatz::usage="\
+PFFunctionAnsatz[functions,ellipticScalings,maxPoles] returns an ansatz in the functions that has the required scaling and at most the poles given in \"maxPoles\"."
+
+
+(* ::Input::Initialization:: *)
+PFCoefficientRules::usage="\
+PFCoefficientRules[Expression,functions] a version of CoefficientRules that also works for symbolic powers."
 
 
 (* ::Input::Initialization:: *)
@@ -2874,7 +2884,7 @@ out
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.10 PFSeriesLO*)
 
 
@@ -2974,9 +2984,9 @@ If[!AllTrue[functionsLO,Head[#]===Integer&],Print["error LO Head"]];
 (*numfsL=Table[
 {numfs,denfs}=NumeratorDenominator[out[[ii1]]];*)
 {numfs,denfs}=NumeratorDenominator[out];
-denfs=If[functions==={},{{}->denfs},CoefficientRules[denfs,functions]];
+denfs=If[functions==={},{{}->denfs},PFCoefficientRules[denfs,functions]];
 If[Length[denfs]>1,MessagePrint[True,"Sum in denominator not allowed"];Return[$Failed]];
-numfs=If[functions==={},{{}->numfs},CoefficientRules[numfs,functions]];
+numfs=If[functions==={},{{}->numfs},PFCoefficientRules[numfs,functions]];
 numfs[[All,1]]=(#-denfs[[1,1]])&/@numfs[[All,1]];
 numfs[[All,2]]=numfs[[All,2]]/denfs[[1,2]]//Factor;
 (*numfs
@@ -2994,7 +3004,6 @@ ratLO=Series[numfs[[All,2]],x->x0];
 ratLO=If[Head[#]===SeriesData,#[[4]]/#[[6]],0]&/@ratLO;
 ];
 numfs[[All,2]]=ratLO;
-
 numfsLOs=Total[# functionsLO]&/@numfs[[All,1]];
 numfsLOs=numfsLOs+numfs[[All,2]];
 
@@ -3614,7 +3623,7 @@ out
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.14 PFCollectFunctions*)
+(*4.1.14 PFCollectFunctions & PFCoefficientRules*)
 
 
 (* ::Input::Initialization:: *)
@@ -3660,14 +3669,33 @@ FullForm]\)|Y[_][_][__]|G[_][__],Infinity]],opt]
 
 
 (* ::Input::Initialization:: *)
-PFCollectFunctions[in_,functionsIn_,OptionsPattern[]]:=Module[{opt,out,functions,listQ},
+PFCollectFunctions[in_,functionsIn_,OptionsPattern[]]:=Module[{opt,out,functions,listQ,num,den},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCollectFunctions];
 listQ=OptionValue["ListOutput"];
 functions=functionsIn;
 functions=Union[Flatten[{functions}]];
 out=in//Normal//Factor;
-out=Factor[MonomialList[Numerator[out],functions]/Denominator[out]];
+{num,den}=NumeratorDenominator[out];
+num=Collect[num,functions,Factor];
+num=If[FreeQ[{num},Alternatives@@functions,Infinity]||(Head[num]=!=Plus),{num},List@@num];
+out=num/den;
+(*out=Factor[MonomialList[Numerator[out],functions]/Denominator[out]];*)
 If[!listQ,out=Total[out]];
+out
+];
+
+
+(* ::Input::Initialization:: *)
+PFCoefficientRules[in_,functionsIn_,OptionsPattern[]]:=Module[{opt,out,functions,exps},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCoefficientRules];
+If[Head[in]===List,Print["PFCoefficientRules doesn't allow Lists"];Return[$Failed]];
+functions=functionsIn;
+functions=Flatten[{functions}];
+out=in;
+out=PFCollectFunctions[out,functions,"ListOutput"->True];
+exps=Exponent[#,functions]&/@out;
+out=out/.Thread[functions->1];
+out=Thread[exps->out];
 out
 ];
 
@@ -3707,6 +3735,21 @@ If[asol==={},Print["no higher-order solution"];Return[$Failed]];
 bs=bs/.asol[[1]]//Factor;
 ];
 bs
+];
+
+
+(* ::Subsection::Closed:: *)
+(*4.1.16 PFFunctionAnsatz*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFFunctionAnsatz]:={"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}}};
+
+
+(* ::Input::Initialization:: *)
+PFFunctionAnsatz[functions_,ellipticScalings_,maxPoles_,x_,OptionsPattern[]]:=Module[{opt},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFunctionAnsatz];
+
 ];
 
 
