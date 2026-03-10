@@ -3738,18 +3738,38 @@ bs
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.16 PFFunctionAnsatz*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFFunctionAnsatz]:={"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}}};
+Options[PFFunctionAnsatz]:={"SquareRoots"->{},"LOInfo"->{{},{}},"DerivativeRules"->{}};
 
 
 (* ::Input::Initialization:: *)
-PFFunctionAnsatz[functions_,ellipticScalings_,maxPoles_,x_,OptionsPattern[]]:=Module[{opt},
+PFFunctionAnsatz[functions_,ellipticScalings_,minPowers_,maxPoles_,x_,OptionsPattern[]]:=Module[{opt,singsAll,LOListAll,functionsLO,a=Global`a,b=Global`b,dervRls,ellipticFunctionScalings,functionPowers,singPowers,ii1,singPoles,functionPoles,totalPoles,poleConstraints,minConstraints},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFunctionAnsatz];
+{singsAll,LOListAll}=OptionValue["LOInfo"];
+dervRls=OptionValue["DerivativeRules"];
+ellipticFunctionScalings=EllipticScaling[functions,dervRls,x];
+functionPowers=Array[a,Length[functions]];
+ellipticFunctionScalings=Transpose[ellipticFunctionScalings]functionPowers;
+ellipticFunctionScalings=Quiet[Solve[Total[ellipticFunctionScalings]==ellipticScalings,functionPowers],{Solve::svars}][[1]];
+functionPowers=functionPowers/.ellipticFunctionScalings;
 
+functionsLO=PFSeriesLO[functions,{x,#},Sequence@@DeleteCases[FilterRules[opt,Options[PFSeriesLO]]]]&/@singsAll;
+functionPoles=functionsLO . functionPowers//Expand;
+
+singPowers=Array[b,Length[singsAll]-1];
+singPoles=Table[Append[ReplacePart[ConstantArray[0,Length[singsAll]-1],ii1->1],-Exponent[singsAll[[ii1]],x]],{ii1,Length[singsAll]-1}];
+singPoles=singPoles singPowers//Total;
+
+totalPoles=functionPoles+singPoles;
+
+poleConstraints=Thread[totalPoles<=maxPoles];
+minConstraints=Thread[minPowers<=functionPowers];
+
+{poleConstraints,minConstraints}
 ];
 
 
