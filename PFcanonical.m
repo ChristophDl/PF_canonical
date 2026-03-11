@@ -3747,29 +3747,48 @@ Options[PFFunctionAnsatz]:={"SquareRoots"->{},"LOInfo"->{{},{}},"DerivativeRules
 
 
 (* ::Input::Initialization:: *)
-PFFunctionAnsatz[functions_,ellipticScalings_,minPowers_,maxPoles_,x_,OptionsPattern[]]:=Module[{opt,singsAll,LOListAll,functionsLO,a=Global`a,b=Global`b,dervRls,ellipticFunctionScalings,functionPowers,singPowers,ii1,singPoles,functionPoles,totalPoles,poleConstraints,minConstraints},
+PFFunctionAnsatz[functions_,ellipticScalings_,minPowers_,maxPoles_,x_,OptionsPattern[]]:=Module[{opt,singsAll,LOListAll,functionsLO,dervRls,ellipticFunctionScalings,functionPowers,ii1,as,iter,ansatzF,ansatzFLOs,ii2,maxPowers,a=Global`a,Gpos,asEqs,fromSqrts},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFunctionAnsatz];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 dervRls=OptionValue["DerivativeRules"];
+fromSqrts=OptionValue["SquareRoots"];
 ellipticFunctionScalings=EllipticScaling[functions,dervRls,x];
+Gpos=Position[functions,G[_][__]][[All,1]];
+maxPowers=ConstantArray[\[Infinity],Length[functions]];
+maxPowers[[Gpos]]=4;
 functionPowers=Array[a,Length[functions]];
 ellipticFunctionScalings=Transpose[ellipticFunctionScalings]functionPowers;
-ellipticFunctionScalings=Quiet[Solve[Total[ellipticFunctionScalings]==ellipticScalings,functionPowers],{Solve::svars}][[1]];
+ellipticFunctionScalings=Quiet[Solve[Total[ellipticFunctionScalings]==ellipticScalings,functionPowers],{Solve::svars}];
+If[ellipticFunctionScalings==={},Return[{}],ellipticFunctionScalings=ellipticFunctionScalings[[1]]];
 functionPowers=functionPowers/.ellipticFunctionScalings;
+as=Union[Cases[functionPowers,a[_],Infinity]];
+asEqs=Thread[minPowers<=functionPowers<=maxPowers];
+asEqs=Reduce[asEqs,as];
+asEqs=Switch[Head[asEqs],
+And,
+List@@asEqs,
+LessEqual,
+{asEqs},
+_,
+Print["a-reduction error"];Return[$Failed]];
+If[!AllTrue[asEqs,Length[#]===5&],Print["a-reduction error 2"];Return[$Failed]];
+(*iter=Table[{ii1,minPowers[[ii1[[1]]]],maxPowers[[ii1[[1]]]]},{ii1,as}];*)
+iter=Table[{asEqs[[ii1,3]],asEqs[[ii1,1]],asEqs[[ii1,5]]},{ii1,Length[asEqs]}];
+functionPowers=Table[functionPowers,Evaluate[Sequence@@iter]];
+functionPowers=Flatten[functionPowers,1];
+(*functionPowers=Select[functionPowers,And@@Thread[minPowers<=#<=maxPowers]&];*)
+ansatzF=Times@@(functions^#)&/@functionPowers;
 
 functionsLO=PFSeriesLO[functions,{x,#},Sequence@@DeleteCases[FilterRules[opt,Options[PFSeriesLO]]]]&/@singsAll;
-functionPoles=functionsLO . functionPowers//Expand;
 
-singPowers=Array[b,Length[singsAll]-1];
-singPoles=Table[Append[ReplacePart[ConstantArray[0,Length[singsAll]-1],ii1->1],-Exponent[singsAll[[ii1]],x]],{ii1,Length[singsAll]-1}];
-singPoles=singPoles singPowers//Total;
+ansatzFLOs=functionPowers . Transpose[functionsLO];
+Do[ansatzF[[ii1]]=ansatzF[[ii1]]singsAll[[ii2]]^(minPowers[[ii2]]-ansatzFLOs[[ii1,ii2]]);
+ansatzFLOs[[ii1,-1]]=ansatzFLOs[[ii1,-1]]-(minPowers[[ii2]]-ansatzFLOs[[ii1,ii2]])Exponent[singsAll[[ii2]],x];
+,{ii1,Length[ansatzF]},{ii2,Length[singsAll]-1}];
 
-totalPoles=functionPoles+singPoles;
+ansatzF=Table[ansatzF[[ii1]]PFpolyAnsatz[x,ansatzFLOs[[ii1,-1]]-minPowers[[-1]],a[ii1]],{ii1,Length[ansatzF]}];
 
-poleConstraints=Thread[totalPoles<=maxPoles];
-minConstraints=Thread[minPowers<=functionPowers];
-
-{poleConstraints,minConstraints}
+Return[{ansatzF,ansatzFLOs}];
 ];
 
 
