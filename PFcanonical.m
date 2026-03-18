@@ -2897,11 +2897,12 @@ PFSeriesLO[in_List,{x_,x0In_},opt:OptionsPattern[]]:=PFSeriesLO[#,{x,x0In},opt]&
 
 
 (* ::Input::Initialization:: *)
-PFSeriesLO[in_,{x_,x0In_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,singsAll,LOListAll,functions,rem,denfs,numfs,singPos,functionsLO,ratLO,tst,temp,numfsLOs,ii1,ii2,polyQ,poly,x0,numfsL,f,functionsLOQ,splitTermsQ},
+PFSeriesLO[in_,{x_,x0In_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,singsAll,LOListAll,functions,rem,denfs,numfs,singPos,functionsLO,ratLO,tst,temp,numfsLOs,ii1,ii2,polyQ,poly,x0,numfsL,f,functionsLOQ,splitTermsQ,fromSqrts,sqrts,sqrtsLO},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeriesLO];
 dervRls=OptionValue["DerivativeRules"];
 functionsLOQ=OptionValue["ReturnFunctionsLO"];
 splitTermsQ=OptionValue["Termwise"];
+fromSqrts=OptionValue["SquareRoots"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 LOListAll[[All,2]]=Map[Min,LOListAll[[All,2]],{2}];
 x0=x0In;
@@ -2940,7 +2941,7 @@ RowBox[{"Y", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
 ShowSpecialCharacters->False,
 ShowStringCharacters->True,
 NumberMarks->True],
-FullForm]\)|Y[_][_][__]|G[_][__],Infinity]];
+FullForm]\)|Y[_][_][__]|G[_][__]|sqrt[_][__],Infinity]];
 
 If[(x0===Infinity)||(poly===1/x),
 singPos=Position[singsAll,Infinity];
@@ -2964,6 +2965,19 @@ LOListAll[[All,2]]=0;
 ,
 LOListAll[[All,2]]=LOListAll[[All,2,singPos[[1,1]]]];
 ];
+sqrts=Cases[functions,sqrt[_][__]];
+sqrtsLO=(sqrts/.fromSqrts)[[All,1]];
+If[x0===Infinity,
+sqrtsLO=Exponent[sqrtsLO,x]/2;
+,
+If[singPos==={},
+sqrtsLO=ConstantArray[0,Length[sqrtsLO]];
+,
+sqrtsLO=If[#===singsAll[[singPos[[1,1]]]],1/2,0]&/@sqrtsLO;
+];
+];
+sqrtsLO=Thread[sqrts->sqrtsLO];
+LOListAll=Join[LOListAll,sqrtsLO];
 
 functionsLO=functions/.LOListAll;
 functionsLO=functionsLO/.{G[_][__]->0};
@@ -2979,7 +2993,7 @@ temp[[All,2]]=If[#!=0,#+1,#+2]&/@temp[[All,2]];
 tst=functionsLO;
 functionsLO=functionsLO/.temp;
 ,50];
-If[!AllTrue[functionsLO,Head[#]===Integer&],Print["error LO Head"]];
+If[!AllTrue[functionsLO,#\[Element]Reals&],Print["error LO Head"]];
 
 (*numfsL=Table[
 {numfs,denfs}=NumeratorDenominator[out[[ii1]]];*)
@@ -3665,7 +3679,7 @@ RowBox[{"Y", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
 ShowSpecialCharacters->False,
 ShowStringCharacters->True,
 NumberMarks->True],
-FullForm]\)|Y[_][_][__]|G[_][__],Infinity]],opt]
+FullForm]\)|Y[_][_][__]|G[_][__]|sqrt[_][__],Infinity]],opt]
 
 
 (* ::Input::Initialization:: *)
@@ -3747,15 +3761,17 @@ Options[PFFunctionAnsatz]:={"SquareRoots"->{},"LOInfo"->{{},{}},"DerivativeRules
 
 
 (* ::Input::Initialization:: *)
-PFFunctionAnsatz[functions_,ellipticScalings_,minPowers_,maxPoles_,x_,OptionsPattern[]]:=Module[{opt,singsAll,LOListAll,functionsLO,dervRls,ellipticFunctionScalings,functionPowers,ii1,as,iter,ansatzF,ansatzFLOs,ii2,maxPowers,a=Global`a,Gpos,asEqs,fromSqrts},
+PFFunctionAnsatz[functions_,ellipticScalings_,minPowers_,maxPoles_,x_,OptionsPattern[]]:=Module[{opt,singsAll,LOListAll,functionsLO,dervRls,ellipticFunctionScalings,functionPowers,ii1,as,iter,ansatzF,ansatzFLOs,ii2,maxPowers,a=Global`a,Gpos,asEqs,fromSqrts,sqrtpos},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFunctionAnsatz];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 dervRls=OptionValue["DerivativeRules"];
 fromSqrts=OptionValue["SquareRoots"];
 ellipticFunctionScalings=EllipticScaling[functions,dervRls,x];
 Gpos=Position[functions,G[_][__]][[All,1]];
+sqrtpos=Position[functions,sqrt[_][__]][[All,1]];
 maxPowers=ConstantArray[\[Infinity],Length[functions]];
 maxPowers[[Gpos]]=4;
+maxPowers[[sqrtpos]]=1;
 functionPowers=Array[a,Length[functions]];
 ellipticFunctionScalings=Transpose[ellipticFunctionScalings]functionPowers;
 ellipticFunctionScalings=Quiet[Solve[Total[ellipticFunctionScalings]==ellipticScalings,functionPowers],{Solve::svars}];
@@ -3775,20 +3791,20 @@ If[!AllTrue[asEqs,Length[#]===5&],Print["a-reduction error 2"];Return[$Failed]];
 (*iter=Table[{ii1,minPowers[[ii1[[1]]]],maxPowers[[ii1[[1]]]]},{ii1,as}];*)
 iter=Table[{asEqs[[ii1,3]],asEqs[[ii1,1]],asEqs[[ii1,5]]},{ii1,Length[asEqs]}];
 functionPowers=Table[functionPowers,Evaluate[Sequence@@iter]];
-functionPowers=Flatten[functionPowers,1];
+functionPowers=Flatten[functionPowers,Length[Dimensions[functionPowers]]-2];
 (*functionPowers=Select[functionPowers,And@@Thread[minPowers<=#<=maxPowers]&];*)
 ansatzF=Times@@(functions^#)&/@functionPowers;
 
 functionsLO=PFSeriesLO[functions,{x,#},Sequence@@DeleteCases[FilterRules[opt,Options[PFSeriesLO]]]]&/@singsAll;
 
 ansatzFLOs=functionPowers . Transpose[functionsLO];
-Do[ansatzF[[ii1]]=ansatzF[[ii1]]singsAll[[ii2]]^(minPowers[[ii2]]-ansatzFLOs[[ii1,ii2]]);
-ansatzFLOs[[ii1,-1]]=ansatzFLOs[[ii1,-1]]-(minPowers[[ii2]]-ansatzFLOs[[ii1,ii2]])Exponent[singsAll[[ii2]],x];
+Do[ansatzF[[ii1]]=ansatzF[[ii1]]singsAll[[ii2]]^Ceiling[maxPoles[[ii2]]-ansatzFLOs[[ii1,ii2]]];
+ansatzFLOs[[ii1,-1]]=ansatzFLOs[[ii1,-1]]-Ceiling[maxPoles[[ii2]]-ansatzFLOs[[ii1,ii2]]]Exponent[singsAll[[ii2]],x];
 ,{ii1,Length[ansatzF]},{ii2,Length[singsAll]-1}];
 
-ansatzF=Table[ansatzF[[ii1]]PFpolyAnsatz[x,ansatzFLOs[[ii1,-1]]-minPowers[[-1]],a[ii1]],{ii1,Length[ansatzF]}];
+ansatzF=Table[ansatzF[[ii1]]PFpolyAnsatz[x,Floor[ansatzFLOs[[ii1,-1]]-maxPoles[[-1]]],a[ii1]],{ii1,Length[ansatzF]}];
 
-Return[{ansatzF,ansatzFLOs}];
+ansatzF
 ];
 
 
