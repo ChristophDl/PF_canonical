@@ -646,7 +646,7 @@ sol
 PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.8 FindPrimitive*)
 
 
@@ -840,10 +840,13 @@ eqs={ansatzDerv,-ansatz denDerv,-denExtra den^2 inFac,-KAnsatz};
 eqs=eqs//Total;
 
 sola=PFSampleSolve[eqs,as,Join[ansatzEK,fromSqrts[[All,1]],{x}],"Samples"->sampleOrder,"Verbose"->2,"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("Samples"->_)|("Verbose"->_)("ExtraVariables"->_)]];
-If[sola===$Failed,MessagePrint[True,"Solver failed: ",ToString[inFac,InputForm]];Return[$Failed]];
+If[sola===$Failed,MessagePrint[True,"Solver failed: ",ToString[inFac,InputForm]];
+Return[$Failed]];
 If[sola==={},MessagePrint[verb>=0,"no solution: ",
 (*Global`tstout={in};*)
-ToString[inFac,InputForm]];Return[$Failed]];
+ToString[inFac,InputForm]];
+AppendTo[Global`tstout,{in,BFunctionsIn,$Failed,opt}];
+Return[$Failed]];
 sola=sola[[1]];
 res=ansatz/den;
 If[remQ,res={res,-KAnsatz/(denExtra den^2)}];
@@ -853,6 +856,7 @@ res=res/.{a[_][_]->0};
 (*res=res/.{a[_][_]->0}//Simplify;*)
 (*res=res/.{a[-1][_]->0}//Simplify;*)
 If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
+AppendTo[Global`tstout,{in,BFunctionsIn,res,opt}];
 res];
 
 
@@ -3752,26 +3756,29 @@ bs
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.16 PFFunctionAnsatz*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFFunctionAnsatz]:={"SquareRoots"->{},"LOInfo"->{{},{}},"DerivativeRules"->{}};
+Options[PFFunctionAnsatz]:={"SquareRoots"->{},"LOInfo"->{{},{}},"DerivativeRules"->{},"MaxPowers"->Automatic};
 
 
 (* ::Input::Initialization:: *)
-PFFunctionAnsatz[functions_,ellipticScalings_,minPowers_,maxPoles_,x_,OptionsPattern[]]:=Module[{opt,singsAll,LOListAll,functionsLO,dervRls,ellipticFunctionScalings,functionPowers,ii1,as,iter,ansatzF,ansatzFLOs,ii2,maxPowers,a=Global`a,Gpos,asEqs,fromSqrts,sqrtpos},
+PFFunctionAnsatz[functions_,ellipticScalings_,minPowers_,maxPoles_,x_,OptionsPattern[]]:=Module[{opt,singsAll,LOListAll,functionsLO,dervRls,ellipticFunctionScalings,functionPowers,ii1,as,iter,ansatzF,ansatzFLOs,ii2,maxPowers,Gpos,asEqs,fromSqrts,sqrtpos},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFunctionAnsatz];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 dervRls=OptionValue["DerivativeRules"];
 fromSqrts=OptionValue["SquareRoots"];
+maxPowers=OptionValue["MaxPowers"];
 ellipticFunctionScalings=EllipticScaling[functions,dervRls,x];
+If[maxPowers===Automatic,
 Gpos=Position[functions,G[_][__]][[All,1]];
 sqrtpos=Position[functions,sqrt[_][__]][[All,1]];
 maxPowers=ConstantArray[\[Infinity],Length[functions]];
 maxPowers[[Gpos]]=4;
 maxPowers[[sqrtpos]]=1;
+];
 functionPowers=Array[a,Length[functions]];
 ellipticFunctionScalings=Transpose[ellipticFunctionScalings]functionPowers;
 ellipticFunctionScalings=Quiet[Solve[Total[ellipticFunctionScalings]==ellipticScalings,functionPowers],{Solve::svars}];
