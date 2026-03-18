@@ -646,7 +646,7 @@ sol
 PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitive*)
 
 
@@ -3947,7 +3947,7 @@ TCan
 (*6.1 Combined functions*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*6.1.1 PFCanonicalize*)
 
 
@@ -3998,18 +3998,22 @@ rem=Cases[rem,Derivative[_][_][__]];
 psis=Cases[functions,psi[_][_][__]];
 Ys=Cases[functions,Y[_][_][__]];
 
-(*LOListYs=Ys/.Y->psi/.LOListAll;
+LOListYs=Ys/.Y->psi/.LOListAll;
 LOListYs=LOListYs[[All,All,-1]]+LOListYs[[All,All,-2]]-1;
 LOListYs[[All,-1]]=LOListYs[[All,-1]]+2;
-LOListYs=Thread[Ys->LOListYs];*)
+LOListYs=Thread[Ys->LOListYs];
+LOListAll=Union[LOListAll,LOListYs];
 
 (*Return[{singsAllN,singsAll,LOListAll,dervRls}];*)
 cM=Table[PFcMatrices[x,singsAllN[[ii1]],"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"ReturnNewLO"->True,Sequence@@DeleteCases[FilterRules[opt,Options[PFcMatrices]],("DerivativeRules"->_)|("LOInfo"->_)|("ReturnNewLO"->_)]],{ii1,Length[singsAllN]}];
-(*LOListAlltst=LOListAll;
+LOListAlltst=LOListAll;
+LOListAlltst[[All,2]]=Map[Min,LOListAlltst[[All,2]],{2}];
+LOListAlltst=LOListAlltst//Union;
 LOListAll=Join[psis,Ys];
 LOListAll=Thread[LOListAll->Transpose[(LOListAll/.#)&/@cM]];
-LOListAlltst=(LOListAlltst[[All,1]]/.LOListAll)=!=Map[Min,LOListAlltst[[All,2]],{2}];
-If[LOListAlltst,Print["Warning: LOcM is not LOMin"]];*)
+LOListAll=LOListAll//Union;
+(*LOListAlltst=(LOListAlltst[[All,1]]/.LOListAll)=!=Map[Min,LOListAlltst[[All,2]],{2}];*)
+If[LOListAll=!=LOListAlltst,Print["Warning: LOcM is not LOMin: ",{LOListAll,LOListAlltst}]];
 Do[PFSeriesStorage[psis[[ii1,0]],{x,singsAllN[[ii2]]}]=psis[[ii1,0]]/.cM[[ii2]],{ii1,Length[psis]},{ii2,Length[singsAll]}];
 
 BFunctions=BFunctionsFromPF[x,{singsAll,LOListAll},"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[BFunctionsFromPF]]];
