@@ -2655,7 +2655,7 @@ out
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.8 PFPolyFrobeniusSolve*)
 
 
@@ -2665,7 +2665,7 @@ logFactorRl={a_RootSum:>a,Log[a_]:>(templog=PFFactorList[a];Sum[templog[[ii1,2]]
 
 (* ::Input::Initialization:: *)
 Options[PFPolyFrobeniusSolve]:=DeleteDuplicates[Join[{"bsNormalized"->False,"Verbose"->1,"NrOfSolutions"->All,"ReturnIndicials"->False}]];
-PFPolyFrobeniusSolve[bsIn_,{x_,polyIn_,orderIn_},OptionsPattern[]]:=Module[{opt,verb,n,bs,order,poly,f,a,b,y,toInfPF,dd,ansatzR,rr,rs,r,I0,orderShift,ansatz,eqs,eqsN,asol,out,bsNormQ,bs0,bsExp,bsReduced,v2,as,den,c0,sNr,logs,rsQ,rsv2,tst,ii1,ii2,rootSums,rootSumsTst,polySings,logtst,temp},
+PFPolyFrobeniusSolve[bsIn_,{x_,polyIn_,orderIn_},OptionsPattern[]]:=Module[{opt,verb,n,bs,order,poly,f,a,b,y,toInfPF,dd,ansatzR,rr,rs,r,I0,orderShift,ansatz,eqs,eqsN,asol,out,bsNormQ,bs0,bsExp,bsReduced,v2,as,den,c0,sNr,logs,rsQ,rsv2,tst,ii1,ii2,rootSums,rootSumsTst,polySings,logtst,temp,rS},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFPolyFrobeniusSolve];
 verb=OptionValue["Verbose"];
 sNr=OptionValue["NrOfSolutions"];
@@ -2774,16 +2774,20 @@ v2=Integrate[v2,x];
 (*v2=v2//Normal;
 v2=v2//TrigToExp;*)
 v2=v2/.logFactorRl;
+v2=v2/.{RootSum[a_,Function[b_]]:>rS[a,b]}
+//.{a_. rS[b_,c_]+d_. rS[b_,e_]:>rS[b,FullSimplify[a c+d e]]}
+/.{rS[a_,b_]:>RootSum[a,Function[b]]};
+
 (*rootSums=Union[Cases[{v2},RootSum[_,_],Infinity]];
 logs=Complement[Union[Cases[{v2},Log[_]|ArcTanh[_]|ArcTan[_],Infinity]],{Log[poly]},
 Union[Cases[{rootSums},Log[_],Infinity]]];
 rootSumsTst=Table[FreeQ[rootSums[[ii1]],Log[x-#1],Infinity],{ii1,Length[rootSums]}];
 rootSums=Pick[rootSums,rootSumsTst];
 logs=Join[logs,rootSums];*)
-polySings=Solve[poly==0,x][[All,1,2]];
-logs=Complement[Union[Cases[{v2},Log[_]|ArcTanh[_]|ArcTan[_],Infinity]],{Log[poly]}];
-logtst=Table[temp=Union[Cases[TrigToExp[Normal[logs[[ii1]]]]/.logFactorRl,Log[_],Infinity]];
-temp=Solve[#[[1]]==0,x][[All,1,2]]&/@temp//Flatten;
+polySings=Solve[poly==0,x][[All,1,2]]//Factor;
+logs=Complement[Union[Cases[{v2},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]],{Log[poly],Log[x-#1]}];
+logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
+temp=Solve[#[[1]]==0,x][[All,1,2]]&/@temp//Flatten//Factor;
 Intersection[temp,polySings]==={}
 ,{ii1,Length[logs]}];
 logs=Pick[logs,logtst];
@@ -2795,26 +2799,31 @@ tst=Table[tst[[ii1]]+a poly^(rsv2[[ii1]]+orderShift+1),{ii1,Length[v2]}];
 v2=Integrate[tst,x];
 (*v2=v2//Normal//TrigToExp;*)
 v2=v2/.logFactorRl;
+v2=v2/.{RootSum[a_,Function[b_]]:>rS[a,b]}
+//.{a_. rS[b_,c_]+d_. rS[b_,e_]:>rS[b,FullSimplify[a c+d e]]}
+/.{rS[a_,b_]:>RootSum[a,Function[b]]};
 (*rootSums=Union[Cases[{v2},RootSum[_,_],Infinity]];
 logs=Complement[Union[Cases[{v2},Log[_]|ArcTanh[_]|ArcTan[_],Infinity]],{Log[poly]},
 Union[Cases[{rootSums},Log[_],Infinity]]];
 rootSumsTst=Table[FreeQ[rootSums[[ii1]],Log[x-#1],Infinity],{ii1,Length[rootSums]}];
 rootSums=Pick[rootSums,rootSumsTst];
 logs=Join[logs,rootSums];*)
-polySings=Solve[poly==0,x][[All,1,2]];
-logs=Complement[Union[Cases[{v2},Log[_]|ArcTanh[_]|ArcTan[_],Infinity]],{Log[poly]}];
-logtst=Table[temp=Union[Cases[TrigToExp[Normal[logs[[ii1]]]]/.logFactorRl,Log[_],Infinity]];
-temp=Solve[#[[1]]==0,x][[All,1,2]]&/@temp//Flatten;
+polySings=Solve[poly==0,x][[All,1,2]]//Factor;
+logs=Complement[Union[Cases[{v2},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]],{Log[poly],Log[x-#1]}];
+logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
+temp=Solve[#[[1]]==0,x][[All,1,2]]&/@temp//Flatten//Factor;
 Intersection[temp,polySings]==={}
 ,{ii1,Length[logs]}];
 logs=Pick[logs,logtst];
 (*logs=Select[logs,(Intersection[Solve[#[[1]]==0,x][[All,1,2]],polySings]==={})&];*)
 asol=Table[Coefficient[v2,logs[[ii1]],ii2],{ii1,Length[logs]},{ii2,Max[Flatten[Exponent[v2,logs[[ii1]]]]]}];
+asol=Union[Flatten[asol]];
+If[asol==={},Print["error log-asol 1: ",logs]];
 asol=Solve[asol==0,a];
 If[asol=!={},
 v2=v2/.asol[[1]];
 ,
-Print["error log-asol: ",logs];
+Print["error log-asol 2: ",logs];
 v2=v2/.{a->0};
 ];
 ];
@@ -3947,7 +3956,7 @@ TCan
 (*6.1 Combined functions*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*6.1.1 PFCanonicalize*)
 
 
