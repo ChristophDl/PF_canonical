@@ -865,7 +865,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitiveNew*)
 
 
@@ -3988,23 +3988,24 @@ bs
 
 
 (* ::Input::Initialization:: *)
-Options[PFFunctionAnsatz]:={"SquareRoots"->{},"LOInfo"->{{},{}},"DerivativeRules"->{},"MaxPowers"->Automatic,"ListOutput"->False,"Unknowns"->Global`a};
+Options[PFFunctionAnsatz]:={"SquareRoots"->{},"LOInfo"->{{},{}},"DerivativeRules"->{},"MaxPowers"->10,"ListOutput"->False,"Unknowns"->Global`a};
 
 
 (* ::Input::Initialization:: *)
-PFFunctionAnsatz[functions_,ellipticScalings_,minPowers_,maxPoles_,x_,OptionsPattern[]]:=Module[{opt,singsAll,LOListAll,functionsLO,dervRls,ellipticFunctionScalings,functionPowers,ii1,as,iter,ansatzF,ansatzFLOs,ii2,maxPowers,Gpos,asEqs,fromSqrts,sqrtpos,listQ,asEqsEqual,a},
+PFFunctionAnsatz[functions_,ellipticScalings_,minPowers_,maxPoles_,x_,OptionsPattern[]]:=Module[{opt,singsAll,LOListAll,functionsLO,dervRls,ellipticFunctionScalings,functionPowers,ii1,as,iter,ansatzF,ansatzFLOs,ii2,maxPowers,Gpos,asEqs,fromSqrts,sqrtpos,listQ,a,aPowers,maxPowersIn},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFunctionAnsatz];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 dervRls=OptionValue["DerivativeRules"];
 fromSqrts=OptionValue["SquareRoots"];
-maxPowers=OptionValue["MaxPowers"];
+maxPowers=maxPowersIn=OptionValue["MaxPowers"];
 listQ=OptionValue["ListOutput"];
 a=OptionValue["Unknowns"];
 ellipticFunctionScalings=EllipticScaling[functions,dervRls,x];
-If[maxPowers===Automatic,
+If[Head[maxPowers]=!=List,
 Gpos=Position[functions,G[_][__]][[All,1]];
 sqrtpos=Position[functions,sqrt[_][__]][[All,1]];
-maxPowers=ConstantArray[\[Infinity],Length[functions]];
+(*maxPowers=ConstantArray[\[Infinity],Length[functions]];*)
+maxPowers=ConstantArray[maxPowers,Length[functions]];
 maxPowers[[Gpos]]=4;
 maxPowers[[sqrtpos]]=1;
 ];
@@ -4016,30 +4017,20 @@ functionPowers=functionPowers/.ellipticFunctionScalings;
 Label["removing equal"];
 as=Union[Cases[functionPowers,a[_],Infinity]];
 If[as==={},functionPowers={functionPowers};Goto["as done"]];
-asEqs=Thread[minPowers<=functionPowers<=maxPowers];Print[asEqs];
-asEqs=Reduce[asEqs,as];Print[asEqs];
-If[asEqs===False,Print["no ansatz available"];
-Return[If[listQ,{},0]]];
-asEqs=Switch[Head[asEqs],
-And,
-List@@asEqs,
-LessEqual|Inequality|Equal,
-{asEqs},
-_,
-Print["a-reduction error"];Return[$Failed]];
-asEqsEqual=Select[asEqs,Head[#]===Equal&];
-If[asEqsEqual=!={},
-asEqsEqual=Quiet[Solve[asEqsEqual,as],{Solve::svars}][[1]];
-functionPowers=functionPowers/.asEqsEqual;
-Goto["removing equal"];
-];
+asEqs=Thread[minPowers<=functionPowers<=maxPowers];
 
-If[!AllTrue[asEqs,Length[#]===5&],Print["a-reduction error 2"];Return[$Failed]];
-(*iter=Table[{ii1,minPowers[[ii1[[1]]]],maxPowers[[ii1[[1]]]]},{ii1,as}];*)
-iter=Table[{asEqs[[ii1,3]],asEqs[[ii1,1]],asEqs[[ii1,5]]},{ii1,Length[asEqs]}];
-functionPowers=Table[functionPowers,Evaluate[Sequence@@iter]];
-functionPowers=Flatten[functionPowers,Length[Dimensions[functionPowers]]-2];
+iter=Table[{ii1,minPowers[[ii1[[1]]]],maxPowers[[ii1[[1]]]]},{ii1,as}];
+(*iter=Table[{asEqs[[ii1,3]],asEqs[[ii1,1]],asEqs[[ii1,5]]},{ii1,Length[asEqs]}];*)
+aPowers=Table[as,Evaluate[Sequence@@iter]];
+aPowers=Flatten[aPowers,Length[Dimensions[aPowers]]-2];
+asEqs=(asEqs/.Thread[as->#])&/@aPowers;
+asEqs=Position[And@@@asEqs,True][[All,1]];
+aPowers=aPowers[[asEqs]];
+functionPowers=(functionPowers/.Thread[as->#])&/@aPowers;
 (*functionPowers=Select[functionPowers,And@@Thread[minPowers<=#<=maxPowers]&];*)
+If[Max[Flatten[functionPowers]]>=Max[maxPowersIn],
+Print["Warning: edge of ansatz-set reached, probably not finite"];
+];
 Label["as done"];
 ansatzF=Times@@(functions^#)&/@functionPowers;
 If[functions==={},
