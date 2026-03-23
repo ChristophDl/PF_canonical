@@ -865,7 +865,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitiveNew*)
 
 
@@ -2699,7 +2699,7 @@ If[skipQ,sqrtsFac=False];
 
 (* ::Input::Initialization:: *)
 Options[PFFrobeniusSolve]:=DeleteDuplicates[Join[{},Options[PFPolyFrobeniusSolve]]];
-PFFrobeniusSolve[bsIn_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,j,den,bsCoeffs,Icoeff,I0,r,rr,rs,order,As,out,rtemp,outL,bs0,bsReduced,v2,orderShift,bsNormQ,verb,f,y,toInfPF,x0,sNr,rsQ,rsv2},
+PFFrobeniusSolve[bsIn_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,ii1,n,s,k,a,b,bs,j,den,bsCoeffs,Icoeff,I0,r,rr,rs,order,As,out,rtemp,outL,bs0,bsReduced,v2,orderShift,bsNormQ,verb,f,y,toInfPF,x0,sNr,rsQ,rsv2,lcm},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFrobeniusSolve];
 If[MemberQ[{x0In},x,Infinity],Return[PFPolyFrobeniusSolve[bsIn,{x,x0In,orderIn},Sequence@@FilterRules[opt,Options[PFPolyFrobeniusSolve]]]]];
 verb=OptionValue["Verbose"];
@@ -2709,7 +2709,8 @@ If[(sNr<1)&&(!rsQ),Return[{}]];
 n=Length[bsIn]-1;
 If[n<1,Return[bsIn]];
 bs=bsIn;
-order=orderIn//Ceiling;
+order=orderIn;
+(*order=order//Ceiling;*)
 (*x0=x0In//Factor//Expand//Simplify;*)
 x0=x0In;
 bsNormQ=OptionValue["bsNormalized"];
@@ -2757,31 +2758,32 @@ orderShift=order;
 ,
 orderShift=order-rs[[1]];
 ];
-orderShift=orderShift//Ceiling;
+orderShift=orderShift//Floor;
 
 If[orderShift<0,
+lcm=LCM@@Denominator[rs];
 If[rsQ,
 Return[{\!\(\*
 TagBox[
 StyleBox[
 RowBox[{"SeriesData", "[", 
 RowBox[{"x", ",", "x0In", ",", 
-RowBox[{"List", "[", "]"}], ",", "#", ",", "#", ",", "1"}], "]"}],
+RowBox[{"List", "[", "]"}], ",", "#", ",", "#", ",", "lcm"}], "]"}],
 ShowSpecialCharacters->False,
 ShowStringCharacters->True,
 NumberMarks->True],
-FullForm]\)&/@rs,rs}]
+FullForm]\)&/@(rs lcm),rs}]
 ,
 Return[\!\(\*
 TagBox[
 StyleBox[
 RowBox[{"SeriesData", "[", 
 RowBox[{"x", ",", "x0In", ",", 
-RowBox[{"List", "[", "]"}], ",", "#", ",", "#", ",", "1"}], "]"}],
+RowBox[{"List", "[", "]"}], ",", "#", ",", "#", ",", "lcm"}], "]"}],
 ShowSpecialCharacters->False,
 ShowStringCharacters->True,
 NumberMarks->True],
-FullForm]\)&/@rs]
+FullForm]\)&/@(rs lcm)]
 ]
 ];
 r=rs[[-1]];
@@ -2794,15 +2796,10 @@ Do[As=Append[As,
 ];
 ,{s,1,orderShift}];
 (*As=As//Factor;*)
-(*out=Table[As[[k+1]](x-x0)^k,{k,0,orderShift}];
-out= Series[out,{x,x0,orderShift}];*)
+
 out=Table[As[[k+1]],{k,0,orderShift}];
-
-(*out=SeriesData[x,x0,out,0,orderShift+1,1];
-out=(x-x0)^r out;*)
-
-out=SeriesData[x,0,out,0,orderShift+1,1];
-out=x^r out;
+out=out . Table[x^(r+k),{k,0,orderShift}];
+out=Series[out,{x,0,Ceiling[orderShift+r]}];
 
 If[Length[rs]>1,
 If[verb>1,Print["Remaining DE order: ",Length[rs]-1]];
@@ -2829,7 +2826,7 @@ out
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.8 PFPolyFrobeniusSolve*)
 
 
@@ -2848,7 +2845,8 @@ If[(sNr<1)&&(!rsQ),Return[{}]];
 n=Length[bsIn]-1;
 If[n<1,Return[bsIn]];
 bs=bsIn//Normal;
-order=orderIn//Ceiling;
+order=orderIn;
+(*order=order//Ceiling;*)
 poly=polyIn;
 bsNormQ=OptionValue["bsNormalized"];
 
@@ -2902,7 +2900,7 @@ orderShift=order;
 ,
 orderShift=order-rs[[1]];
 ];
-orderShift=orderShift//Ceiling;
+orderShift=orderShift//Floor;
 If[orderShift<0,
 If[rsQ,
 Return[{ConstantArray[0,Length[rs]],rs}]
