@@ -1141,7 +1141,7 @@ out
 
 
 (* ::Input::Initialization:: *)
-FindPrimitiveNewDE[in_,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,inFac,ansatzEK,num,den,t,expPsi,expY,order,sampleOrder,ansatzF,ansatz,BFunctions,KAnsatz,as,asm1,eqs,dervRls,dervRlsGRestr,sola,res,ansatzDerv,scaleRlx,fromSqrts,sqrtDervRl,verb,tstSqrts,sqrtExtra,sqrtRedRl,remQ,extraVars,GsIn,a,asn,asn2,asn3,iter,qdervExtra,tst,singsAll,LOListAll,polesIn,polesInB,minPowers,functions,jv,AM,ii1,ii2,jLO,AMLO,newScale,infScale,ii3},
+FindPrimitiveNewDE[in_,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,inFac,ansatzEK,num,den,t,expPsi,expY,order,sampleOrder,ansatzF,ansatz,BFunctions,KAnsatz,as,asm1,eqs,dervRls,dervRlsGRestr,sola,res,ansatzDerv,scaleRlx,fromSqrts,sqrtDervRl,verb,tstSqrts,sqrtExtra,sqrtRedRl,remQ,extraVars,GsIn,a,asn,asn2,asn3,iter,qdervExtra,tst,singsAll,LOListAll,polesIn,polesInB,minPowers,functions,jv,AM,ii1,ii2,jLO,AMLO,newScale,infScale,ii3,singsAllN,iis,solaOld,Tnorm,TnormInv,poly,sola0,as0,sola0prev},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindPrimitiveNewDE];
 inFac=in//Factor;
 BFunctions=Flatten[{BFunctionsIn}];
@@ -1153,6 +1153,7 @@ ansatzEK=OptionValue["Functions"];
 verb=OptionValue["Verbose"];
 extraVars=OptionValue["ExtraVariables"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
+singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;
 (*extraVars=Union[extraVars,DeleteCases[Variables[{tst,BFunctions}],x|psi[_][_][__]|G[_][__]|HoldPattern[Derivative[_][_][__]]]];*)
 extraVars=Union[extraVars,Complement[Variables[{inFac,BFunctions}],{x},ansatzEK,fromSqrts[[All,1]]]];
 
@@ -1211,13 +1212,15 @@ qdervExtra=PolynomialLCM@@Denominator[qdervExtra[[All,2]]];
 qdervExtra=Times@@Power@@@Select[PFFactorList[qdervExtra],MemberQ[#,psi[_][_][__],Infinity]&];
 If[MemberQ[{den},psi[_][_][__],Infinity]&&(qdervExtra=!=1),
 den=den qdervExtra];
-(*den=PFFactorList[den];
-den[[All,2]]=den[[All,2]]-1;
-den=Times@@Power@@@den;*)
 
 minPowers=(-Exponent[den,#])&/@ansatzEK;
-minPowers=If[Negative[#],#+1,#]&/@minPowers;
+den=PFFactorList[den];
+den[[All,2]]=den[[All,2]]-1;
+den=Times@@Power@@@den;
 functions=Join[ansatzEK,fromSqrts[[All,1]]];
+den=den/.Thread[functions->1];
+
+minPowers=If[Negative[#],#+1,#]&/@minPowers;
 minPowers=Join[minPowers,ConstantArray[1,Length[fromSqrts]]];
 polesIn=Join[polesIn[[1;;-2]]+1,{polesIn[[-1]]-1}];
 (*Print[{ansatzF,{expPsi,expY},minPowers,polesIn,FilterRules[opt,Options[PFFunctionAnsatz]]}];*)
@@ -1225,44 +1228,66 @@ ansatzF=PFFunctionAnsatz[functions,{expPsi,expY},minPowers,polesIn,x,
 "ListOutput"->True,"Unknowns"->a,
 Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
 ansatzF=Select[ansatzF,!PossibleZeroQ[#[[2]]]&];
-ansatz=ansatzF[[All,2]];
+(*ansatz=ansatzF[[All,2]];*)
 ansatzF=ansatzF[[All,1]];
-check=True;
-Label["again"];
+ansatz=ansatzF/.Thread[functions->1];
+ansatzF=ansatzF/(ansatz den);
 If[ansatzF==={},ansatz={};
 ,
 as=Array[a[#][x]&,Length[ansatzF]];
 eqs=(D[as . ansatzF,x]/.dervRls)-inFac;
 eqs=PFCollectFunctions[eqs,"ListOutput"->True]/.Thread[functions->1];
-sola=Quiet[Solve[eqs==0,Join[D[as,x]]],{Solve::svars}];
-If[sola==={},Print["error 1"]];
-sola=sola[[1]];
+sola=Collect[Solve[eqs==0,D[as,x]],a[_][_],Factor];
+If[sola==={},Print["error 1"],sola=sola[[1]]];
 If[sola[[All,1]]=!=D[as,x],Print["error 2"]];
 {jv,AM}=CoefficientArrays[sola[[All,2]],as]//Normal//Factor;
-newScale=Table[
-jLO=PFSeriesLO[jv,{x,singsAll[[ii1]]}];
-AMLO=PFSeriesLO[AM,{x,singsAll[[ii1]]}];
-Do[AMLO[[ii2,ii2]]=\[Infinity],{ii2,Length[AMLO]}];
-newScale=Min/@Transpose[AMLO-jLO];
-newScale
-,{ii1,Length[singsAll]}];
-infScale=newScale[[-1]];
-newScale=-newScale[[1;;-2]]//Transpose;
-If[check=!=False,check=False;
-Do[ansatzF[[ii2]]=ansatzF[[ii2]] singsAll[[ii3]]^newScale[[ii2,ii3]];
-infScale[[ii2]]=infScale[[ii2]]-newScale[[ii2,ii3]]Exponent[singsAll[[ii3]],x];
-,{ii2,Length[ansatzF]},{ii3,Length[singsAll]-1}];
-ansatz=Table[PFpolyAnsatz[x,infScale[[ii2]],a[ii2]],{ii2,Length[ansatzF]}];
-Goto["again"]];
+
+Do[TnormInv=IdentityMatrix[Length[AM]];
+iis=singsAllN[[ii1]];
+poly=singsAll[[ii1]];
+sola0prev={};
+If[poly===\[Infinity],poly=1/x];
+ansatz=Table[PFpolyAnsatz[poly,5,a[ii2]],{ii2,Length[ansatzF]}];
+as=SortBy[Union[Cases[ansatz,a[_][_],Infinity]],-#[[1]]&];
+as0=Cases[as,a[_][0]];
+Do[
+eqs=D[ansatz,x]-AM . ansatz-jv;
+eqs=If[MemberQ[{iis},x,Infinity],
+PFApartSeries[eqs,x->iis],
+Normal[Series[eqs,x->iis]]];
+sola=Quiet[Solve[eqs==0,as],{Solve::svars}];
+If[sola==={},Print["error 3"]];
+sola=sola[[1]];
+sola0=Select[sola,#[[2]]===0&][[All,1,0,1]];
+If[sola0==={},
+sola=Complement[as0,Union[Cases[List@@@sola,a[_][_],Infinity]]][[All,0,1]];
+sola=Complement[sola,sola0prev];
+If[sola==={},
+Break[],
+ansatz[[sola]]=ansatz[[sola]] poly^-1;
+TnormInv[[sola]]=TnormInv[[sola]]poly^-1;
 ];
-Return[{sola,ansatz,ansatzF,newScale}];
+,
+ansatz[[sola0]]=ansatz[[sola0]] poly;
+TnormInv[[sola0]]=TnormInv[[sola0]]poly;
+sola0prev=Union[sola0prev,sola0];
+];
+,20];
+Tnorm=TnormInv//Inverse;
+AM=TnormInv . (AM . Tnorm-D[Tnorm,x]);
+jv=TnormInv . jv;
+ansatzF=TnormInv . ansatzF;
+,{ii1,Length[singsAllN]-1}];
+];
+Return[{eqs,ansatzF}];
 
 (*ansatz=Table[(PFpolyAnsatz[x,order,a]/.{a->a[ii1]}),{ii1,Length[ansatzF]}];*)
 ansatzDerv=D[ansatzF,x]/.dervRls;
 ansatzDerv=If[Head[#]===Plus,List@@#,{#}]&/@ansatzDerv;
 (*ansatzDerv=ansatzDerv//Factor;*)
 
-den=PolynomialLCM[den,Sequence@@Denominator[Join[Flatten[ansatzDerv],BFunctions]]];
+(*den=PolynomialLCM[den,Sequence@@Denominator[Join[Flatten[ansatzDerv],BFunctions]]];*)
+den=PolynomialLCM@@Denominator[Join[Flatten[ansatzDerv],BFunctions]];
 
 ansatzDerv=ansatzDerv den;
 ansatzDerv=Total/@ansatzDerv;
