@@ -1102,7 +1102,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitiveNewDE (BFunctions based on PFSeriesLO, DEs for the derivative Ansatz)*)
 
 
@@ -3184,14 +3184,40 @@ fromSqrts=OptionValue["SquareRoots"];
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
 singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;
 
-inExps=Table[PFSeries[inFac,{x,p,If[p===\[Infinity],0,-2]},
+inExps=Table[PFSeries[inFac,{x,p,If[p=!=\[Infinity],0,2]},
 "DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll}],{p,singsAllN}]//Simplify;
 
 Return[inExps];
 
 addITotal=0;
 
+{scaleRlPsi,scaleRlY}=EllipticScaling[ansatzEK,dervRls,x];
+scaleRlPsi=Thread[ansatzEK->(t^scaleRlPsi ansatzEK)];
+scaleRlY=Thread[ansatzEK->(t^scaleRlY ansatzEK)];
+expPsi=Exponent[num/.scaleRlPsi,t];
+expPsi=expPsi-Exponent[den/.scaleRlPsi,t];
+expY=Exponent[num/.scaleRlY,t];
+expY=expY-Exponent[den/.scaleRlY,t];
 
+BFunctions=DeleteCases[ansatzEK,\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
+TagBox[
+RowBox[{"(", "__", ")"}],
+Derivative],
+MultilineFunction->None]\)[__]|\!\(\*SuperscriptBox[\(\(Y[_]\)[_]\), 
+TagBox[
+RowBox[{"(", "__", ")"}],
+Derivative],
+MultilineFunction->None]\)[__]];
+minPowers=(-Exponent[den,#])&/@BFunctions;
+BFunctions=Join[BFunctions,fromSqrts[[All,1]]];
+minPowers=Join[minPowers,ConstantArray[1,Length[fromSqrts]]];
+polesIn=PFSeriesLO[inFac,{x,#},Sequence@@FilterRules[opt,Options[PFSeriesLO]]]&/@singsAll;
+polesInB=Min[Max[#,-1],0]&/@polesIn;
+polesInB[[-1]]=Max[polesInB[[-1]],1];
+KAnsatz=PFFunctionAnsatz[BFunctions,{expPsi,expY},minPowers,polesInB,x,
+"ListOutput"->True,"Unknowns"->a,
+Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
+BFunctions=Times@@@KAnsatz/.{a->a[-1]};
 
 newGDerv=newGDerv/sqrtsFac-G[0][x] (D[sqrtsFac,x]/.sqrtDervRl)/sqrtsFac;
 addITotal=sqrtsFac G[0][x]+addITotal;
@@ -4297,6 +4323,7 @@ GtempExp=GtempExp//Normal//TrigToExp;
 c0=PFApartSeries[GtempExp-PFApartSeries[GtempExp,{x,poly,-1}],{x,poly,0}]/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0,x->0};
 GtempExp=GtempExp-c0+Gconst;
 GtempExp=PFApartSeries[GtempExp,{x,poly,Gtemp[[2]]}];
+,
 If[(!PossibleZeroQ[Normal[GtempExp]])&&(Gtemp[[2]]>=0),
 GtempExp=GtempExp-(SeriesCoefficient[GtempExp,{x,x0,0}]/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0,x->0});
 ];
@@ -4338,7 +4365,7 @@ out
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.14 PFCollectFunctions & PFCoefficientRules*)
 
 
@@ -4392,10 +4419,11 @@ functions=functionsIn;
 functions=Union[Flatten[{functions}]];
 out=in//Normal//Factor;
 {num,den}=NumeratorDenominator[out];
-num=Collect[num,functions,Factor];
+(*num=Collect[num,functions,Factor];
 num=If[FreeQ[{num},Alternatives@@functions,Infinity]||(Head[num]=!=Plus),{num},List@@num];
 out=num/den;
-(*out=Factor[MonomialList[Numerator[out],functions]/Denominator[out]];*)
+out=out//Factor;*)
+out=Factor[MonomialList[Numerator[out],functions]/Denominator[out]];
 If[!listQ,out=Total[out]];
 out
 ];
