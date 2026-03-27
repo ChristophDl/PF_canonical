@@ -1198,6 +1198,7 @@ KAnsatz=PFFunctionAnsatz[BFunctions,{expPsi,expY},minPowers,polesInB,x,
 "ListOutput"->True,"Unknowns"->a,
 Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
 BFunctions=Times@@@KAnsatz/.{a->a[-1]};
+asm1=Cases[{KAnsatz},a[_][_][_],Infinity]//Union;
 
 (*denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]]];*)
 qdervExtra=Select[dervRls,MatchQ[#[[1]],\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
@@ -1227,9 +1228,7 @@ polesIn=Join[polesIn[[1;;-2]]+1,{polesIn[[-1]]-1}];
 ansatzF=PFFunctionAnsatz[functions,{expPsi,expY},minPowers,polesIn,x,
 "ListOutput"->True,"Unknowns"->a,
 Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
-Print[ansatzF];
-ansatzF=Select[ansatzF,!PossibleZeroQ[#[[2]]]&];
-Print[ansatzF];
+(*ansatzF=Select[ansatzF,!PossibleZeroQ[#[[2]]]&];*)
 (*ansatz=ansatzF[[All,2]];*)
 ansatzF=ansatzF[[All,1]];
 ansatz=ansatzF/.Thread[functions->1];
@@ -1239,31 +1238,34 @@ If[ansatzF==={},ansatz={};
 ,
 sola0={};
 asv=Array[a[#][x]&,Length[ansatzF]];
-eqs=(D[asv . ansatzF,x]/.dervRls)-inFac;
+eqs=(D[asv . ansatzF,x]/.dervRls)-inFac-Total[BFunctions];
 eqs=PFCollectFunctions[eqs,"ListOutput"->True]/.Thread[functions->1];
 eqs=Thread[eqs==0];
 Do[
 as=Union[Cases[asv,a[_][_],Infinity]];
-sola=Collect[Quiet[Solve[eqs,DeleteCases[Join[as,D[as,x]],0]],{Solve::svars}],a[_][_],Factor];
+sola=Collect[Quiet[Solve[eqs,DeleteCases[Join[asm1,as,D[as,x]],0]],{Solve::svars}],a[_][_],Factor];
 If[sola==={},Print["error 1"],sola=sola[[1]]];
 sola0=Select[sola,MatchQ[#[[1]],a[_][_]]&&FreeQ[{#[[2]]},a[_][_]|a[_]'[_],Infinity]&];
+solab=Select[sola,MatchQ[#[[1]],a[-1][_][_]]&];
+If[solab=!={},Print[solab]];
 sola1=Select[sola,MatchQ[#[[1]],a[_]'[_]]&&FreeQ[sola0[[All,1]],Integrate[#[[1]],x]]&];
 sola1=Select[sola1,(Complement[Union[Cases[{#[[2]]},a[_][_]|a[_]'[_],Infinity]],{Integrate[#[[1]],x]}]==={})&];
 sola1=DSolve[Equal@@#,Integrate[#[[1]],x],x]&/@sola1;
 sola1=sola1//FullSimplify//Factor//Flatten;
 Do[sola1[[ii2]]=sola1[[ii2]]/.{C[1]->a[-sola1[[ii2,1,0,1]]][0]},{ii2,Length[sola1]}];
-sola0=Union[sola0,sola1];
+(*sola0=Union[sola0,sola1,solab];*)
+sola0=Union[sola0,solab];
 If[sola0==={},Break[]];
 (*If[MemberQ[sola0[[All,2]],(a[_]^\[Prime])[x],Infinity],Print["error 0"]];*)
 asv=asv/.sola0;
 sola0=Join[sola0,D[sola0,x]]//Factor;
 eqs=Equal@@@sola/.sola0;
+BFunctions=BFunctions/.solab;
 ,2Length[ansatzF]];
 
 {asv,sola}={asv,sola}/.{a[_][0]->0};
-as=DeleteCases[as,a[_][0]];
-sola=DeleteCases[sola,0->_];
-
+as=DeleteCases[as,a[_][0]|a[-1][_][_]];
+sola=DeleteCases[sola,(0->_)|(a[-1][_][_]->_)];
 If[sola[[All,1]]=!=D[as,x],Print["error 2"]];
 undetPos=Position[MatchQ[#,a[_][_]]&/@asv,True][[All,1]];
 detPos=Complement[Range[Length[asv]],undetPos];
