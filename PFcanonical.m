@@ -283,7 +283,7 @@ logFactorRl"
 
 (* ::Input::Initialization:: *)
 PFFunctionAnsatz::usage="\
-PFFunctionAnsatz[functions,ellipticScalings,minPowers,maxPoles] returns an ansatz in the functions that has the required scaling and at most the poles given in \"maxPoles\"."
+PFFunctionAnsatz[functions,ellipticScalings,minPowers,maxPoles,x] returns an ansatz in the functions that has the required scaling and at most the poles given in \"maxPoles\"."
 
 
 (* ::Input::Initialization:: *)
@@ -3170,7 +3170,7 @@ If[skipQ,sqrtsFac=False];
 
 (* ::Input::Initialization:: *)
 Options[DefinePoleFreeGNew]:=DeleteDuplicates[Join[{"SquareRoots"->{},"SkipGPoleSubtraction"->False,"Verbose"->1,"DerivativeRules"->{},"LOInfo"->{{},{}}}]];
-DefinePoleFreeGNew[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,inFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,out,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs},
+DefinePoleFreeGNew[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,inFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,out,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs,functions,rem,psis,Ys,Gs,ansatz,a,minPowers},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[DefinePoleFreeGNew];
 skipQ=OptionValue["SkipGPoleSubtraction"];
 verb=OptionValue["Verbose"];
@@ -3198,16 +3198,36 @@ Series[inExps[[ii1]],{x,singsAllN[[ii1]],If[singsAllN[[ii1]]=!=\[Infinity],-2,0]
 
 subTractPos=Position[PossibleZeroQ/@Normal[inExpsp],False][[All,1]];
 
-{expPsi,expY}=EllipticScaling[inFac,dervRls,x];
-
-LOs=Table[PFSeriesLO[inExps[[ii1]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
-
-Return[{inExps,{expPsi,expY},LOs}];
-
 If[subTractPos==={},
 out=inFac;
 outExps=inExps;
+,
+{expPsi,expY}=EllipticScaling[inFac,dervRls,x];
+LOs=Table[PFSeriesLO[inExps[[ii1]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
+LOs=If[#===Infinity,0,#]&/@LOs;
+LOs=If[#<0,#+1,#]&/@LOs;
+functions=Integrate[dervRls[[All,1]],x];
+functions=Union[functions,LOListAll[[All,1]]];
+rem=functions;
+rem=Cases[rem,Derivative[_][_][__]];
+While[rem=!={},
+rem=Integrate[rem,x];
+functions=Union[functions,rem];
+rem=Cases[rem,Derivative[_][_][__]];
 ];
+psis=Cases[functions,psi[_][_][__]];
+Ys=Cases[functions,Y[_][_][__]];
+Gfix=Union[Cases[inExpsp,G[_],Infinity]];
+Gs=Cases[functions,G[_][__]];
+Gs=Select[Gs,MemberQ[Gfix,#[[0]]]&];
+functions=Join[psis,Ys,Gs];
+minPowers=-Exponent[Denominator[inFac],#]&/@functions;
+functions=Join[functions,sqrtsFacL];
+minPowers=Join[minPowers,ConstantArray[1,Length[sqrtsFacL]]];
+ansatz=PFFunctionAnsatz[functions,{expPsi,expY},minPowers,LOs,x,"Unknowns"->a,Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
+];
+
+Return[{inExps,{expPsi,expY},LOs,subTractPos,functions,Gfix,ansatz,minPowers}];
 
 outExpsI=Integrate[outExps,x];
 logs=Cases[#,Log[_]|ArcTan[_]|ArcTanh[_]|RootSum[_,_],Infinity]&/@outExpsI;
@@ -3663,7 +3683,7 @@ out
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.10 PFSeriesLO*)
 
 
@@ -4547,7 +4567,7 @@ bs
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.16 PFFunctionAnsatz*)
 
 
@@ -4577,6 +4597,7 @@ functionPowers=Array[a,Length[functions]];
 ellipticFunctionScalings=Transpose[ellipticFunctionScalings]functionPowers;
 ellipticFunctionScalings=Quiet[Solve[Total[ellipticFunctionScalings]==ellipticScalings,functionPowers],{Solve::svars}];
 If[ellipticFunctionScalings==={},Return[{}],ellipticFunctionScalings=ellipticFunctionScalings[[1]]];
+Print[ellipticFunctionScalings];
 functionPowers=functionPowers/.ellipticFunctionScalings;
 Label["removing equal"];
 as=Union[Cases[functionPowers,a[_],Infinity]];
