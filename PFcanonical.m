@@ -3169,11 +3169,13 @@ If[skipQ,sqrtsFac=False];
 
 
 (* ::Input::Initialization:: *)
-Options[DefinePoleFreeGNew]:=DeleteDuplicates[Join[{"SquareRoots"->{},"SkipGPoleSubtraction"->False,"Verbose"->1}]];
-DefinePoleFreeGNew[in_,x_,dervRls_,{singsAll_,LOListAll_},OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,inFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p},
+Options[DefinePoleFreeGNew]:=DeleteDuplicates[Join[{"SquareRoots"->{},"SkipGPoleSubtraction"->False,"Verbose"->1,"DerivativeRules"->{},"LOInfo"->{{},{}}}]];
+DefinePoleFreeGNew[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,inFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,out,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[DefinePoleFreeGNew];
 skipQ=OptionValue["SkipGPoleSubtraction"];
 verb=OptionValue["Verbose"];
+dervRls=OptionValue["DerivativeRules"];
+{singsAll,LOListAll}=OptionValue["LOInfo"];
 
 newGDerv=in;
 sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][_],Infinity]];
@@ -3184,10 +3186,59 @@ fromSqrts=OptionValue["SquareRoots"];
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
 singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;
 
-inExps=Table[PFSeries[inFac,{x,p,If[p=!=\[Infinity],0,2]},
-"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll}],{p,singsAllN}]//Simplify;
+inExps=Table[PFSeries[inFac,{x,p,If[p=!=\[Infinity],-1,1]},
+Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}]//Simplify;
 
-Return[inExps];
+inExpsp=Table[If[MemberQ[{singsAllN[[ii1]]},x,Infinity],
+PFApartSeries[inExps[[ii1]],{x,singsAllN[[ii1]],-2}]
+,
+Series[inExps[[ii1]],{x,singsAllN[[ii1]],If[singsAllN[[ii1]]=!=\[Infinity],-2,0]}]
+]
+,{ii1,Length[singsAllN]}]//Simplify;
+
+subTractPos=Position[PossibleZeroQ/@Normal[inExpsp],False][[All,1]];
+
+{expPsi,expY}=EllipticScaling[inFac,dervRls,x];
+
+LOs=Table[PFSeriesLO[inExps[[ii1]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
+
+Return[{inExps,{expPsi,expY},LOs}];
+
+If[subTractPos==={},
+out=inFac;
+outExps=inExps;
+];
+
+outExpsI=Integrate[outExps,x];
+logs=Cases[#,Log[_]|ArcTan[_]|ArcTanh[_]|RootSum[_,_],Infinity]&/@outExpsI;
+
+GfixL={};
+Do[If[logs[[ii1]]==={},AppendTo[GfixL,{}];Continue[]];
+Gfix=Coefficient[Normal[outExpsI[[ii1]]],logs[[ii1]]];
+Gcs=Union[Cases[{Gfix},G[_],Infinity]];
+Gfix=Solve[Gfix==0,Gcs];
+If[Gfix==={},Print["cannot remove log in ",outExpsI[[ii1]]]];
+outExpsI[[ii1]]=outExpsI[[ii1]]/.Gfix;
+AppendTo[GfixL,Gfix[[1]]];
+,{ii1,Length[logs]}];
+If[MemberQ[GfixL,x,Infinity],Print["error: x in Gc"]];
+
+Gfix=Select[Integrate[dervRls[[All,1]],x],MemberQ[Flatten[GfixL[[All,All,1]]],#[[0]]]&];
+GfixLO=Table[Gfix[[ii1]]->Table[If[(Gfix[[ii1,0]]/.GfixL[[ii2]])===0,1,0],{ii2,Length[singsAllN]}],{ii1,Length[Gfix]}];
+
+oldDV=DownValues[PFSeriesStorage];
+
+Do[
+oldPos=Position[oldDV[[All,1,1,1,0]],GfixL[[ii1,ii2,1]]][[All,1]];
+oldPos=Intersection[oldPos,Position[(#===singsAllN[[ii1]])&/@oldDV[[All,1,1,2,2]],True][[All,1]]];
+oldDV[[oldPos,2]]=oldDV[[oldPos,2]]/.GfixL[[ii1]];
+,{ii1,Length[GfixL]},{ii2,Length[GfixL[[ii1]]]}];
+DownValues[PFSeriesStorage]=oldDV;
+
+Do[PFSeriesStorage[GfixL[[ii1,ii2,1]],{x,singsAllN[[ii1]]}]=GfixL[[ii1,ii2,2]],{ii1,Length[singsAllN]},{ii2,Length[GfixL[[ii1]]]}];
+(*With[{o=YTemp[[2]]},PFSeriesStorage[YTemp[[1]],{x,x0,_?(#<=o&)}]=YTempExp];*)
+
+Return[{outExpsI,logs,GfixL,Gfix,GfixLO}];
 
 addITotal=0;
 
@@ -3612,7 +3663,7 @@ out
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.10 PFSeriesLO*)
 
 
@@ -3670,6 +3721,10 @@ ShowSpecialCharacters->False,
 ShowStringCharacters->True,
 NumberMarks->True],
 FullForm]\)|Y[_][_][__]|G[_][__]|sqrt[_][__],Infinity]];
+
+If[(Head[in]===SeriesData)&&(!polyQ)&&(functions==={})&&(in[[1]]===x)&&(in[[2]]===x0),
+Return[in[[4]]/in[[6]]]
+];
 
 If[(x0===Infinity)||(poly===1/x),
 singPos=Position[singsAll,Infinity];
@@ -4167,11 +4222,11 @@ allcMs
 
 
 (* ::Input::Initialization:: *)
-Options[PFSeries]:=DeleteDuplicates[Join[{},DeleteCases[Join[Options[PFNeededOrder],Options[PFcMatrices]],("ReturnBcSolution"->_)]]];
+Options[PFSeries]:={"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}},"FixConstants"->True};
 
 
 (* ::Input::Initialization:: *)
-PFSeries[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,YTemp,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,psiExpTempL,allExps,Gtemp,GtempExp,x0,poly,polyQ,infextra,ii1,ii2,iipsi,cM,logTst,logTstlogs,YTempExp,fixcpsisQ,c0,helperF,Gconst,neededSolutions,helper0},
+PFSeries[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,YTemp,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,psiExpTempL,allExps,Gtemp,GtempExp,x0,poly,polyQ,infextra,ii1,ii2,iipsi,cM,logTst,logTstlogs,YTempExp,fixcpsisQ,c0,helperF,Gconst,neededSolutions,helper0,temp,tempLO,nzPos},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeries];
 dervRls=OptionValue["DerivativeRules"];
 fixcpsisQ=OptionValue["FixConstants"];
@@ -4191,7 +4246,17 @@ helperF[ex_,fs_,repl_,or_]:=PFApartSeries[Total[PFApartSeries[#/.repl,{x,poly,or
 out=in//Normal;
 
 helper0[ex_List,or_]:=helper0[#,or]&/@ex;
-helper0[ex_,or_]:=Total[If[PFSeriesLO[#,{x,x0},Sequence@@FilterRules[opt,Options[PFSeriesLO]]]>or,0,#]&/@PFCollectFunctions[ex,"ListOutput"->True]];
+(*helper0[ex_,or_]:=Total[If[PFSeriesLO[#,{x,x0},Sequence@@FilterRules[opt,Options[PFSeriesLO]]]>or,0,#]&/@PFCollectFunctions[ex,"ListOutput"->True]];*)
+helper0[ex_,or_]:=(temp=PFCollectFunctions[ex,"ListOutput"->True];
+tempLO=PFSeriesLO[#,{x,x0},Sequence@@FilterRules[opt,Options[PFSeriesLO]]]&/@temp;
+nzPos=Position[(#>or)&/@tempLO,False][[All,1]];
+If[(nzPos==={})&&(!polyQ),
+tempLO=Min[tempLO];
+SeriesData[x,x0,{},Numerator[tempLO],Numerator[tempLO],Denominator[tempLO]]
+,
+temp[[nzPos]]//Total
+]
+);
 
 out=helper0[out,order];
 
@@ -4365,7 +4430,7 @@ out
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.14 PFCollectFunctions & PFCoefficientRules*)
 
 
