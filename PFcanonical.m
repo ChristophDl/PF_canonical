@@ -1891,7 +1891,7 @@ temp
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.16 PFApartSeries*)
 
 
@@ -3000,7 +3000,7 @@ skipQ=True;
 ];
 
 newGDerv=in;
-sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][_],Infinity]];
+sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][__],Infinity]];
 sqrtsFac=Times@@sqrtsFacL;
 LOList=-LOListAll[[1,2]];
 
@@ -3186,9 +3186,9 @@ dervRls=OptionValue["DerivativeRules"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 
 newGDerv=in;
-sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][_],Infinity]];
+sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][__],Infinity]];
 sqrtsFac=Times@@sqrtsFacL;
-newGDerv=newGDerv/.{sqrt[_][_]->1};
+newGDerv=newGDerv/.{sqrt[_][__]->1};
 inFac=newGDerv//Factor;
 fromSqrts=OptionValue["SquareRoots"];
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
@@ -3198,7 +3198,7 @@ inExps=Table[PFSeries[inFac,{x,p,If[p=!=\[Infinity],-1,1]},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
 (*inExpsp=inExps;*)
 inExpsp=Table[If[MemberQ[{singsAllN[[ii1]]},x,Infinity],
-PFApartSeries[inExps[[ii1]],{x,singsAllN[[ii1]],-3/2}]
+PFApartSeries[inExps[[ii1]],{x,singsAllN[[ii1]],-3/2},Sequence@@FilterRules[opt,Options[PFApartSeries]]]
 ,
 If[singsAllN[[ii1]]=!=\[Infinity],
 inExps[[ii1]]-SeriesCoefficient[inExps[[ii1]],{x,singsAllN[[ii1]],-1}]/(x-singsAllN[[ii1]])
@@ -4243,7 +4243,7 @@ allcMs
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.13 PFSeries*)
 
 
@@ -4252,13 +4252,16 @@ Options[PFSeries]:={"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}},"F
 
 
 (* ::Input::Initialization:: *)
-PFSeries[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,YTemp,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,psiExpTempL,allExps,Gtemp,GtempExp,x0,poly,polyQ,infextra,ii1,ii2,iipsi,cM,logTst,logTstlogs,YTempExp,fixcpsisQ,c0,helperF,Gconst,neededSolutions,helper0,temp,tempLO,nzPos},
+PFSeries[in_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,YTemp,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,psiExpTempL,allExps,Gtemp,GtempExp,x0,poly,polyQ,infextra,ii1,ii2,iipsi,cM,logTst,logTstlogs,YTempExp,fixcpsisQ,c0,helperF,Gconst,neededSolutions,helper0,temp,tempLO,nzPos,sqrts,order,fromSqrts},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeries];
 dervRls=OptionValue["DerivativeRules"];
 fixcpsisQ=OptionValue["FixConstants"];
+fromSqrts=OptionValue["SquareRoots"];
 x0=x0In;
 polyQ=MemberQ[{x0},x,Infinity];
 poly=x0;
+order=orderIn;
+If[!polyQ,order=Ceiling[order]];
 If[polyQ,
 poly=PFFactorList[poly];
 poly=Select[poly,MemberQ[#,x,Infinity]&];
@@ -4266,7 +4269,7 @@ If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
 poly=Times@@Power@@@poly;
 x0=poly;
 helperF[ex_List,fs_,repl_,or_]:=helperF[#,fs,repl,or]&/@ex;
-helperF[ex_,fs_,repl_,or_]:=PFApartSeries[Total[PFApartSeries[#/.repl,{x,poly,or}]&/@PFCollectFunctions[ex,fs,"ListOutput"->True]],{x,poly,or}];
+helperF[ex_,fs_,repl_,or_]:=PFApartSeries[Total[PFApartSeries[#/.repl,{x,poly,or},Sequence@@FilterRules[opt,Options[PFApartSeries]]]&/@PFCollectFunctions[ex,fs,"ListOutput"->True]],{x,poly,or},Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 ];
 
 out=in//Normal;
@@ -4305,21 +4308,30 @@ ShowSpecialCharacters->False,
 ShowStringCharacters->True,
 NumberMarks->True],
 FullForm]\)|Y[_][_][__]|G[_][__],Infinity],
-temp=Series[temp,{x,x0,or}]];
+temp=Series[temp/.fromSqrts,{x,x0,or}];
 If[Head[temp]=!=SeriesData,temp=temp+O[x-x0]^(or+1)];
+];
 temp
 );
 
 out=helper0[out,order];
 
 neededOrders=PFNeededOrder[out,{x,x0,order},Sequence@@FilterRules[opt,Options[PFNeededOrder]]];
+If[!polyQ,neededOrders[[All,2]]=Ceiling[neededOrders[[All,2]]]];
+
 psis=Select[neededOrders,MatchQ[#[[1]],psi[_][_][__]]&];
 Ys=Select[neededOrders,MatchQ[#[[1]],Y[_][_][__]]&];
 Ys=SortBy[Ys,#[[1]]&];
 Gs=Select[neededOrders,MatchQ[#[[1]],G[_][__]]&];
 Gs=SortBy[Gs,#[[1]]&];
-If[Complement[neededOrders,psis,Ys,Gs]=!={},Print["error: unkown functions"]];
+sqrts=Select[neededOrders,MatchQ[#[[1]],sqrt[_][__]]&];
+sqrts=SortBy[sqrts,#[[1]]&];
+If[Complement[neededOrders,psis,Ys,Gs,sqrts]=!={},Print["error: unkown functions: ",Complement[neededOrders,psis,Ys,Gs,sqrts][[All,1]]]];
+If[polyQ,
 allExps={};
+,
+allExps=Table[sqrts[[ii1,1]]->Series[sqrts[[ii1,1]]/.fromSqrts,{x,x0,Ceiling[sqrts[[ii1,2]]]}],{ii1,Length[sqrts]}];
+];
 (*psi and Y expansions*)
 Catch[Do[
 psiTemp=psis[[iipsi]];
@@ -4357,7 +4369,7 @@ cM=cM[[1;;neededSolutions]];
 psiExpTempL=PFFrobeniusSolve[bspsi,{x,x0,psiTemp[[2]]},"NrOfSolutions"->neededSolutions,Sequence@@DeleteCases[FilterRules[opt,Options[PFFrobeniusSolve]],"NrOfSolutions"->_]];
 psiExpTempL=psiExpTempL . cM;
 If[polyQ,
-psiExpTempL[[1]]=PFApartSeries[psiExpTempL[[1]],{x,poly,psiTemp[[2]]}];
+psiExpTempL[[1]]=PFApartSeries[psiExpTempL[[1]],{x,poly,psiTemp[[2]]},Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 ,
 (*psiExpTempL[[1]]=Series[psiExpTempL[[1]],{x,x0,psiTemp[[2]]}];*)
 psiExpTempL[[1,3]]=Factor[psiExpTempL[[1,3]]];
@@ -4369,7 +4381,7 @@ DownValues[PFSeriesStorage]=Select[DownValues[PFSeriesStorage],!((Length[#[[1,1,
 With[{o=psiTemp[[2]]},PFSeriesStorage[psiTemp[[1]],{x,x0,_?(#<=o&)}]=psiExpTempL];
 ,
 If[polyQ,
-psiExpTempL[[1]]=PFApartSeries[psiExpTempL[[1]],{x,poly,psiTemp[[2]]}];
+psiExpTempL[[1]]=PFApartSeries[psiExpTempL[[1]],{x,poly,psiTemp[[2]]},Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 ,
 psiExpTempL[[1]]=Series[psiExpTempL[[1]],{x,x0,psiTemp[[2]]}];
 ];
@@ -4385,7 +4397,7 @@ YTempExp=PFSeriesStorage[YTemp[[1]],{x,x0,YTemp[[2]]}];
 If[Head[YTempExp]===PFSeriesStorage,
 YTempExp=psiExpTempL[[1]]D[psiExpTempL[[2]],x]-psiExpTempL[[2]]D[psiExpTempL[[1]],x];
 If[polyQ,
-YTempExp=PFApartSeries[YTempExp,{x,poly,YTemp[[2]]}];
+YTempExp=PFApartSeries[YTempExp,{x,poly,YTemp[[2]]},Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 ,
 (*YTempExp=Series[YTempExp,{x,x0,YTemp[[2]]}];*)
 YTempExp[[3]]=Factor[YTempExp[[3]]];
@@ -4397,7 +4409,7 @@ DownValues[PFSeriesStorage]=Select[DownValues[PFSeriesStorage],!((Length[#[[1,1,
 With[{o=YTemp[[2]]},PFSeriesStorage[YTemp[[1]],{x,x0,_?(#<=o&)}]=YTempExp];
 ,
 If[polyQ,
-YTempExp=PFApartSeries[YTempExp,{x,poly,YTemp[[2]]}];
+YTempExp=PFApartSeries[YTempExp,{x,poly,YTemp[[2]]},Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 ,
 YTempExp=Series[YTempExp,{x,x0,YTemp[[2]]}];
 ];
@@ -4437,9 +4449,9 @@ Gconst=Gtemp[[1,0]]];
 
 If[polyQ,
 GtempExp=GtempExp//Normal//TrigToExp;
-c0=PFApartSeries[GtempExp-PFApartSeries[GtempExp,{x,poly,-1}],{x,poly,0}]/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0,x->0};
+c0=PFApartSeries[GtempExp-PFApartSeries[GtempExp,{x,poly,-1},Sequence@@FilterRules[opt,Options[PFApartSeries]]],{x,poly,0},Sequence@@FilterRules[opt,Options[PFApartSeries]]]/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0,x->0};
 GtempExp=GtempExp-c0+Gconst;
-GtempExp=PFApartSeries[GtempExp,{x,poly,Gtemp[[2]]}];
+GtempExp=PFApartSeries[GtempExp,{x,poly,Gtemp[[2]]},Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 ,
 If[(!PossibleZeroQ[Normal[GtempExp]])&&(Gtemp[[2]]>=0),
 GtempExp=GtempExp-(SeriesCoefficient[GtempExp,{x,x0,0}]/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0,x->0});
@@ -4459,7 +4471,7 @@ DownValues[PFSeriesStorage]=Select[DownValues[PFSeriesStorage],!((Length[#[[1,1,
 With[{o=Gtemp[[2]]},PFSeriesStorage[Gtemp[[1]],{x,x0,_?(#<=o&)}]=GtempExp];
 ,
 If[polyQ,
-GtempExp=PFApartSeries[GtempExp,{x,poly,Gtemp[[2]]}];
+GtempExp=PFApartSeries[GtempExp,{x,poly,Gtemp[[2]]},Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 ,
 GtempExp=Series[GtempExp,{x,x0,Gtemp[[2]]}];
 ];
