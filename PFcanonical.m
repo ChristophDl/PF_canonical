@@ -4231,7 +4231,7 @@ allcMs
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.13 PFSeries*)
 
 
@@ -4264,12 +4264,38 @@ helper0[ex_List,or_]:=helper0[#,or]&/@ex;
 helper0[ex_,or_]:=(temp=PFCollectFunctions[ex,"ListOutput"->True];
 tempLO=PFSeriesLO[#,{x,x0},Sequence@@FilterRules[opt,Options[PFSeriesLO]]]&/@temp;
 nzPos=Position[(#>or)&/@tempLO,False][[All,1]];
-If[(nzPos==={})&&(!polyQ),
+temp=If[(nzPos==={})&&(!polyQ),
 tempLO=Min[tempLO];
 SeriesData[x,x0,{},Numerator[tempLO],Numerator[tempLO],Denominator[tempLO]]
 ,
 temp[[nzPos]]//Total
-]
+];
+If[(!polyQ)&&FreeQ[{temp},psi[_][_][__]|\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)|\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"Y", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)|Y[_][_][__]|G[_][__],Infinity],
+temp=Series[temp,{x,x0,or}]];
+If[Head[temp]=!=SeriesData,temp=temp+O[x-x0]^(or+1)];
+temp
 );
 
 out=helper0[out,order];
@@ -4444,7 +4470,7 @@ out
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.14 PFCollectFunctions & PFCoefficientRules*)
 
 
@@ -4461,7 +4487,7 @@ PFCollectFunctions[in_List|in_Rule|in_RuleDelayed,functions_,opt:OptionsPattern[
 
 
 (* ::Input::Initialization:: *)
-PFCollectFunctions[in_,{},opt:OptionsPattern[]]:=Factor[Normal[in]]
+PFCollectFunctions[in_,{},opt:OptionsPattern[]]:=If[OptionValue["ListOutput"],{Factor[Normal[in]]},Factor[Normal[in]]]
 
 
 (* ::Input::Initialization:: *)
