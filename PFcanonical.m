@@ -2535,7 +2535,8 @@ tempI=0;canGs=Union[canGs,canGscurr];
 ,
 MessagePrint[True,"Defining new G at ",{ii1,ii2,inds0,ind1,ind2}];
 (*Global`tstout=Atemp[[ind1,ind2]];*)
-{dervRlG,tempI,sqrtsFac}=DefinePoleFreeG[Atemp[[ind1,ind2]],x,{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeG]]]/.{G[0]->G[Gcounter]};
+(*{dervRlG,tempI,sqrtsFac}=DefinePoleFreeG[Atemp[[ind1,ind2]],x,{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeG]]]/.{G[0]->G[Gcounter]};*)
+{dervRlG,tempI,sqrtsFac}=DefinePoleFreeGNew[Atemp[[ind1,ind2]],x,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeGNew]]]/.{G[0]->G[Gcounter]};
 ansatzEK=Append[ansatzEK,G[Gcounter][x]];
 dervRls=Join[dervRls,dervRlG];
 expList=Exponent[BFunctionsG[[All,-1]]/.{G[a_][x]:>t G[a][x]},t];
@@ -3172,13 +3173,13 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
 (* ::Input::Initialization:: *)
 Options[DefinePoleFreeGNew]:=DeleteDuplicates[Join[{"SquareRoots"->{},"SkipGPoleSubtraction"->False,"Verbose"->1,"DerivativeRules"->{},"LOInfo"->{{},{}}}]];
-DefinePoleFreeGNew[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,inFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,out,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs,functions,rem,psis,Ys,Gs,ansatz,a,minPowers,ansatzExp,eqs,temp,as,asol,newGDervRl,addITotal,check},
+DefinePoleFreeGNew[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,inFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,out,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs,functions,rem,psis,Ys,Gs,ansatz,a,minPowers,ansatzExp,eqs,temp,as,asol,newGDervRl,addITotal,check,ansatzExpDerv},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[DefinePoleFreeGNew];
 skipQ=OptionValue["SkipGPoleSubtraction"];
 verb=OptionValue["Verbose"];
@@ -3188,22 +3189,22 @@ dervRls=OptionValue["DerivativeRules"];
 newGDerv=in;
 sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][__],Infinity]];
 sqrtsFac=Times@@sqrtsFacL;
-newGDerv=newGDerv/.{sqrt[_][__]->1};
+(*newGDerv=newGDerv/.{sqrt[_][__]->1};*)
 inFac=newGDerv//Factor;
 fromSqrts=OptionValue["SquareRoots"];
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
 singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;
 
-inExps=Table[PFSeries[inFac,{x,p,If[p=!=\[Infinity],-1,1]},
+inExps=Table[PFSeries[inFac,{x,p,If[p=!=\[Infinity],-1/2,3/2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
 (*inExpsp=inExps;*)
 inExpsp=Table[If[MemberQ[{singsAllN[[ii1]]},x,Infinity],
 PFApartSeries[inExps[[ii1]],{x,singsAllN[[ii1]],-3/2},Sequence@@FilterRules[opt,Options[PFApartSeries]]]
 ,
 If[singsAllN[[ii1]]=!=\[Infinity],
-inExps[[ii1]]-SeriesCoefficient[inExps[[ii1]],{x,singsAllN[[ii1]],-1}]/(x-singsAllN[[ii1]])
+Series[inExps[[ii1]],{x,singsAllN[[ii1]],-1}]-SeriesCoefficient[inExps[[ii1]],{x,singsAllN[[ii1]],-1}]/(x-singsAllN[[ii1]])
 ,
-inExps[[ii1]]-SeriesCoefficient[inExps[[ii1]],{x,\[Infinity],1}]/x
+Series[inExps[[ii1]],{x,\[Infinity],1}]-SeriesCoefficient[inExps[[ii1]],{x,\[Infinity],1}]/x
 ]
 ]
 ,{ii1,Length[singsAllN]}]//Simplify;
@@ -3219,7 +3220,7 @@ outExps=inExps;
 LOs=Table[PFSeriesLO[inExps[[ii1]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
 LOs=If[#===Infinity,0,#]&/@LOs;
 LOs=If[#<0,#+1,#]&/@LOs;
-LOs[[-1]]=LOs[[-1]]+1;
+LOs[[-1]]=LOs[[-1]]-1;
 functions=Integrate[dervRls[[All,1]],x];
 functions=Union[functions,LOListAll[[All,1]]];
 rem=functions;
@@ -3236,14 +3237,28 @@ Gs=Cases[functions,G[_][__]];
 Gs=Select[Gs,MemberQ[Gfix,#[[0]]]&];
 functions=Join[psis,Ys,Gs];
 minPowers=-Exponent[Denominator[inFac],#]&/@functions;
-minPowers=If[#<0,#+1,#]&/@minPowers;
+(*minPowers=If[#<0,#+1,#]&/@minPowers;*)
 functions=Join[functions,sqrtsFacL];
 minPowers=Join[minPowers,ConstantArray[1,Length[sqrtsFacL]]];
 ansatz=PFFunctionAnsatz[functions,{expPsi,expY},minPowers,LOs,x,"Unknowns"->a,Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
 as=Union[Cases[{ansatz},a[_][_],Infinity]];
-ansatzExp=Table[PFSeries[ansatz,{x,p,If[p=!=\[Infinity],-1,1]},
+If[as==={},Print["cannot remove pole, no ansatz"];Return[$Failed]];
+
+ansatzExp=Table[PFSeries[ansatz,{x,p,If[p=!=\[Infinity],-1/2,3/2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
-eqs=D[ansatzExp,x]-inExpsp;
+ansatzExpDerv=D[ansatzExp,x];
+(*inExpsp=inExps;*)
+ansatzExpDerv=Table[If[MemberQ[{singsAllN[[ii1]]},x,Infinity],
+PFApartSeries[ansatzExpDerv[[ii1]],{x,singsAllN[[ii1]],-3/2},Sequence@@FilterRules[opt,Options[PFApartSeries]]]
+,
+If[singsAllN[[ii1]]=!=\[Infinity],
+Series[ansatzExpDerv[[ii1]],{x,singsAllN[[ii1]],-1}]-SeriesCoefficient[ansatzExpDerv[[ii1]],{x,singsAllN[[ii1]],-1}]/(x-singsAllN[[ii1]])
+,
+Series[ansatzExpDerv[[ii1]],{x,\[Infinity],1}]-SeriesCoefficient[ansatzExpDerv[[ii1]],{x,\[Infinity],1}]/x
+]
+]
+,{ii1,Length[singsAllN]}]//Simplify;
+eqs=ansatzExpDerv-inExpsp;
 eqs=Table[
 If[Head[eqs[[ii1]]]===SeriesData,
 temp=eqs[[ii1,3]],
@@ -3255,9 +3270,9 @@ temp=CoefficientList[temp,x];
 ,{ii1,Length[eqs]}];
 eqs=CoefficientList[eqs,Gs[[All,0]]];
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}];
-If[asol==={},Print["cannot remove pole"];Return[$Failed]];
+If[asol==={},Print["cannot remove pole, no solution"];Return[$Failed]];
 asol=asol[[1]];
-addITotal=ansatz/.asol;
+addITotal=ansatz/.asol/.{a[_][_]->0};
 out=inFac-(D[addITotal,x]/.dervRls)//PFCollectFunctions;
 outExps=Table[PFSeries[out,{x,p,If[p=!=\[Infinity],-1,1]},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
@@ -3270,7 +3285,7 @@ GfixL={};
 Do[If[logs[[ii1]]==={},AppendTo[GfixL,{}];Continue[]];
 Gfix=Coefficient[Normal[outExpsI[[ii1]]],logs[[ii1]]];
 Gcs=Union[Cases[{Gfix},G[_],Infinity]];
-Gfix=Solve[Gfix==0,Gcs];
+Gfix=Quiet[Solve[Gfix==0,Gcs],{Solve::svars}];
 If[Gfix==={},Print["cannot remove log in ",outExpsI[[ii1]]]];
 outExpsI[[ii1]]=outExpsI[[ii1]]/.Gfix;
 AppendTo[GfixL,Gfix[[1]]];
@@ -4243,7 +4258,7 @@ allcMs
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.13 PFSeries*)
 
 
