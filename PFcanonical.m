@@ -1891,18 +1891,23 @@ temp
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.16 PFApartSeries*)
 
 
 (* ::Input::Initialization:: *)
-PFApartSeries[in_List,{x_,poly_,order_}]:=PFApartSeries[#,{x,poly,order}]&/@in;
-PFApartSeries[in_List,x_->poly_]:=PFApartSeries[#,x->poly]&/@in;
+Options[PFApartSeries]:={"SquareRoots"->{}};
 
 
 (* ::Input::Initialization:: *)
-PFApartSeries[in_,{x_,polyIn_,order_}]:=Module[{opt,out,poly,denPos,a,b,i},
+PFApartSeries[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApartSeries[#,{x,poly,order},opt]&/@in;
+PFApartSeries[in_List,x_->poly_,opt:OptionsPattern[]]:=PFApartSeries[#,x->poly,opt]&/@in;
+
+
+(* ::Input::Initialization:: *)
+PFApartSeries[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,a,b,i,fromSqrts},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeries];
+fromSqrts=OptionValue["SquareRoots"];
 poly=polyIn;
 out=in;
 out=out/.{HoldPattern[Complex[a_,b_]]:>a+i b};
@@ -1921,7 +1926,8 @@ out=If[Head[out]===Plus,(#/poly^(order+1))&/@out,out/poly^(order+1)];
 out=Quiet[Apart[out,x],{Apart::ztest1}];
 out=If[Head[out]===Plus,List@@out,{out}];
 out=Factor[out];
-denPos=Denominator[out];
+denPos=out/.fromSqrts//Factor;
+denPos=Denominator[denPos];
 denPos=PFFactorList/@denPos;
 (*denPos=Position[MemberQ[#,poly]&/@denPos[[All,All,1]],True][[All,1]];*)
 denPos=Position[MemberQ[#,{poly,_?(#>=1&)}]&/@denPos,True][[All,1]];
@@ -1936,8 +1942,9 @@ out
 
 
 (* ::Input::Initialization:: *)
-PFApartSeries[in_,x_->polyIn_]:=Module[{opt,out,poly,lead,a,b,i},
+PFApartSeries[in_,x_->polyIn_,OptionsPattern[]]:=Module[{opt,out,poly,lead,a,b,i,fromSqrts},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeries];
+fromSqrts=OptionValue["SquareRoots"];
 poly=polyIn;
 out=in;
 out=out/.{HoldPattern[Complex[a_,b_]]:>a+i b};
@@ -1950,7 +1957,8 @@ poly=Select[poly,MemberQ[#,x,Infinity]&];
 If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
 poly=Times@@Power@@@poly;
 ];
-lead=Select[PFFactorList[out],#[[1]]===poly&];
+lead=out/.fromSqrts;
+lead=Select[PFFactorList[lead],#[[1]]===poly&];
 lead=If[lead==={},0,lead[[1,2]]];
 (*out=out poly^-lead;
 out=PolynomialRemainder[out,poly,x]poly^lead;*)
@@ -3190,9 +3198,13 @@ inExps=Table[PFSeries[inFac,{x,p,If[p=!=\[Infinity],-1,1]},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
 (*inExpsp=inExps;*)
 inExpsp=Table[If[MemberQ[{singsAllN[[ii1]]},x,Infinity],
-PFApartSeries[inExps[[ii1]],{x,singsAllN[[ii1]],-2}]
+PFApartSeries[inExps[[ii1]],{x,singsAllN[[ii1]],-3/2}]
 ,
-Series[inExps[[ii1]],{x,singsAllN[[ii1]],If[singsAllN[[ii1]]=!=\[Infinity],-2,0]}]
+If[singsAllN[[ii1]]=!=\[Infinity],
+inExps[[ii1]]-SeriesCoefficient[inExps[[ii1]],{x,singsAllN[[ii1]],-1}]/(x-singsAllN[[ii1]])
+,
+inExps[[ii1]]-SeriesCoefficient[inExps[[ii1]],{x,\[Infinity],1}]/x
+]
 ]
 ,{ii1,Length[singsAllN]}]//Simplify;
 
@@ -4231,7 +4243,7 @@ allcMs
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.13 PFSeries*)
 
 
