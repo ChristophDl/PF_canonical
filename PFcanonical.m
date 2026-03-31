@@ -2565,40 +2565,29 @@ out=IdentityMatrix[nn];
 Catch[
 Do[
 ind1=inds0[[ii1]];
-canGstemp=canGs;
+
 Do[
 ind2=inds0[[ii2]];
 Ttemp=IdentityMatrix[nn];
 tempI=FindPrimitive[Atemp[[ind1,ind2]],x,BFunctionsG,"Functions"->ansatzEK,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"Verbose"->-1,Sequence@@DeleteCases[FilterRules[opt,Options[FindPrimitive]],("Functions"->_)|("DerivativeRules"->_)|("Verbose"->_)|("LOInfo"->_)]];
 If[tempI===$Failed,
-If[FreeQ[{Atemp[[ind1,ind2]]},HoldPattern[\!\(\*
-TagBox[
-StyleBox[
-RowBox[{
-RowBox[{
-RowBox[{"Derivative", "[", "__", "]"}], "[", "_", "]"}], "[", "__", "]"}],
-ShowSpecialCharacters->False,
-ShowStringCharacters->True,
-NumberMarks->True],
-FullForm]\)],Infinity]&&(Complement[canGscurr=Union[Cases[{Atemp[[ind1,ind2]]},G[_][__],Infinity]],canGstemp]==={})&&(FindPrimitive[Atemp[[ind1,ind2]]/.Thread[canGstemp->0],x,BFunctionsG,"Functions"->ansatzEK,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"Verbose"->-1,Sequence@@DeleteCases[FilterRules[opt,Options[FindPrimitive]],("Functions"->_)|("DerivativeRules"->_)|("Verbose"->_)|("LOInfo"->_)]]===0),
-tempI=0;canGs=Union[canGs,canGscurr];
-,
 MessagePrint[True,"Defining new G at ",{ii1,ii2,inds0,ind1,ind2}];
 (*Global`tstout=Atemp[[ind1,ind2]];*)
 (*{dervRlG,tempI,sqrtsFac}=DefinePoleFreeG[Atemp[[ind1,ind2]],x,{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeG]]]/.{G[0]->G[Gcounter]};*)
-{dervRlG,tempI,sqrtsFac}=DefinePoleFreeGNew[Atemp[[ind1,ind2]],x,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeGNew]]]/.{G[0]->G[Gcounter]};
+tempI=DefinePoleFreeGNew[Atemp[[ind1,ind2]],x,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeGNew]]]/.{G[0]->G[Gcounter]};
+If[tempI===$Failed,Throw[Return[$Failed]]];
+{dervRlG,tempI,sqrtsFac,canGstemp}=tempI;
 ansatzEK=Append[ansatzEK,G[Gcounter][x]];
 dervRls=Join[dervRls,dervRlG];
 expList=Exponent[BFunctionsG[[All,-1]]/.{G[a_][x]:>t G[a][x]},t];
-If[sqrtsFac=!=False,
+
 BFunctionsG=Table[Table[BFunctionsG[[ii1]](sqrtsFac G[Gcounter][x])^ii2,{ii2,0,4-expList[[ii1]]}],{ii1,Length[BFunctionsG]}];
 BFunctionsG=Flatten[BFunctionsG,1];
 BFunctionsG=BFunctionsG/.sqrtRedRl;
-];
 If[!DuplicateFreeQ[Flatten[BFunctionsG]],Print["error dup"]];
-canGstemp=Append[canGstemp,G[Gcounter][x]];
+canGs=Complement[Append[canGs,G[Gcounter][x]],canGstemp];
+BFunctionsG=Select[BFunctionsG,SubsetQ[canGs,Union[Cases[{#},G[_][_],Infinity]]]&];
 Gcounter=Gcounter+1;
-];
 ];
 
 Ttemp[[ind1,ind2]]=tempI;
@@ -3223,7 +3212,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
@@ -3245,6 +3234,19 @@ fromSqrts=OptionValue["SquareRoots"];
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
 singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;
 
+functions=Integrate[dervRls[[All,1]],x];
+functions=Union[functions,LOListAll[[All,1]]];
+rem=functions;
+rem=Cases[rem,Derivative[_][_][__]];
+While[rem=!={},
+rem=Integrate[rem,x];
+functions=Union[functions,rem];
+rem=Cases[rem,Derivative[_][_][__]];
+];
+psis=Cases[functions,psi[_][_][__]];
+Ys=Cases[functions,Y[_][_][__]];
+Gs=Cases[functions,G[_][__]];
+
 inExps=Table[PFSeries[inFac,{x,p,If[p=!=\[Infinity],-1,1]},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
 (*inExpsp=inExps;*)
@@ -3261,6 +3263,10 @@ Series[inExps[[ii1]],{x,\[Infinity],1}]-SeriesCoefficient[inExps[[ii1]],{x,\[Inf
 
 subTractPos=Position[PossibleZeroQ/@Normal[inExpsp],False][[All,1]];
 
+Gfix=Union[Cases[inExpsp,G[_],Infinity]];
+Gfix=Select[Gs,MemberQ[Gfix,#[[0]]]&];
+functions=Join[psis,Ys,Gfix];
+
 If[subTractPos==={},
 out=inFac;
 addITotal=0;
@@ -3271,21 +3277,6 @@ LOs=Table[PFSeriesLO[inExps[[ii1]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[op
 LOs=If[#===Infinity,0,#]&/@LOs;
 LOs[[1;;-2]]=If[#<0,#+1,0]&/@LOs[[1;;-2]];
 LOs[[-1]]=If[#<2,#-1,2]&@LOs[[-1]];
-functions=Integrate[dervRls[[All,1]],x];
-functions=Union[functions,LOListAll[[All,1]]];
-rem=functions;
-rem=Cases[rem,Derivative[_][_][__]];
-While[rem=!={},
-rem=Integrate[rem,x];
-functions=Union[functions,rem];
-rem=Cases[rem,Derivative[_][_][__]];
-];
-psis=Cases[functions,psi[_][_][__]];
-Ys=Cases[functions,Y[_][_][__]];
-Gfix=Union[Cases[inExpsp,G[_],Infinity]];
-Gs=Cases[functions,G[_][__]];
-Gs=Select[Gs,MemberQ[Gfix,#[[0]]]&];
-functions=Join[psis,Ys,Gs];
 minPowers=-Exponent[Denominator[inFac],#]&/@functions;
 (*minPowers=If[#<0,#+1,#]&/@minPowers;*)
 functions=Join[functions,sqrtsFacL];
@@ -3323,7 +3314,7 @@ temp
 ,{ii1,Length[eqs]}];
 eqs=CoefficientList[eqs,Gs[[All,0]]];
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}];
-If[asol==={},Print["cannot remove pole, no solution"];Global`tstout={ansatzExpDerv,inExpsp,ansatzExp,ansatz,eqs,in,dervRls,singsAll,LOListAll,LOs};Return[$Failed]];
+If[asol==={},Print["cannot remove pole, no solution"];Return[$Failed]];
 asol=asol[[1]];
 addITotal=ansatz/.asol/.{a[_][_]->0};
 out=inFac-(D[addITotal,x]/.dervRls)//PFCollectFunctions;
@@ -3351,8 +3342,9 @@ GfixLO=Table[Gfix[[ii1]]->Table[If[(Gfix[[ii1,0]]/.GfixL[[ii2]])===0,1,0],{ii2,L
 oldDV=DownValues[PFSeriesStorage];
 
 Do[
-oldPos=Position[oldDV[[All,1,1,1,0]],GfixL[[ii1,ii2,1]]][[All,1]];
-oldPos=Intersection[oldPos,Position[(#===singsAllN[[ii1]])&/@oldDV[[All,1,1,2,2]],True][[All,1]]];
+(*oldPos=Position[oldDV[[All,1,1,1,0]],GfixL[[ii1,ii2,1]]][[All,1]];
+oldPos=Intersection[oldPos,];*)
+oldPos=Position[(#===singsAllN[[ii1]])&/@oldDV[[All,1,1,2,2]],True][[All,1]];
 oldDV[[oldPos,2]]=oldDV[[oldPos,2]]/.GfixL[[ii1]];
 ,{ii1,Length[GfixL]},{ii2,Length[GfixL[[ii1]]]}];
 DownValues[PFSeriesStorage]=oldDV;
@@ -3361,6 +3353,8 @@ Do[PFSeriesStorage[GfixL[[ii1,ii2,1]],{x,singsAllN[[ii1]]}]=GfixL[[ii1,ii2,2]],{
 
 (*Do[With[{o=If[singsAllN[[ii1]]=!=\[Infinity],0,2]},PFSeriesStorage[G[0][x],{x,singsAllN[[ii1]],_?(#<=o&)}]=YTempExp];
 ,{ii1,Length[outExpsI]}];*)
+Gfix=Select[Gs,MemberQ[Flatten[GfixL][[All,1]],#[[0]]]&];
+If[Gfix=!={},Print[{GfixL,Gfix}]];
 
 newGDerv=out;
 newGDerv=newGDerv/sqrtsFac-G[0][x] (D[sqrtsFac,x]/.sqrtDervRl)/sqrtsFac;
@@ -3376,7 +3370,7 @@ If[!check,MessagePrint[True,"Gderv-error"]];
 
 If[skipQ,sqrtsFac=False];
 
-{newGDervRl,addITotal,sqrtsFac}
+{newGDervRl,addITotal,sqrtsFac,Gfix}
 ];
 
 
@@ -3514,7 +3508,7 @@ out
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.8 PFPolyFrobeniusSolve*)
 
 
@@ -3628,9 +3622,10 @@ bsReduced=bsReduced poly^-r;
 (*bsReduced=bsReduced/bsReduced[[-1]];*)
 bsReduced=Table[PFApartSeries[bsReduced[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,n}];
 {v2,rsv2}=PFPolyFrobeniusSolve[bsReduced,{x,poly,orderShift},"bsNormalized"->True,"Verbose"->verb,"NrOfSolutions"->sNr-1,"ReturnIndicials"->True];
-rsv2=Reverse[rsv2];
+(*rsv2=Reverse[rsv2];*)
 tst=v2=Table[PFApartSeries[v2[[ii1]],{x,poly,rsv2[[ii1]]+orderShift}],{ii1,Length[v2]}];
 v2=Integrate[v2,x];
+v2=Table[PFApartSeries[v2[[ii1]],{x,poly,rsv2[[ii1]]+orderShift+1}],{ii1,Length[v2]}];Print[{bsReduced,v2,rsv2,orderShift}];
 (*v2=v2//Normal;
 v2=v2//TrigToExp;*)
 v2=v2/.logFactorRl;
@@ -3638,58 +3633,60 @@ v2=v2/.{RootSum[a_,Function[b_]]:>rS[a,b]}
 //.{a_. rS[b_,c_]+d_. rS[b_,e_]:>rS[b,FullSimplify[a c+d e]]}
 /.{rS[a_,b_]:>RootSum[a,Function[b]]};
 
-(*rootSums=Union[Cases[{v2},RootSum[_,_],Infinity]];
-logs=Complement[Union[Cases[{v2},Log[_]|ArcTanh[_]|ArcTan[_],Infinity]],{Log[poly]},
-Union[Cases[{rootSums},Log[_],Infinity]]];
-rootSumsTst=Table[FreeQ[rootSums[[ii1]],Log[x-#1],Infinity],{ii1,Length[rootSums]}];
-rootSums=Pick[rootSums,rootSumsTst];
-logs=Join[logs,rootSums];*)
 polySings=Solve[poly==0,x][[All,1,2]]//Factor;
-logs=Complement[Union[Cases[{v2},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]],{Log[poly],Log[x-#1]}];
+logs=Union[Cases[{v2},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
+logs=Complement[logs,{Log[x-#1]}];
+(*logs=Complement[logs,{Log[poly]}];*)
 logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
 temp=Solve[#[[1]]==0,x][[All,1,2]]&/@temp//Flatten//Factor;
 Intersection[temp,polySings]==={}
 ,{ii1,Length[logs]}];
-logs=Pick[logs,logtst];
-(*logs=Select[logs,(Intersection[Solve[#[[1]]==0,x][[All,1,2]],polySings]==={})&];*)
-(*If[logs=!={},Print["Warning: Setting the following logs to zero: ",logs],
-v2=v2/.Thread[logs->0]];*)
+(*logs=Pick[logs,logtst];*)
 If[logs=!={},
-tst=Table[tst[[ii1]]+a poly^(rsv2[[ii1]]+orderShift+1),{ii1,Length[v2]}];
+(*tst=Table[tst[[ii1]]+PFpolyAnsatz[x,Exponent[poly,x]-1,a[ii1]] poly^(rsv2[[ii1]]+orderShift+1),{ii1,Length[v2]}];*)
+tst=Table[tst[[ii1]]+a[ii1][0] poly^(rsv2[[ii1]]+orderShift+1),{ii1,Length[v2]}];
+as=Union[Cases[tst,a[_][_],Infinity]];
 v2=Integrate[tst,x];
+v2=Table[PFApartSeries[v2[[ii1]],{x,poly,rsv2[[ii1]]+orderShift+1}],{ii1,Length[v2]}];
 (*v2=v2//Normal//TrigToExp;*)
 v2=v2/.logFactorRl;
 v2=v2/.{RootSum[a_,Function[b_]]:>rS[a,b]}
 //.{a_. rS[b_,c_]+d_. rS[b_,e_]:>rS[b,FullSimplify[a c+d e]]}
 /.{rS[a_,b_]:>RootSum[a,Function[b]]};
-(*rootSums=Union[Cases[{v2},RootSum[_,_],Infinity]];
-logs=Complement[Union[Cases[{v2},Log[_]|ArcTanh[_]|ArcTan[_],Infinity]],{Log[poly]},
-Union[Cases[{rootSums},Log[_],Infinity]]];
-rootSumsTst=Table[FreeQ[rootSums[[ii1]],Log[x-#1],Infinity],{ii1,Length[rootSums]}];
-rootSums=Pick[rootSums,rootSumsTst];
-logs=Join[logs,rootSums];*)
-polySings=Solve[poly==0,x][[All,1,2]]//Factor;
-logs=Complement[Union[Cases[{v2},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]],{Log[poly],Log[x-#1]}];
+
+logs=Union[Cases[{v2},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
+logs=Complement[logs,{Log[x-#1]}];
+(*logs=Complement[logs,{Log[poly]}];*)
+logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
+temp=Solve[#[[1]]==0,x][[All,1,2]]&/@temp//Flatten//Factor;
+Intersection[temp,polySings]==={}
+,{ii1,Length[logs]}];
+(*logs=Pick[logs,logtst];*)
+asol=Table[Coefficient[v2,logs[[ii1]],ii2],{ii1,Length[logs]},{ii2,Max[Flatten[Exponent[v2,logs[[ii1]]]]]}];
+asol=Union[Flatten[asol]];
+(*If[asol==={},Print["error log-asol 1: ",logs]];*)
+asol=Quiet[Solve[asol==0,as],{Solve::svars}];
+If[asol=!={},
+v2=v2/.asol[[1]];
+(*Print["error log-asol 2: ",logs];*)
+];
+v2=v2/.{a[_][_]->0};
+logs=Union[Cases[{v2},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
+logs=Complement[logs,{Log[x-#1]}];
+logs=Complement[logs,{Log[poly]}];
 logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
 temp=Solve[#[[1]]==0,x][[All,1,2]]&/@temp//Flatten//Factor;
 Intersection[temp,polySings]==={}
 ,{ii1,Length[logs]}];
 logs=Pick[logs,logtst];
-(*logs=Select[logs,(Intersection[Solve[#[[1]]==0,x][[All,1,2]],polySings]==={})&];*)
-asol=Table[Coefficient[v2,logs[[ii1]],ii2],{ii1,Length[logs]},{ii2,Max[Flatten[Exponent[v2,logs[[ii1]]]]]}];
-asol=Union[Flatten[asol]];
-If[asol==={},Print["error log-asol 1: ",logs]];
-asol=Solve[asol==0,a];
-If[asol=!={},
-v2=v2/.asol[[1]];
-,
-Print["error log-asol 2: ",logs];
-v2=v2/.{a->0};
-];
+If[logs=!={},Print["error log-asol 2: ",logs]];
 ];
 (*c0=PFApartSeries[v2-PFApartSeries[v2,{x,poly,-1/2}],{x,poly,0}];*)
-c0=PFApartSeriesCoefficient[v2,{x,poly,0}];
-c0=c0/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0,x->0};
+(*c0=PFApartSeriesCoefficient[v2,{x,poly,0}];*)
+c0=v2-PFApartSeries[v2,{x,poly,-1}];
+c0=Table[PFApartSeries[c0[[ii1]],{x,poly,rsv2[[ii1]]+orderShift+1}],{ii1,Length[c0]}];
+c0=c0/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0,x->0};Print["c0: ",c0];
+Print["v2: ",v2];
 v2=v2-c0;
 (*AppendTo[Global`tstout,{tst,v2,rsv2,orderShift}];*)
 tst=Table[PFApartSeries[D[v2[[ii1]],x]-tst[[ii1]],{x,poly,rsv2[[ii1]]+orderShift}],{ii1,Length[v2]}];
