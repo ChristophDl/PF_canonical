@@ -1946,8 +1946,8 @@ out=in;
 out=out/.{HoldPattern[Complex[a_,b_]]:>a+i b};
 
 {num,den}=NumeratorDenominator[in];
-If[MemberQ[{num},x,Infinity]&&MemberQ[{den},x,Infinity],
-out=num PFApartSeries[1/den,{x,polyIn,order}];
+If[MemberQ[{den},x,Infinity]&&MemberQ[{num},x,Infinity],
+out=num PFApartSeries[1/den,{x,polyIn,order},"SquareRoots"->fromSqrts];
 ];
 out=PFDistributeApartSeries[out];
 
@@ -1982,12 +1982,19 @@ out
 
 
 (* ::Input::Initialization:: *)
-PFApartSeries[in_,x_->polyIn_,OptionsPattern[]]:=Module[{opt,out,poly,lead,a,b,i,fromSqrts},
+PFApartSeries[in_,x_->polyIn_,OptionsPattern[]]:=Module[{opt,out,poly,lead,a,b,i,fromSqrts,num,den},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeries];
 fromSqrts=OptionValue["SquareRoots"];
 poly=polyIn;
 out=in;
 out=out/.{HoldPattern[Complex[a_,b_]]:>a+i b};
+
+{num,den}=NumeratorDenominator[in];
+If[MemberQ[{den},x,Infinity]&&MemberQ[{num},x,Infinity],
+out=num PFApartSeries[1/den,x->polyIn,"SquareRoots"->fromSqrts];
+];
+out=PFDistributeApartSeries[out];
+
 If[(polyIn===Infinity)||(polyIn===1/x),
 out=out/.{x->1/x,x^a_:>x^-a};
 poly=x;
@@ -2002,7 +2009,7 @@ lead=Select[PFFactorList[lead],#[[1]]===poly&];
 lead=If[lead==={},0,lead[[1,2]]];
 (*out=out poly^-lead;
 out=PolynomialRemainder[out,poly,x]poly^lead;*)
-out=PFApartSeries[out,{x,poly,lead}];
+out=PFApartSeries[out,{x,poly,lead},"SquareRoots"->fromSqrts];
 
 If[(polyIn===Infinity)||(polyIn===1/x),
 out=out/.{x->1/x};
@@ -4330,7 +4337,7 @@ allcMs
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.13 PFSeries*)
 
 
