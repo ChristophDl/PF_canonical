@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRule","PFFunctionAnsatz","PFCoefficientRules","PFDistributeApartSeries"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRule","PFFunctionAnsatz","PFCoefficientRules"};
 
 
 (* ::Input::Initialization:: *)
@@ -294,11 +294,6 @@ PFFunctionAnsatz[functions,ellipticScalings,minPowers,maxPoles,x] returns an ans
 (* ::Input::Initialization:: *)
 PFCoefficientRules::usage="\
 PFCoefficientRules[Expression,functions] a version of CoefficientRules that also works for symbolic powers."
-
-
-(* ::Input::Initialization:: *)
-PFDistributeApartSeries::usage="\
-PFDistributeApartSeries[Expression] is similar to Distribute but can also handle powers. This is useful to simplify the multiplication of multiple sums produced by PFApartSeries."
 
 
 (* ::Input::Initialization:: *)
@@ -1901,35 +1896,12 @@ temp
 ];
 
 
-(* ::Subsection:: *)
-(*1.1.16 PFApartSeries, PFApartSeriesCoefficient & PFDistributeApartSeries*)
+(* ::Subsection::Closed:: *)
+(*1.1.16 PFApartSeries, PFApartSeriesCoefficient*)
 
 
 (* ::Input::Initialization:: *)
-PFDistributeApartSeries[in_List]:=PFDistributeApartSeries/@in;
-
-
-(* ::Input::Initialization:: *)
-PFDistributeApartSeries[in_]:=Module[{out,num,den,ii1,ii2},
-If[FreeQ[{Times,Power},Head[in]],Return[in]];
-out=in;
-{num,den}=NumeratorDenominator[in];
-num=If[Head[num]===Times,List@@num,{num}];
-num=If[Head[#]===Power,List@@#,{#,1}]&/@num;
-If[num==={},num={{1,1}}];
-If[!AllTrue[num[[All,2]],Positive],Print["error"];Return[$Failed]];
-num=Table[num[[ii1,1]],{ii1,Length[num]},{ii2,num[[ii1,2]]}]//Flatten;
-num=If[Head[#]===Plus,List@@#,{#}]&/@num;
-Do[num[[-2]]=Flatten[KroneckerProduct@@num[[-2;;-1]]];
-num=num[[1;;-2]],
-Length[num]-1];
-out=num[[1]]/den//Total;
-out
-];
-
-
-(* ::Input::Initialization:: *)
-Options[PFApartSeries]:={"SquareRoots"->{}};
+Options[PFApartSeries]:={"SquareRoots"->{},"Distribute"->True,"SeriesCoefficient"->False};
 
 
 (* ::Input::Initialization:: *)
@@ -1938,18 +1910,53 @@ PFApartSeries[in_List,x_->poly_,opt:OptionsPattern[]]:=PFApartSeries[#,x->poly,o
 
 
 (* ::Input::Initialization:: *)
-PFApartSeries[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,a,b,i,fromSqrts,num,den},
+PFApartSeries[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,a,b,i,fromSqrts,num,den,distributeQ,temp,losNum,losDen,losTotal,neededOrder,coeffQ},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeries];
 fromSqrts=OptionValue["SquareRoots"];
+distributeQ=OptionValue["Distribute"];
+coeffQ=OptionValue["SeriesCoefficient"];
 poly=polyIn;
 out=in;
 out=out/.{HoldPattern[Complex[a_,b_]]:>a+i b};
 
-{num,den}=NumeratorDenominator[in];
-If[MemberQ[{den},x,Infinity]&&MemberQ[{num},x,Infinity],
-out=num PFApartSeries[1/den,{x,polyIn,order},"SquareRoots"->fromSqrts];
+If[distributeQ&&MemberQ[{Power,Times},Head[out]],
+out=If[Head[out]===Times,List@@out,{out}];
+out=If[Head[#]===Power,List@@#,{#,1}]&/@out;
+num=Select[out,NonNegative[#[[2]]]&];
+den=Complement[out,num];
+den[[All,2]]=-den[[All,2]];
+If[num==={},num={{1,1}}];
+If[den==={},den={{1,1}}];
+losNum=Table[temp=Select[PFFactorList[num[[ii1,1]]/.fromSqrts],#[[1]]===poly&];
+If[temp==={},0,temp[[1,2]]]
+,{ii1,Length[num]}];
+losDen=Table[temp=Select[PFFactorList[den[[ii1,1]]/.fromSqrts],#[[1]]===poly&];
+If[temp==={},0,temp[[1,2]]]
+,{ii1,Length[den]}];
+losTotal=losNum . num[[All,2]]-losDen . den[[All,2]];
+neededOrder=order-losTotal;
+Do[num[[ii1,1]]=If[Head[num[[ii1,1]]]===Plus,(poly^-losNum[[ii1]] #)&/@num[[ii1,1]],poly^-losNum[[ii1]] num[[ii1,1]]],{ii1,Length[num]}];
+Do[den[[ii1,1]]=If[Head[den[[ii1,1]]]===Plus,(poly^-losDen[[ii1]] #)&/@den[[ii1,1]],poly^-losDen[[ii1]] den[[ii1,1]]],{ii1,Length[den]}];
+
+num[[All,1]]=PFApartSeries[num[[All,1]],{x,poly,neededOrder},"SquareRoots"->fromSqrts,"Distribute"->False];
+den[[All,1]]=PFApartSeries[den[[All,1]]^-1,{x,poly,neededOrder},"SquareRoots"->fromSqrts,"Distribute"->False];
+num=Join[num,den];
+
+num=Table[num[[ii1,1]],{ii1,Length[num]},{ii2,num[[ii1,2]]}]//Flatten;
+num=If[Head[#]===Plus,List@@#,{#}]&/@num;
+Do[temp=Flatten[KroneckerProduct@@num[[-2;;-1]]];
+temp=PFApartSeries[Total[temp],{x,poly,neededOrder},"SquareRoots"->fromSqrts,"Distribute"->False];
+temp=If[Head[#]===Plus,List@@#,{#}]&@temp;
+num[[-2]]=temp;
+num=num[[1;;-2]],
+Length[num]-1];
+out=num[[1]]poly^losTotal//Total;
+If[coeffQ,
+out=PFApartSeries[out,{x,poly,order},"SquareRoots"->fromSqrts,"Distribute"->False,"SeriesCoefficient"->True];
 ];
-out=PFDistributeApartSeries[out];
+(*out=PFApartSeries[out,{x,poly,order},"SquareRoots"->fromSqrts,"Distribute"->False];*)
+Return[out];
+];
 
 If[(polyIn===Infinity)||(polyIn===1/x),
 out=out/.{x->1/x,x^a_:>x^-a};
@@ -1969,9 +1976,14 @@ out=Factor[out];
 denPos=out/.fromSqrts//Factor;
 denPos=Denominator[denPos];
 denPos=PFFactorList/@denPos;
+If[coeffQ,
 (*denPos=Position[MemberQ[#,poly]&/@denPos[[All,All,1]],True][[All,1]];*)
+denPos=Position[MemberQ[#,{poly,1}]&/@denPos,True][[All,1]];
+out=out[[denPos]]poly^(1);
+,
 denPos=Position[MemberQ[#,{poly,_?(#>=1&)}]&/@denPos,True][[All,1]];
 out=out[[denPos]]poly^(order+1);
+];
 If[(polyIn===Infinity)||(polyIn===1/x),
 out=out/.{x->1/x};
 ];
@@ -1988,12 +2000,6 @@ fromSqrts=OptionValue["SquareRoots"];
 poly=polyIn;
 out=in;
 out=out/.{HoldPattern[Complex[a_,b_]]:>a+i b};
-
-{num,den}=NumeratorDenominator[in];
-If[MemberQ[{den},x,Infinity]&&MemberQ[{num},x,Infinity],
-out=num PFApartSeries[1/den,x->polyIn,"SquareRoots"->fromSqrts];
-];
-out=PFDistributeApartSeries[out];
 
 If[(polyIn===Infinity)||(polyIn===1/x),
 out=out/.{x->1/x,x^a_:>x^-a};
@@ -2021,7 +2027,7 @@ out
 
 
 (* ::Input::Initialization:: *)
-Options[PFApartSeriesCoefficient]:={"SquareRoots"->{}};
+Options[PFApartSeriesCoefficient]:={"SquareRoots"->{},"Distribute"->True};
 
 
 (* ::Input::Initialization:: *)
@@ -2029,40 +2035,7 @@ PFApartSeriesCoefficient[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApar
 
 
 (* ::Input::Initialization:: *)
-PFApartSeriesCoefficient[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,a,b,i,fromSqrts},
-opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeriesCoefficient];
-fromSqrts=OptionValue["SquareRoots"];
-poly=polyIn;
-out=in;
-out=out/.{HoldPattern[Complex[a_,b_]]:>a+i b};
-If[(polyIn===Infinity)||(polyIn===1/x),
-out=out/.{x->1/x,x^a_:>x^-a};
-poly=x;
-,
-poly=PFFactorList[poly];
-poly=Select[poly,MemberQ[#,x,Infinity]&];
-If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
-poly=Times@@Power@@@poly;
-];
-out=If[Head[out]===Plus,(#/poly^(order+1))&/@out,out/poly^(order+1)];
-(*out=out/poly^(order+1);*)
-(*out=Apart[out,x];*)
-out=Quiet[Apart[out,x],{Apart::ztest1}];
-out=If[Head[out]===Plus,List@@out,{out}];
-out=Factor[out];
-denPos=out/.fromSqrts//Factor;
-denPos=Denominator[denPos];
-denPos=PFFactorList/@denPos;
-(*denPos=Position[MemberQ[#,poly]&/@denPos[[All,All,1]],True][[All,1]];*)
-denPos=Position[MemberQ[#,{poly,1}]&/@denPos,True][[All,1]];
-out=out[[denPos]]poly^(1);
-If[(polyIn===Infinity)||(polyIn===1/x),
-out=out/.{x->1/x};
-];
-out=out//Factor//Total;
-out=out/.{i->I};
-out
-];
+PFApartSeriesCoefficient[in_,{x_,polyIn_,order_},opt:OptionsPattern[]]:=PFApartSeries[in,{x,polyIn,order},"SeriesCoefficient"->True,opt]
 
 
 (* ::Section:: *)
@@ -4337,7 +4310,7 @@ allcMs
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.13 PFSeries*)
 
 
