@@ -3229,7 +3229,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
@@ -3299,7 +3299,6 @@ functions=Join[functions,sqrtsFacL];
 minPowers=Join[minPowers,ConstantArray[1,Length[sqrtsFacL]]];
 (*Print[{inExpsp,functions,{expPsi,expY},minPowers,LOs}];*)
 ansatz=PFFunctionAnsatz[functions,{expPsi,expY},minPowers,LOs,x,"Unknowns"->a,Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
-Return[ansatz/.{a->Global`a}];
 as=Union[Cases[{ansatz},a[_][_],Infinity]];
 If[as==={},Print["cannot remove pole, no ansatz"];Return[$Failed]];
 ansatzExp=Table[PFSeries[ansatz,{x,p,If[p=!=\[Infinity],0,2]},
@@ -4045,7 +4044,7 @@ functionOrders
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.12 PFcMatrices*)
 
 
@@ -4156,14 +4155,13 @@ csolL2={};
 ,
 Yf=Yf[[1]];
 (*Yexp=psiExpTemp[[1]]^2D[psiExpTemp[[2]]/psiExpTemp[[1]],x];*)
-Global`tstout=psiExpTemp;
 Yexp=psiExpTemp[[1]]D[psiExpTemp[[2]],x]-psiExpTemp[[2]]D[psiExpTemp[[1]],x];
 If[PossibleZeroQ[Normal[Yexp]],Print["error: not enough Y-orders for cMatrix"]];
 (*removing log from Y[1]*)
 If[polyQ,
 poleOrderY=Select[PFFactorList[Yexp],#[[1]]===poly&];
 poleOrderY=If[poleOrderY==={},0,poleOrderY[[1,2]]];
-temp2=PFApartSeries[poly^-poleOrderY Yexp,{x,poly,2}];
+temp2=PFApartSeries[poly^-poleOrderY Yexp,{x,poly,expOrder-1-poleOrderY}];
 Yexp=poly^poleOrderY temp2;
 temp2=CoefficientList[temp2,x];
 nzPsi1=PFApartSeries[psiExpTemp[[1]],x->poly];
@@ -4212,10 +4210,10 @@ bsyExp=PFCollectFunctions[bsY]/.psiExpTemp;
 temp3={Yexp};
 Do[temp3=Append[temp3,D[temp3[[-1]],x]],dervOrderY];
 If[polyQ,
-{bsyExp,temp3}=PFApartSeries[{bsyExp,temp3},x->poly];
-poleOrderY=Map[If[#==={},0,#[[1,2]]]&@Select[PFFactorList[#],#[[1]]===poly&]&,{bsyExp,temp3},{2}];
-poleOrderY=poleOrderY//Total//Min;
-temp3=PFApartSeries[bsyExp . temp3,{x,poly,poleOrderY}];
+(*temp3=Table[PFApartSeries[temp3[[ii1]],{x,poly,expOrder-ii1}],{ii1,Length[temp3]}];
+bsyExp=Table[PFApartSeries[bsyExp[[ii1]],{x,poly,expOrder-Length[bsyExp]+ii1}],{ii1,Length[bsyExp]}];*)
+temp3=PFApartSeries[bsyExp temp3,{x,poly,1}];
+temp3=PFApartSeries[Total[temp3],x->poly];
 temp3=Flatten[CoefficientList[Numerator[temp3],x]];
 {nzPsi1,nzY}=Flatten[CoefficientList[Numerator[PFApartSeries[#,x->poly]],x]]&/@{psiExpTemp[[1,2]],Yexp};
 nzY={Or@@Thread[nzPsi1!=0],Or@@Thread[nzY!=0]};
