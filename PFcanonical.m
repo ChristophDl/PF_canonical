@@ -17,7 +17,7 @@ Print["Author: Christoph Dlapa"];*)
 (*SetOptions[EvaluationNotebook[],ShowGroupOpener->True]*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*Descriptions*)
 
 
@@ -1922,6 +1922,7 @@ out=out/.{HoldPattern[Complex[a_,b_]]:>a+i b};
 If[distributeQ&&MemberQ[{Power,Times},Head[out]],
 out=If[Head[out]===Times,List@@out,{out}];
 out=If[Head[#]===Power,List@@#,{#,1}]&/@out;
+If[!AllTrue[out[[All,2]],IntegerQ],Print["error: non-integer powers"];Return[$Failed]];
 num=Select[out,NonNegative[#[[2]]]&];
 den=Complement[out,num];
 den[[All,2]]=-den[[All,2]];
@@ -1941,7 +1942,6 @@ Do[den[[ii1,1]]=If[Head[den[[ii1,1]]]===Plus,(poly^-losDen[[ii1]] #)&/@den[[ii1,
 num[[All,1]]=PFApartSeries[num[[All,1]],{x,poly,neededOrder},"SquareRoots"->fromSqrts,"Distribute"->False];
 den[[All,1]]=PFApartSeries[den[[All,1]]^-1,{x,poly,neededOrder},"SquareRoots"->fromSqrts,"Distribute"->False];
 num=Join[num,den];
-
 num=Table[num[[ii1,1]],{ii1,Length[num]},{ii2,num[[ii1,2]]}]//Flatten;
 num=If[Head[#]===Plus,List@@#,{#}]&/@num;
 Do[temp=Flatten[KroneckerProduct@@num[[-2;;-1]]];
@@ -2498,7 +2498,9 @@ bs=A0[[-1]];
 bs=Append[-bs,1];
 
 singsPF=PFdenominators[bs,x];
-singsPF=Append[SortBy[singsPF,{Exponent[#,x],LeafCount[#]}&],\[Infinity]];
+singsPF=SortBy[singsPF,{Exponent[#,x],LeafCount[#]}&];
+(*singsPF=Append[singsPF,\[Infinity]];*)
+singsPF=Append[singsPF,DirectedInfinity[1]];
 LOList=PFFindLO[bs,{x,singsPF},Sequence@@FilterRules[opt,Options[PFFindLO]]];
 If[LOList===$Failed,Return[$Failed]];
 
@@ -3262,7 +3264,7 @@ psis=Cases[functions,psi[_][_][__]];
 Ys=Cases[functions,Y[_][_][__]];
 Gs=Cases[functions,G[_][__]];
 
-inExps=Table[PFSeries[inFac,{x,p,If[p=!=\[Infinity],-1,1]},
+inExps=Table[PFSeries[inFac,{x,p,If[p=!=\[Infinity],0,2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
 (*inExpsp=inExps;*)
 inExpsp=Table[If[MemberQ[{singsAllN[[ii1]]},x,Infinity],
@@ -3297,9 +3299,9 @@ functions=Join[functions,sqrtsFacL];
 minPowers=Join[minPowers,ConstantArray[1,Length[sqrtsFacL]]];
 (*Print[{inExpsp,functions,{expPsi,expY},minPowers,LOs}];*)
 ansatz=PFFunctionAnsatz[functions,{expPsi,expY},minPowers,LOs,x,"Unknowns"->a,Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
+Return[ansatz/.{a->Global`a}];
 as=Union[Cases[{ansatz},a[_][_],Infinity]];
 If[as==={},Print["cannot remove pole, no ansatz"];Return[$Failed]];
-Return[ansatz];
 ansatzExp=Table[PFSeries[ansatz,{x,p,If[p=!=\[Infinity],0,2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
 ansatzExpDerv=D[ansatzExp,x];
@@ -3332,7 +3334,7 @@ If[asol==={},Print["cannot remove pole, no solution"];Return[$Failed]];
 asol=asol[[1]];
 addITotal=ansatz/.asol/.{a[_][_]->0};
 out=inFac-(D[addITotal,x]/.dervRls)//PFCollectFunctions;
-outExps=Table[PFSeries[out,{x,p,If[p=!=\[Infinity],-1,1]},
+outExps=Table[PFSeries[out,{x,p,If[p=!=\[Infinity],0,2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
 ];
 
@@ -3363,6 +3365,7 @@ oldDV[[oldPos,2]]=oldDV[[oldPos,2]]/.GfixL[[ii1]];
 ,{ii1,Length[GfixL]},{ii2,Length[GfixL[[ii1]]]}];
 DownValues[PFSeriesStorage]=oldDV;
 
+(*Do[PFSeriesStorage[GfixL[[ii1,ii2,1]],{x,If[MemberQ[{Infinity,DirectedInfinity[1]},singsAllN[[ii1]]],Infinity|DirectedInfinity[1],singsAllN[[ii1]]]}]=GfixL[[ii1,ii2,2]],{ii1,Length[singsAllN]},{ii2,Length[GfixL[[ii1]]]}];*)
 Do[PFSeriesStorage[GfixL[[ii1,ii2,1]],{x,singsAllN[[ii1]]}]=GfixL[[ii1,ii2,2]],{ii1,Length[singsAllN]},{ii2,Length[GfixL[[ii1]]]}];
 
 (*Do[With[{o=If[singsAllN[[ii1]]=!=\[Infinity],0,2]},PFSeriesStorage[G[0][x],{x,singsAllN[[ii1]],_?(#<=o&)}]=YTempExp];
@@ -3575,10 +3578,10 @@ bs=bs Table[poly^(n-m),{m,0,n}]//Factor;
 den=PolynomialLCM@@Denominator[bs];
 bs=bs den Table[poly^(-n+m),{m,0,n}]//Factor;
 ];
-
 bs0=Table[PFApartSeries[bs[[ii1+1]],{x,poly,-n+ii1}],{ii1,0,n}];
 I0=Sum[bs0[[ii1+1]]D[poly^rr,{x,ii1}],{ii1,0,n}];
 I0=I0 poly^(n-rr);
+I0=I0//Factor;
 I0=PFApartSeries[I0,{x,poly,0}];
 rs=Solve[I0==0,rr];
 rs=rs[[All,1,2]]//Simplify//Sort;
@@ -4042,7 +4045,7 @@ functionOrders
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.12 PFcMatrices*)
 
 
@@ -4153,6 +4156,7 @@ csolL2={};
 ,
 Yf=Yf[[1]];
 (*Yexp=psiExpTemp[[1]]^2D[psiExpTemp[[2]]/psiExpTemp[[1]],x];*)
+Global`tstout=psiExpTemp;
 Yexp=psiExpTemp[[1]]D[psiExpTemp[[2]],x]-psiExpTemp[[2]]D[psiExpTemp[[1]],x];
 If[PossibleZeroQ[Normal[Yexp]],Print["error: not enough Y-orders for cMatrix"]];
 (*removing log from Y[1]*)
