@@ -3644,7 +3644,7 @@ out
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.8 PFPolyFrobeniusSolve*)
 
 
@@ -4373,7 +4373,7 @@ allcMs
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.13 PFSeries*)
 
 
@@ -4572,18 +4572,20 @@ If[Head[GtempExp]=!=SeriesData,
 GtempExp=GtempExp+SeriesData[x,x0,{},Gtemp[[2]]+infextra,Gtemp[[2]]+infextra+1,1];
 ];
 ];
-GtempExp=Integrate[GtempExp,x];
+
 Gconst=PFSeriesStorage[Gtemp[[1,0]],{x,x0}];
 If[Head[Gconst]===PFSeriesStorage,
 Gconst=Gtemp[[1,0]]];
 
 If[polyQ,
-GtempExp=GtempExp//Normal//TrigToExp;
-(*c0=PFApartSeries[GtempExp-PFApartSeries[GtempExp,{x,poly,-1},Sequence@@FilterRules[opt,Options[PFApartSeries]]],{x,poly,0},Sequence@@FilterRules[opt,Options[PFApartSeries]]]/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0,x->0};*)
+GtempExp=PFApartSeriesIntegrate[GtempExp,{x,poly,Gtemp[[2]]},Sequence@@FilterRules[opt,Options[PFApartSeriesIntegrate]]];
+(*GtempExp=GtempExp//Normal//TrigToExp;
 c0=PFApartSeriesCoefficient[GtempExp,{x,poly,0},Sequence@@FilterRules[opt,Options[PFApartSeries]]]/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0,x->0};
-GtempExp=GtempExp-c0+Gconst;
-GtempExp=PFApartSeries[GtempExp,{x,poly,Gtemp[[2]]},Sequence@@FilterRules[opt,Options[PFApartSeries]]];
+GtempExp=GtempExp-c0;*)
+GtempExp=GtempExp+Gconst;
+(*GtempExp=PFApartSeries[GtempExp,{x,poly,Gtemp[[2]]},Sequence@@FilterRules[opt,Options[PFApartSeries]]];*)
 ,
+GtempExp=Integrate[GtempExp,x];
 If[(!PossibleZeroQ[Normal[GtempExp]])&&(Gtemp[[2]]>=0),
 GtempExp=GtempExp-(SeriesCoefficient[GtempExp,{x,x0,0}]/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0,x->0});
 ];
