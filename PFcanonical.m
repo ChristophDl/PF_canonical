@@ -2051,7 +2051,7 @@ PFApartSeriesCoefficient[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApar
 PFApartSeriesCoefficient[in_,{x_,polyIn_,order_},opt:OptionsPattern[]]:=PFApartSeries[in,{x,polyIn,order},"SeriesCoefficient"->True,opt]
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.17 PFApartSeriesIntegrate & logFactorRl*)
 
 
@@ -2104,7 +2104,8 @@ Return[out];
 ];*)
 
 out=Integrate[out/.fromSqrts,x]/.toSqrts/.sqrtRedRl;
-
+out=out+a[-1];
+as=Join[as,{a[-1]}];
 out=PFApartSeries[out,{x,poly,order},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 out=out/.logFactorRl;
 out=out/.{RootSum[a_,Function[b_]]:>rS[a,b]}
@@ -2147,7 +2148,7 @@ If[logs=!={},Print["error log-asol 2: ",logs]];
 c0=PFApartSeriesCoefficient[out,{x,poly,0},Sequence@@FilterRules[opt,Options[PFApartSeriesCoefficient]]];
 c0=c0/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0};
 asol=CoefficientList[c0,Join[fromSqrts[[All,1]],{x}]];
-asol=Solve[asol==0,as];
+asol=Quiet[Solve[asol==0,as],{Solve::svars}];
 If[asol==={},
 Print["cannot normalize bc"],asol=asol[[1]]];
 out=out/.asol/.{a[_][_]->0};
@@ -3643,7 +3644,7 @@ out
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.8 PFPolyFrobeniusSolve*)
 
 
@@ -3754,63 +3755,8 @@ bsReduced=bsReduced poly^-r;
 bsReduced=Table[PFApartSeries[bsReduced[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,n}];
 {v2,rsv2}=PFPolyFrobeniusSolve[bsReduced,{x,poly,orderShift},"bsNormalized"->True,"Verbose"->verb,"NrOfSolutions"->sNr-1,"ReturnIndicials"->True];
 (*rsv2=Reverse[rsv2];*)
-v2=Table[PFApartSeries[v2[[ii1]],{x,poly,rsv2[[ii1]]+orderShift}],{ii1,Length[v2]}];
-v2=Table[v2[[ii1]]+PFpolyAnsatz[x,Exponent[poly,x]-1,a[ii1]] poly^(rsv2[[ii1]]+orderShift+1),{ii1,Length[v2]}];
-as=Union[Cases[v2,a[_][_],Infinity]];
-v2=Integrate[v2,x];
-v2=Table[PFApartSeries[v2[[ii1]],{x,poly,rsv2[[ii1]]+orderShift+1}],{ii1,Length[v2]}];
-(*v2=v2//Normal;
-v2=v2//TrigToExp;*)
-v2=v2/.logFactorRl;
-v2=v2/.{RootSum[a_,Function[b_]]:>rS[a,b]}
-//.{a_. rS[b_,c_]+d_. rS[b_,e_]:>rS[b,FullSimplify[a c+d e]]}
-/.{rS[a_,b_]:>RootSum[a,Function[b]]};
+v2=Table[PFApartSeriesIntegrate[v2[[ii1]],{x,poly,rsv2[[ii1]]+orderShift+1}],{ii1,Length[v2]}];
 
-polySings=Solve[poly==0,x][[All,1,2]]//Factor;
-logs=Union[Cases[{v2},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
-logs=Complement[logs,{Log[x-#1]}];
-(*logs=Complement[logs,{Log[poly]}];*)
-logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
-temp=Solve[#[[1]]==0,x][[All,1,2]]&/@temp//Flatten//Factor;
-Intersection[temp,polySings]==={}
-,{ii1,Length[logs]}];
-(*logs=Pick[logs,logtst];*)
-If[logs=!={},
-asol=Table[Coefficient[v2,logs[[ii1]],ii2],{ii1,Length[logs]},{ii2,Max[Flatten[Exponent[v2,logs[[ii1]]]]]}];
-asol=CoefficientList[asol,x];
-asol=Union[Flatten[asol]];
-(*If[asol==={},Print["error log-asol 1: ",logs]];*)
-asol=Quiet[Solve[asol==0,as],{Solve::svars}];
-asol=asol//Flatten;
-(*If[asol=!={},
-v2=v2/.asol[[1]];
-(*Print["error log-asol 2: ",logs];*)
-];
-v2=v2/.{a[_][_]->0};*)
-logs=Union[Cases[{v2},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
-logs=Complement[logs,{Log[x-#1]}];
-logs=Complement[logs,{Log[poly]}];
-logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
-temp=Solve[#[[1]]==0,x][[All,1,2]]&/@temp//Flatten//Factor;
-Intersection[temp,polySings]==={}
-,{ii1,Length[logs]}];
-logs=Pick[logs,logtst];
-If[logs=!={},Print["error log-asol 2: ",logs]];
-];
-(*c0=PFApartSeries[v2-PFApartSeries[v2,{x,poly,-1/2}],{x,poly,0}];*)
-(*c0=PFApartSeriesCoefficient[v2,{x,poly,0}];*)
-c0=PFApartSeriesCoefficient[v2,{x,poly,0}];
-c0=c0/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0};
-asol=CoefficientList[c0,x];
-asol=Solve[asol==0,as];
-If[asol==={},
-Print["cannot normalize bc"],asol=asol[[1]]];
-v2=v2/.asol/.{a[_][_]->0};
-(*AppendTo[Global`tstout,{tst,v2,rsv2,orderShift}];*)
-(*tst=Table[PFApartSeries[D[v2[[ii1]],x]-tst[[ii1]],{x,poly,rsv2[[ii1]]+orderShift}],{ii1,Length[v2]}];
-If[!AllTrue[tst,PossibleZeroQ],Print["c0 error"]];*)(*comment this check out once everything works*)
-(*v2=v2+Array[Unique[Global`c],Length[v2]];*)
-(*v2=v2/.{Log[-poly]->Log[poly]};*)
 v2=v2 out;
 (*v2=PFPolySeries[v2,{x,poly,orderShift}];*)
 (*v2=PFApartSeries[v2,{x,poly,order}];*)
