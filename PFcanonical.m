@@ -17,12 +17,12 @@ Print["Author: Christoph Dlapa"];*)
 (*SetOptions[EvaluationNotebook[],ShowGroupOpener->True]*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*Descriptions*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRule","PFFunctionAnsatz","PFCoefficientRules"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRule","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate"};
 
 
 (* ::Input::Initialization:: *)
@@ -294,6 +294,16 @@ PFFunctionAnsatz[functions,ellipticScalings,minPowers,maxPoles,x] returns an ans
 (* ::Input::Initialization:: *)
 PFCoefficientRules::usage="\
 PFCoefficientRules[Expression,functions] a version of CoefficientRules that also works for symbolic powers."
+
+
+(* ::Input::Initialization:: *)
+logFactorRl::usage="\
+logFactorRl is a rule that expands Log's into individual factors of the arguments."
+
+
+(* ::Input::Initialization:: *)
+PFApartSeriesIntegrate::usage="\
+PFApartSeriesIntegrate[expr,{x,poly,order}] uses partial fraction decomposition to expand the rational expression \"expr\" in the polynomial \"poly\" in \"x\", integrates in \"x\", and expands again up to the given \"order\"."
 
 
 (* ::Input::Initialization:: *)
@@ -1922,7 +1932,8 @@ out=out/.{HoldPattern[Complex[a_,b_]]:>a+i b};
 If[distributeQ&&MemberQ[{Power,Times},Head[out]],
 out=If[Head[out]===Times,List@@out,{out}];
 out=If[Head[#]===Power,List@@#,{#,1}]&/@out;
-If[!AllTrue[out[[All,2]],IntegerQ],Print["error: non-integer powers"];Return[$Failed]];
+(*If[!AllTrue[out[[All,2]],NumberQ],Print["error: non-integer powers"];Return[$Failed]];*)
+out=If[IntegerQ[#[[2]]],#,{#[[1]]^#[[2]],1}]&/@out;
 num=Select[out,NonNegative[#[[2]]]&];
 den=Complement[out,num];
 den[[All,2]]=-den[[All,2]];
@@ -1942,6 +1953,7 @@ Do[den[[ii1,1]]=If[Head[den[[ii1,1]]]===Plus,(poly^-losDen[[ii1]] #)&/@den[[ii1,
 num[[All,1]]=PFApartSeries[num[[All,1]],{x,poly,neededOrder},"SquareRoots"->fromSqrts,"Distribute"->False];
 den[[All,1]]=PFApartSeries[den[[All,1]]^-1,{x,poly,neededOrder},"SquareRoots"->fromSqrts,"Distribute"->False];
 num=Join[num,den];
+If[!AllTrue[num[[All,2]],IntegerQ],Print["error: non-integer powers"];Return[$Failed]];
 num=Table[num[[ii1,1]],{ii1,Length[num]},{ii2,num[[ii1,2]]}]//Flatten;
 num=If[Head[#]===Plus,List@@#,{#}]&/@num;
 Do[temp=Flatten[KroneckerProduct@@num[[-2;;-1]]];
@@ -1955,6 +1967,7 @@ If[coeffQ,
 out=PFApartSeries[out,{x,poly,order},"SquareRoots"->fromSqrts,"Distribute"->False,"SeriesCoefficient"->True];
 ];
 (*out=PFApartSeries[out,{x,poly,order},"SquareRoots"->fromSqrts,"Distribute"->False];*)
+out=out/.{i->I};
 Return[out];
 ];
 
@@ -2036,6 +2049,112 @@ PFApartSeriesCoefficient[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApar
 
 (* ::Input::Initialization:: *)
 PFApartSeriesCoefficient[in_,{x_,polyIn_,order_},opt:OptionsPattern[]]:=PFApartSeries[in,{x,polyIn,order},"SeriesCoefficient"->True,opt]
+
+
+(* ::Subsection:: *)
+(*1.1.17 PFApartSeriesIntegrate & logFactorRl*)
+
+
+(* ::Input::Initialization:: *)
+logFactorRl={a_RootSum:>a,Log[a_]:>(templog=PFFactorList[a];Sum[templog[[ii1,2]] Log[templog[[ii1,1]]],{ii1,Length[templog]}])};
+
+
+(* ::Input::Initialization:: *)
+Options[PFApartSeriesIntegrate]:=DeleteDuplicates[Join[{},Options[PFApartSeries]]];
+
+
+(* ::Input::Initialization:: *)
+PFApartSeriesIntegrate[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApartSeriesIntegrate[#,{x,poly,order},opt]&/@in;
+
+
+(* ::Input::Initialization:: *)
+PFApartSeriesIntegrate[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,fromSqrts,distributeQ,coeffQ,a,as,rS,polySings,logs,asol,ii1,ii2,logtst,temp,c0,sqrtRedRl,sqrtDervRl,sqrtFac,sqrtFacDerv,polySqrts,toSqrts},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeriesIntegrate];
+fromSqrts=OptionValue["SquareRoots"];
+distributeQ=OptionValue["Distribute"];
+coeffQ=OptionValue["SeriesCoefficient"];
+poly=polyIn;
+out=in;
+fromSqrts=Select[fromSqrts,MemberQ[{out},#[[1]],Infinity]&];
+sqrtRedRl={sqrt[n_][xs__]^a_:>sqrt[n][xs]^If[EvenQ[a],0,1] (sqrt[n][xs]/.fromSqrts)^(a-If[EvenQ[a],0,1])};
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
+toSqrts=RuleDelayed@@@Table[fromSqrts[[ii1,2,1]]^a_Rational->fromSqrts[[ii1,1]]fromSqrts[[ii1,2,1]]^(a-1/2),{ii1,Length[fromSqrts]}];
+
+poly=PFFactorList[poly];
+poly=Select[poly,MemberQ[#,x,Infinity]&];
+If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
+poly=Times@@Power@@@poly;
+
+out=PFApartSeries[out,{x,poly,order-1},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
+If[PossibleZeroQ[out],Return[out]];
+out=out+(Times@@fromSqrts[[All,1]])PFpolyAnsatz[x,Exponent[poly,x]-1,a] poly^order;
+as=Union[Cases[out,a[_],Infinity]];
+(*polySqrts=Select[fromSqrts,#[[2,1]]===poly&];
+fromSqrts=Complement[fromSqrts,polySqrts];*)
+
+(*If[fromSqrts=!={},
+sqrtFac=Times@@fromSqrts[[All,1]];
+sqrtFacDerv=D[sqrtFac,x]/.sqrtDervRl;
+out=out/.Thread[fromSqrts[[All,1]]->1];
+out=PFApartSeriesIntegrate[out,{x,poly,order},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeriesIntegrate]]];
+test=PFApartSeries[out,x->poly,"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
+Print[test];
+out=out sqrtFac-PFApartSeriesIntegrate[out sqrtFacDerv,{x,poly,order},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeriesIntegrate]]];
+Return[out];
+];*)
+
+out=Integrate[out/.fromSqrts,x]/.toSqrts/.sqrtRedRl;
+
+out=PFApartSeries[out,{x,poly,order},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
+out=out/.logFactorRl;
+out=out/.{RootSum[a_,Function[b_]]:>rS[a,b]}
+//.{a_. rS[b_,c_]+d_. rS[b_,e_]:>rS[b,FullSimplify[a c+d e]]}
+/.{rS[a_,b_]:>RootSum[a,Function[b]]};
+
+polySings=Solve[poly==0,x][[All,1,2]]//Factor;
+logs=Union[Cases[{out},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
+logs=Complement[logs,{Log[x-#1]}];
+(*logs=Complement[logs,{Log[poly]}];*)
+(*logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
+temp=Solve[#[[1]]==0,x][[All,1,2]]&/@temp//Flatten//Factor;
+Intersection[temp,polySings]==={}
+,{ii1,Length[logs]}];
+logs=Pick[logs,logtst];*)
+If[logs=!={},
+asol=Table[Coefficient[out,logs[[ii1]],ii2],{ii1,Length[logs]},{ii2,Max[Exponent[out,logs[[ii1]]]]}];
+asol=CoefficientList[asol,x];
+asol=Union[Flatten[asol]];
+(*If[asol==={},Print["error log-asol 1: ",logs]];*)
+asol=Quiet[Solve[asol==0,as],{Solve::svars}];
+asol=asol//Flatten;
+(*If[asol=!={},
+v2=v2/.asol[[1]];
+(*Print["error log-asol 2: ",logs];*)
+];
+v2=v2/.{a[_][_]->0};*)
+logs=Union[Cases[{out},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
+logs=Complement[logs,{Log[x-#1]}];
+logs=Complement[logs,{Log[poly]}];
+logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
+temp=Solve[#[[1]]==0,x][[All,1,2]]&/@temp//Flatten//Factor;
+Intersection[temp,polySings]==={}
+,{ii1,Length[logs]}];
+logs=Pick[logs,logtst];
+If[logs=!={},Print["error log-asol 2: ",logs]];
+];
+(*c0=PFApartSeries[v2-PFApartSeries[v2,{x,poly,-1/2}],{x,poly,0}];*)
+(*c0=PFApartSeriesCoefficient[v2,{x,poly,0}];*)
+c0=PFApartSeriesCoefficient[out,{x,poly,0},Sequence@@FilterRules[opt,Options[PFApartSeriesCoefficient]]];
+c0=c0/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0};
+asol=CoefficientList[c0,Join[fromSqrts[[All,1]],{x}]];
+asol=Solve[asol==0,as];
+If[asol==={},
+Print["cannot normalize bc"],asol=asol[[1]]];
+out=out/.asol/.{a[_][_]->0};
+If[coeffQ,out=PFApartSeriesCoefficient[out,{x,poly,order},Sequence@@FilterRules[opt,Options[PFApartSeriesCoefficient]]]];
+
+out
+];
 
 
 (* ::Section:: *)
@@ -3229,7 +3348,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
@@ -3526,10 +3645,6 @@ out
 
 (* ::Subsection::Closed:: *)
 (*4.1.8 PFPolyFrobeniusSolve*)
-
-
-(* ::Input::Initialization:: *)
-logFactorRl={a_RootSum:>a,Log[a_]:>(templog=PFFactorList[a];Sum[templog[[ii1,2]] Log[templog[[ii1,1]]],{ii1,Length[templog]}])};
 
 
 (* ::Input::Initialization:: *)
