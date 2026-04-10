@@ -3349,7 +3349,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
@@ -3422,27 +3422,28 @@ ansatz=PFFunctionAnsatz[functions,{expPsi,expY},minPowers,LOs,x,"Unknowns"->a,Se
 as=Union[Cases[{ansatz},a[_][_],Infinity]];
 If[as==={},Print["cannot remove pole, no ansatz"];Return[$Failed]];
 ansatzExp=Table[PFSeries[ansatz,{x,p,If[p=!=\[Infinity],0,2]},
-Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
+Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN[[subTractPos]]}];
 ansatzExpDerv=D[ansatzExp,x];
 (*inExpsp=inExps;*)
-ansatzExpDerv=Table[If[MemberQ[{singsAllN[[ii1]]},x,Infinity],
-PFApartSeries[ansatzExpDerv[[ii1]]-PFApartSeriesCoefficient[ansatzExpDerv[[ii1]],{x,singsAllN[[ii1]],-1},Sequence@@FilterRules[opt,Options[PFApartSeries]]]/singsAllN[[ii1]],{x,singsAllN[[ii1]],-1},Sequence@@FilterRules[opt,Options[PFApartSeries]]]
+ansatzExpDerv=Table[p=singsAllN[[subTractPos[[ii1]]]];
+If[MemberQ[{p},x,Infinity],
+PFApartSeries[ansatzExpDerv[[ii1]]-PFApartSeriesCoefficient[ansatzExpDerv[[ii1]],{x,p,-1},Sequence@@FilterRules[opt,Options[PFApartSeries]]]/p,{x,p,-1},Sequence@@FilterRules[opt,Options[PFApartSeries]]]
 ,
-If[singsAllN[[ii1]]=!=\[Infinity],
-Series[ansatzExpDerv[[ii1]],{x,singsAllN[[ii1]],-1}]-SeriesCoefficient[ansatzExpDerv[[ii1]],{x,singsAllN[[ii1]],-1}]/(x-singsAllN[[ii1]])
+If[p=!=\[Infinity],
+Series[ansatzExpDerv[[ii1]],{x,p,-1}]-SeriesCoefficient[ansatzExpDerv[[ii1]],{x,p,-1}]/(x-p)
 ,
 Series[ansatzExpDerv[[ii1]],{x,\[Infinity],1}]-SeriesCoefficient[ansatzExpDerv[[ii1]],{x,\[Infinity],1}]/x
 ]
 ]
-,{ii1,Length[singsAllN]}];
-eqs=ansatzExpDerv-inExpsp;
-eqs=Table[
+,{ii1,Length[subTractPos]}];
+eqs=ansatzExpDerv-inExpsp[[subTractPos]];
+eqs=Table[p=singsAll[[subTractPos[[ii1]]]]^(-LOs[[subTractPos[[ii1]]]]+1);
 If[Head[eqs[[ii1]]]===SeriesData,
 temp=eqs[[ii1,3]];
 ,
 temp=If[Head[eqs[[ii1]]]===Plus,
-(# singsAll[[ii1]]^(-LOs[[ii1]]+1))&/@eqs[[ii1]],
-eqs[[ii1]] singsAll[[ii1]]^(-LOs[[ii1]]+1)];
+(# p)&/@eqs[[ii1]],
+eqs[[ii1]] p];
 temp=CoefficientList[temp,x];
 ];
 temp
@@ -3457,7 +3458,19 @@ outExps=Table[PFSeries[out,{x,p,If[p=!=\[Infinity],0,2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
 ];
 
-outExpsI=Integrate[outExps,x];
+check=Table[PFSeriesLO[outExps[[ii1]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
+check[[-1]]=check[[-1]]-2;
+If[!AllTrue[check,#>=(-1)&],Print["error: not all poles subtracted! ",check]];
+
+(*outExpsI=Integrate[outExps,x];*)
+outExpsI=Table[p=singsAllN[[ii1]];
+If[MemberQ[{p},x,Infinity],
+PFApartSeriesIntegrate[outExps[[ii1]],{x,p,1}]
+,
+Integrate[outExps[[ii1]],x]
+]
+,{ii1,Length[singsAllN]}];
+
 logs=Cases[#,Log[_]|ArcTan[_]|ArcTanh[_]|RootSum[_,_],Infinity]&/@outExpsI;
 
 GfixL={};
@@ -4373,7 +4386,7 @@ allcMs
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.13 PFSeries*)
 
 
