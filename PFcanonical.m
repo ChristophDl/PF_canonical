@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRule","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRule","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate"};
 
 
 (* ::Input::Initialization:: *)
@@ -203,6 +203,11 @@ BFunctionsFromPF[x,{singularities,LOList}] determines all possible independent f
 (* ::Input::Initialization:: *)
 DefinePoleFreeGNew::usage="\
 DefinePoleFreeGNew[in,x,{singularities,LOList}] defines a new G-function through D[G,x]==in and then subsequently makes it free of poles by suitable subtractions."
+
+
+(* ::Input::Initialization:: *)
+DefinePoleFreeGNewLOA::usage="\
+DefinePoleFreeGNewLOA[in,x,{singularities,LOList}] defines a new G-function through D[G,x]==in and then subsequently makes it free of poles by suitable subtractions."
 
 
 (* ::Input::Initialization:: *)
@@ -3349,7 +3354,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
@@ -3520,6 +3525,130 @@ If[!check,MessagePrint[True,"Gderv-error"]];
 If[skipQ,sqrtsFac=False];
 
 {newGDervRl,addITotal,sqrtsFac,Gfix}
+];
+
+
+(* ::Subsection:: *)
+(*4.1.6b DefinePoleFreeGNewLOA*)
+
+
+(* ::Input::Initialization:: *)
+Options[DefinePoleFreeGNewLOA]:=DeleteDuplicates[Join[{"SquareRoots"->{},"SkipGPoleSubtraction"->False,"Verbose"->1,"DerivativeRules"->{},"LOInfo"->{{},{}}}]];
+DefinePoleFreeGNewLOA[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,inFac,fromSqrts,sqrtDervRl,ii1,ii2,dervRls,singsAll,singsAllN,LOListAll,functions,rem,psis,Ys,Gs,out,check,newGDervRl,addITotal,LOs,expPsi,expY,minPowers,ansatz,as,a,eqs,LOsrat,LOsElim,asol,temp},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[DefinePoleFreeGNewLOA];
+skipQ=OptionValue["SkipGPoleSubtraction"];
+verb=OptionValue["Verbose"];
+dervRls=OptionValue["DerivativeRules"];
+{singsAll,LOListAll}=OptionValue["LOInfo"];
+
+newGDerv=in;
+sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][__],Infinity]];
+sqrtsFac=Times@@sqrtsFacL;
+(*newGDerv=newGDerv/.{sqrt[_][__]->1};*)
+inFac=newGDerv//Factor;
+fromSqrts=OptionValue["SquareRoots"];
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
+singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;
+singsAll[[-1]]=1/x;
+
+functions=Integrate[dervRls[[All,1]],x];
+functions=Union[functions,LOListAll[[All,1]]];
+rem=functions;
+rem=Cases[rem,Derivative[_][_][__]];
+While[rem=!={},
+rem=Integrate[rem,x];
+functions=Union[functions,rem];
+rem=Cases[rem,Derivative[_][_][__]];
+];
+psis=Cases[functions,psi[_][_][__]];
+Ys=Cases[functions,Y[_][_][__]];
+Gs=Cases[functions,G[_][__]];
+(*Gfix=Union[Cases[inExpsp,G[_],Infinity]];
+Gfix=Select[Gs,MemberQ[Gfix,#[[0]]]&];*)
+(*functions=Join[psis,Ys,Gs];*)
+If[skipQ,
+addITotal=0;
+out=inFac;
+Goto["skip subtraction"];
+];
+
+{expPsi,expY}=EllipticScaling[inFac,dervRls,x];
+LOs=Table[PFSeriesLO[inFac,{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
+(*If[skipQ||(!(AnyTrue[LOs[[1;;-2]],#<(-1)&]||(LOs[[-1]]<1))),
+Goto["skip subtraction"];
+];*)
+
+LOs=If[#===Infinity,0,#]&/@LOs;
+LOs[[1;;-2]]=If[#<0,#+1,0]&/@LOs[[1;;-2]];
+LOs[[-1]]=If[#<2,#-1,2]&@LOs[[-1]];
+
+minPowers=-Exponent[Denominator[inFac],#]&/@functions;
+minPowers=If[#<0,#+1,#]&/@minPowers;
+functions=Join[functions,sqrtsFacL];
+minPowers=Join[minPowers,ConstantArray[1,Length[sqrtsFacL]]];
+Print[{functions,{expPsi,expY},minPowers,LOs}];
+ansatz=PFFunctionAnsatz[functions,{expPsi,expY},minPowers,LOs,x,"Unknowns"->a,Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
+Print[2];
+as=Union[Cases[{ansatz},a[_][_],Infinity]];
+eqs=inFac-(D[ansatz,x]/.dervRls/.sqrtDervRl);
+out=eqs=PFCollectFunctions[eqs,"ListOutput"->True];
+LOs=Table[PFSeriesLO[eqs[[ii2]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]},{ii2,Length[eqs]}];
+LOsElim=LOs;
+LOsElim[[1;;-2]]=-LOsElim[[1;;-2]]-1;
+LOsElim[[-1]]=-LOsElim[[-1]]+1;
+eqs=eqs/.{\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "_", "]"}], "[", "_", "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)->1}/.Thread[functions->1];
+LOsrat=Table[PFSeriesLO[eqs[[ii2]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]},{ii2,Length[eqs]}];
+eqs=Table[eqs[[ii2]]singsAll[[ii1]]^-LOsrat[[ii1,ii2]],{ii1,Length[singsAll]},{ii2,Length[eqs]}];
+eqs=Table[
+PFApartSeries[eqs[[ii1,ii2]]-PFApartSeriesCoefficient[eqs[[ii1,ii2]],{x,singsAll[[ii1]],LOsElim[[ii1,ii2]]},Sequence@@FilterRules[opt,Options[PFApartSeriesCoefficient]]]singsAll[[ii1]]^LOsElim[[ii1,ii2]],{x,singsAll[[ii1]],LOsElim[[ii1,ii2]]},Sequence@@FilterRules[opt,Options[PFApartSeries]]]
+,{ii1,Length[singsAll]},{ii2,Length[eqs[[ii1]]]}];
+eqs=eqs//Flatten//Union;
+eqs=CoefficientList[eqs,x]//Flatten//Union;
+asol=Quiet[Solve[eqs==0,as],{Solve::svars}];
+If[asol==={},Print["cannot subtract poles"];Return[$Failed]];
+asol=asol[[1]];
+
+{out,addITotal}={out,ansatz}/.asol;
+
+
+out=SortBy[out,Total[Cases[{#},Derivative[_][_][__],Infinity][[All,0,0,1]]]&];
+(*out=SortBy[out,Max[Cases[{#},Derivative[_][_][__],Infinity][[All,0,0,1]]]&];*)
+
+eqs=CoefficientList[out//Reverse//Numerator,Append[functions,x]];
+Do[temp=Quiet[Solve[eqs[[ii1]]==0,as],{Solve::svars}]//Flatten;
+asol=Join[asol,temp];
+asol[[All,2]]=asol[[All,2]]//.asol;
+eqs=eqs/.asol;
+,{ii1,Length[out]}];
+{out,addITotal}={out,ansatz}/.asol/.{a[_][_]->0};
+out=out//Total;
+
+Label["skip subtraction"];
+
+newGDerv=out;
+newGDerv=newGDerv/sqrtsFac-G[0][x] (D[sqrtsFac,x]/.sqrtDervRl)/sqrtsFac;
+newGDervRl={G[0]'[x]->newGDerv};
+addITotal=sqrtsFac G[0][x]+addITotal;
+
+newGDerv=newGDerv//Factor;
+addITotal=addITotal//Factor;
+newGDervRl={G[0]'[x]->newGDerv};
+(*out=inFac-(D[addITotal,x]/.dervRls)*)
+check=PossibleZeroQ[in-(D[addITotal,x]/.newGDervRl/.dervRls/.sqrtDervRl)];
+If[!check,MessagePrint[True,"Gderv-error"]];
+
+If[skipQ,sqrtsFac=False];
+
+{newGDervRl,addITotal,sqrtsFac}
 ];
 
 
@@ -4692,13 +4821,15 @@ opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCollectFunctions];
 listQ=OptionValue["ListOutput"];
 functions=functionsIn;
 functions=Union[Flatten[{functions}]];
-out=in//Normal//Factor;
-{num,den}=NumeratorDenominator[out];
-(*num=Collect[num,functions,Factor];
-num=If[FreeQ[{num},Alternatives@@functions,Infinity]||(Head[num]=!=Plus),{num},List@@num];
-out=num/den;
-out=out//Factor;*)
-out=Factor[MonomialList[Numerator[out],functions]/Denominator[out]];
+out=in//Normal;
+(*out=out//Factor;*)
+out=If[Head[out]===Plus,List@@out,{out}];
+den=PolynomialLCM@@Denominator[out];
+num=Total[out den];
+num=MonomialList[num,functions];
+out=Factor[num/den];
+(*{num,den}=NumeratorDenominator[out];
+out=Factor[MonomialList[Numerator[out],functions]/Denominator[out]];*)
 If[!listQ,out=Total[out]];
 out
 ];
