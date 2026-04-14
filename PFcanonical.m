@@ -3528,7 +3528,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6b DefinePoleFreeGNewLOA*)
 
 
@@ -4888,7 +4888,7 @@ bs
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.16 PFFunctionAnsatz*)
 
 
@@ -4914,13 +4914,27 @@ maxPowers=ConstantArray[maxPowers,Length[functions]];
 maxPowers[[Gpos]]=4;
 maxPowers[[sqrtpos]]=1;
 ];
-functionPowers=Array[a,Length[functions]];
-iter={functionPowers,minPowers,maxPowers}//Transpose;
+as=functionPowers=Array[a,Length[functions]];
+ellipticFunctionScalings=ellipticFunctionScalings . functionPowers-ellipticScalings;
+ellipticFunctionScalings=Quiet[Solve[ellipticFunctionScalings==0,functionPowers],{Solve::svars}];
+If[ellipticFunctionScalings==={},Print["no valid ansatz"];Return[If[listQ,{},0]]];
+ellipticFunctionScalings=ellipticFunctionScalings[[1]];
+
+functionPowers=functionPowers/.ellipticFunctionScalings;
+as=Complement[as,ellipticFunctionScalings[[All,1]]];
+aPowers=minPowers<=functionPowers<=maxPowers;
+aPowers=Thread[aPowers];
+(*aPowers=Table[Reduce[aPowers,{as[[ii1]]},DeleteCases[as,as[[ii1]]]],{ii1,Length[as]}];*)
+aPowers=RegionBounds[ImplicitRegion[aPowers,Evaluate[as]]];
+
+iter={as,aPowers[[All,1]],aPowers[[All,2]]}//Transpose;
 aPowers=Table[functionPowers,Evaluate[Sequence@@iter]];
 aPowers=Flatten[aPowers,Length[Dimensions[aPowers]]-2];
-ellipticFunctionScalings=aPowers . Transpose[ellipticFunctionScalings];
+functionPowers=Select[aPowers,And@@Thread[minPowers<=#<=maxPowers]&];
+
+(*ellipticFunctionScalings=aPowers . Transpose[ellipticFunctionScalings];
 functionPowers=Position[(#===ellipticScalings)&/@ellipticFunctionScalings,True][[All,1]];
-functionPowers=aPowers[[functionPowers]];
+functionPowers=aPowers[[functionPowers]];*)
 
 If[functionPowers==={},Print["no valid ansatz"];Return[If[listQ,{},0]]];
 
