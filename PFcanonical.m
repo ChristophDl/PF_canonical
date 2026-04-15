@@ -3422,7 +3422,6 @@ minPowers=-Exponent[Denominator[inFac],#]&/@functions;
 (*minPowers=If[#<0,#+1,#]&/@minPowers;*)
 functions=Join[functions,sqrtsFacL];
 minPowers=Join[minPowers,ConstantArray[1,Length[sqrtsFacL]]];
-(*Print[{inExpsp,functions,{expPsi,expY},minPowers,LOs}];*)
 ansatz=PFFunctionAnsatz[functions,{expPsi,expY},minPowers,LOs,x,"Unknowns"->a,Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
 as=Union[Cases[{ansatz},a[_][_],Infinity]];
 If[as==={},Print["cannot remove pole, no ansatz"];Return[$Failed]];
@@ -3528,7 +3527,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6b DefinePoleFreeGNewLOA*)
 
 
@@ -4945,10 +4944,12 @@ aPowers=minPowers<=functionPowers<=maxPowers;
 aPowers=Thread[aPowers];
 (*aPowers=Table[Reduce[aPowers,{as[[ii1]]},DeleteCases[as,as[[ii1]]]],{ii1,Length[as]}];*)
 aPowers=RegionBounds[ImplicitRegion[aPowers,Evaluate[as]]];
+aPowers=Ceiling[aPowers];
 
 iter={as,aPowers[[All,1]],aPowers[[All,2]]}//Transpose;
 aPowers=Table[functionPowers,Evaluate[Sequence@@iter]];
 aPowers=Flatten[aPowers,Length[Dimensions[aPowers]]-2];
+aPowers=Select[aPowers,AllTrue[#,Head[#]===Integer&]&];
 functionPowers=Select[aPowers,And@@Thread[minPowers<=#<=maxPowers]&];
 
 (*ellipticFunctionScalings=aPowers . Transpose[ellipticFunctionScalings];
