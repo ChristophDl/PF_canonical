@@ -3527,7 +3527,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.6b DefinePoleFreeGNewLOA*)
 
 
@@ -3587,7 +3587,7 @@ LOs[[-1]]=If[#<2,#-1,2]&@LOs[[-1]];
 
 minPowers=PolynomialLCM@@Denominator[Append[dervRls[[All,2]],inFac]];
 minPowers=-Exponent[minPowers,#]&/@functions;
-minPowers=If[#<0,#+1,#]&/@minPowers;
+(*minPowers=If[#<0,#+1,#]&/@minPowers;*)
 functions=Join[functions,sqrtsFacL];
 minPowers=Join[minPowers,ConstantArray[1,Length[sqrtsFacL]]];
 Print[1];
@@ -3637,7 +3637,7 @@ asol=asol[[1]];
 
 out=SortBy[out,Total[Cases[{#},Derivative[_][_][__],Infinity][[All,0,0,1]]]&];
 (*out=SortBy[out,Max[Cases[{#},Derivative[_][_][__],Infinity][[All,0,0,1]]]&];*)
-
+Return[{out,ansatz,asol}/.{a->Global`a}];
 eqs=CoefficientList[out//Reverse//Numerator,Append[functions,x]];
 Do[Print[{ii1,Length[eqs]}];
 temp=Quiet[Solve[eqs[[ii1]]==0,as],{Solve::svars}]//Flatten;
@@ -3646,7 +3646,7 @@ asol[[All,2]]=asol[[All,2]]/.tempD;
 eqs=eqs/.tempD;
 asol=Join[asol,temp];
 ,{ii1,Length[eqs]}];
-{out,addITotal}={out,ansatz}/.asol/.{a[_][_]->0};
+{out,addITotal}={out,addITotal}/.asol/.{a[_][_]->0};
 out=out//Total;
 
 Label["skip subtraction"];
