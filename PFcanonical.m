@@ -3354,7 +3354,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
@@ -3482,9 +3482,13 @@ Do[If[logs[[ii1]]==={},AppendTo[GfixL,{}];Continue[]];
 Gfix=Coefficient[Normal[outExpsI[[ii1]]],logs[[ii1]]];
 Gcs=Union[Cases[{Gfix},G[_],Infinity]];
 Gfix=Quiet[Solve[Gfix==0,Gcs],{Solve::svars}];
-If[Gfix==={},Print["cannot remove log in ",outExpsI[[ii1]]]];
+If[Gfix==={},
+Print["Warning: cannot remove log in ",outExpsI[[ii1]]];
+,
+Gfix=Gfix[[1]];
+];
 outExpsI[[ii1]]=outExpsI[[ii1]]/.Gfix;
-AppendTo[GfixL,Gfix[[1]]];
+AppendTo[GfixL,Gfix];
 ,{ii1,Length[logs]}];
 If[MemberQ[GfixL,x,Infinity],Print["error: x in Gc"]];
 
@@ -3522,12 +3526,11 @@ check=PossibleZeroQ[in-(D[addITotal,x]/.newGDervRl/.dervRls/.sqrtDervRl)];
 If[!check,MessagePrint[True,"Gderv-error"]];
 
 If[skipQ,sqrtsFac=False];
-
 {newGDervRl,addITotal,sqrtsFac,Gfix}
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6b DefinePoleFreeGNewLOA*)
 
 
@@ -4570,6 +4573,7 @@ tempLO=PFSeriesLO[#,{x,x0},Sequence@@FilterRules[opt,Options[PFSeriesLO]]]&/@tem
 nzPos=Position[(#>or)&/@tempLO,False][[All,1]];
 temp=If[(nzPos==={})&&(!polyQ),
 tempLO=Min[tempLO];
+If[tempLO===DirectedInfinity[1],tempLO=or+1];
 SeriesData[x,x0,{},Numerator[tempLO],Numerator[tempLO],Denominator[tempLO]]
 ,
 temp[[nzPos]]//Total
