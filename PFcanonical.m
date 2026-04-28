@@ -2073,8 +2073,58 @@ PFApartSeriesIntegrate[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApartS
 
 
 (* ::Input::Initialization:: *)
-PFApartSeriesIntegrate[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,fromSqrts,distributeQ,coeffQ,a,as,rS,polySings,logs,asol,ii1,ii2,logtst,temp,c0,sqrtRedRl,sqrtDervRl,sqrtFac,sqrtFacDerv,polySqrts,toSqrts},
+PFApartSeriesIntegrate[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,fromSqrts,distributeQ,coeffQ,a,as,rS,polySings,logs,asol,ii1,ii2,logtst,temp,c0,sqrtRedRl,sqrtDervRl,sqrtFac,toSqrts,LO,ordersShift,ansatz,ansatzDerv,eqs,log},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeriesIntegrate];
+fromSqrts=OptionValue["SquareRoots"];
+distributeQ=OptionValue["Distribute"];
+coeffQ=OptionValue["SeriesCoefficient"];
+poly=polyIn;
+out=in;
+fromSqrts=Select[fromSqrts,MemberQ[{out},#[[1]],Infinity]&];
+sqrtFac=Times@@fromSqrts[[All,1]];
+sqrtRedRl={sqrt[n_][xs__]^a_:>sqrt[n][xs]^If[EvenQ[a],0,1] (sqrt[n][xs]/.fromSqrts)^(a-If[EvenQ[a],0,1])};
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
+toSqrts=RuleDelayed@@@Table[fromSqrts[[ii1,2,1]]^a_Rational->fromSqrts[[ii1,1]]fromSqrts[[ii1,2,1]]^(a-1/2),{ii1,Length[fromSqrts]}];
+
+poly=PFFactorList[poly];
+poly=Select[poly,MemberQ[#,x,Infinity]&];
+If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
+poly=Times@@Power@@@poly;
+
+(*LO=PFSeriesLO[out,{x,poly},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];*)
+LO=PFSeriesLO[out,{x,poly}];
+
+ansatz=Sum[sqrtFac PFpolyAnsatz[x,Exponent[poly,x]-1,a[ii1]]poly^ii1,{ii1,1+LO,order}];
+(*ansatz=ansatz/.{a[0][0]->0};*)
+ansatz=ansatz+sqrtFac^0 PFpolyAnsatz[x,Exponent[poly,x]-1,a[log]]Log[poly];
+as=Union[Cases[{ansatz},a[_][_],Infinity]];
+ansatzDerv=D[ansatz,x]/.sqrtDervRl;
+
+out=PFApartSeries[out,{x,poly,order-1},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
+If[PossibleZeroQ[out],Return[out]];
+
+eqs=PFApartSeries[poly^(-LO+1) (out-ansatzDerv),{x,poly,order-LO},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
+
+eqs=CoefficientList[eqs,{x,Log[poly]}];
+asol=Quiet[Solve[eqs==0,as],{Solve::svars}];
+If[asol==={},Print["PFApartSeriesIntegrate unsuccessful: ",in];Return[$Failed]];
+
+out=ansatz/.asol[[1]];
+eqs=Coefficient[out,Log[poly]];
+eqs=CoefficientList[eqs,x];
+asol=Quiet[Solve[eqs==0,as],{Solve::svars}]//Flatten;
+out=out/.asol/.{a[_][_]->0};
+
+c0=PFApartSeriesCoefficient[out,{x,poly,0},Sequence@@FilterRules[opt,Options[PFApartSeriesCoefficient]]];
+c0=c0/.{Log[_]->0,sqrt[_][__]->0};
+out=out-c0;
+out
+];
+
+
+(* ::Input::Initialization:: *)
+PFApartSeriesIntegrateOld[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,fromSqrts,distributeQ,coeffQ,a,as,rS,polySings,logs,asol,ii1,ii2,logtst,temp,c0,sqrtRedRl,sqrtDervRl,sqrtFac,sqrtFacDerv,polySqrts,toSqrts},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeriesIntegrateOld];
 fromSqrts=OptionValue["SquareRoots"];
 distributeQ=OptionValue["Distribute"];
 coeffQ=OptionValue["SeriesCoefficient"];
@@ -2093,7 +2143,7 @@ poly=Times@@Power@@@poly;
 out=PFApartSeries[out,{x,poly,order-1},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 If[PossibleZeroQ[out],Return[out]];
 out=out+(Times@@fromSqrts[[All,1]])PFpolyAnsatz[x,Exponent[poly,x]-1,a] poly^order;
-as=Union[Cases[out,a[_],Infinity]];
+as=Union[Cases[{out},a[_],Infinity]];
 (*polySqrts=Select[fromSqrts,#[[2,1]]===poly&];
 fromSqrts=Complement[fromSqrts,polySqrts];*)
 
@@ -2119,13 +2169,26 @@ out=out/.{RootSum[a_,Function[b_]]:>rS[a,b]}
 polySings=Solve[poly==0,x][[All,1,2]]//Factor;
 logs=Union[Cases[{out},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
 logs=Complement[logs,{Log[x-#1]}];
-
-(*logs=Complement[logs,{Log[poly]}];*)
-(*logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
-temp=Solve[#[[1]]==0,x][[All,1,2]]&/@temp//Flatten//Factor;
-Intersection[temp,polySings]==={}
+(*For now: try to remove all logs that have singularities different from the ones in poly*)
+logs=Complement[logs,{Log[poly]}];
+logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
+temp=Solve[#[[1]]==0,x][[All,1,2]]&/@temp//Factor;
+MemberQ[temp,{}]||(Complement[Flatten[temp],polySings]=!={})
+(*Intersection[temp//Flatten,polySings]==={}*)
 ,{ii1,Length[logs]}];
-logs=Pick[logs,logtst];*)
+logs=Pick[logs,logtst];
+out=out/.Thread[logs->(TrigToExp[Normal[logs]]/.logFactorRl)];
+out=PFApartSeries[out,{x,poly,order},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
+logs=Union[Cases[{out},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
+logs=Complement[logs,{Log[x-#1]}];
+logs=Complement[logs,{Log[poly]}];
+logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
+temp=Solve[#[[1]]==0,x][[All,1,2]]&/@temp//Factor;
+MemberQ[temp,{}]||(Complement[Flatten[temp],polySings]=!={})
+(*Intersection[temp//Flatten,polySings]==={}*)
+,{ii1,Length[logs]}];
+logs=Pick[logs,logtst];Print[logs];
+Return[{logs,out,as}/.a->Global`a];
 
 If[logs=!={},
 asol=Table[Coefficient[out,logs[[ii1]],ii2],{ii1,Length[logs]},{ii2,Max[Exponent[out,logs[[ii1]]]]}];
@@ -2133,13 +2196,15 @@ asol=CoefficientList[asol,x];
 asol=Union[Flatten[asol]];
 (*If[asol==={},Print["error log-asol 1: ",logs]];*)
 asol=Quiet[Solve[asol==0,as],{Solve::svars}];
-asol=asol//Flatten;
-Print[asol];
+asol=asol//Flatten;Print[asol];
 (*If[asol=!={},
 v2=v2/.asol[[1]];
 (*Print["error log-asol 2: ",logs];*)
 ];
 v2=v2/.{a[_][_]->0};*)
+out=out/.asol;
+out=PFApartSeries[out,{x,poly,order},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
+
 logs=Union[Cases[{out},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
 logs=Complement[logs,{Log[x-#1]}];
 logs=Complement[logs,{Log[poly]}];
@@ -3466,20 +3531,20 @@ Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
 check=Table[PFSeriesLO[outExps[[ii1]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
 check[[-1]]=check[[-1]]-2;
 If[!AllTrue[check,#>=(-1)&],Print["error: not all poles subtracted! ",check]];
-
+Print[outExps];
 (*outExpsI=Integrate[outExps,x];*)
 outExpsI=Table[p=singsAllN[[ii1]];
 If[MemberQ[{p},x,Infinity],
-PFApartSeriesIntegrate[outExps[[ii1]],{x,p,1}]
+PFApartSeriesIntegrate[outExps[[ii1]],{x,p,1},Sequence@@FilterRules[opt,Options[PFApartSeriesIntegrate]]]
 ,
-Integrate[outExps[[ii1]],x]
+Integrate[outExps[[ii1]],x]/.logFactorRl
 ]
 ,{ii1,Length[singsAllN]}];
 (*Print[outExps];
 Print[outExpsI];*)
 
 logs=Cases[#,Log[_]|ArcTan[_]|ArcTanh[_]|RootSum[_,_],Infinity]&/@outExpsI;
-
+Print[outExpsI];
 GfixL={};
 Do[If[logs[[ii1]]==={},AppendTo[GfixL,{}];Continue[]];
 Gfix=Coefficient[Normal[outExpsI[[ii1]]],logs[[ii1]]];
@@ -4076,11 +4141,12 @@ sqrtsLO=(sqrts/.fromSqrts)[[All,1]];
 If[x0===Infinity,
 sqrtsLO=-Exponent[sqrtsLO,x]/2;
 ,
-If[singPos==={},
+(*If[singPos==={},
 sqrtsLO=ConstantArray[0,Length[sqrtsLO]];
 ,
 sqrtsLO=If[#===singsAll[[singPos[[1,1]]]],1/2,0]&/@sqrtsLO;
-];
+];*)
+sqrtsLO=If[#===poly,1/2,0]&/@sqrtsLO;
 ];
 sqrtsLO=Thread[sqrts->sqrtsLO];
 LOListAll=Join[LOListAll,sqrtsLO];
@@ -4753,7 +4819,7 @@ GtempExp=GtempExp-c0;*)
 GtempExp=GtempExp+Gconst;
 (*GtempExp=PFApartSeries[GtempExp,{x,poly,Gtemp[[2]]},Sequence@@FilterRules[opt,Options[PFApartSeries]]];*)
 ,
-GtempExp=Integrate[GtempExp,x];
+GtempExp=Integrate[GtempExp,x]/.logFactorRl;
 If[(!PossibleZeroQ[Normal[GtempExp]])&&(Gtemp[[2]]>=0),
 GtempExp=GtempExp-(SeriesCoefficient[GtempExp,{x,x0,0}]/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0,x->0});
 ];
