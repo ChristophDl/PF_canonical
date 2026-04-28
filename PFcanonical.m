@@ -2056,7 +2056,7 @@ PFApartSeriesCoefficient[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApar
 PFApartSeriesCoefficient[in_,{x_,polyIn_,order_},opt:OptionsPattern[]]:=PFApartSeries[in,{x,polyIn,order},"SeriesCoefficient"->True,opt]
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.17 PFApartSeriesIntegrate & logFactorRl*)
 
 
@@ -2107,7 +2107,6 @@ Print[test];
 out=out sqrtFac-PFApartSeriesIntegrate[out sqrtFacDerv,{x,poly,order},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeriesIntegrate]]];
 Return[out];
 ];*)
-
 out=Integrate[out/.fromSqrts,x]/.toSqrts/.sqrtRedRl;
 out=out+a[-1];
 as=Join[as,{a[-1]}];
@@ -2120,12 +2119,14 @@ out=out/.{RootSum[a_,Function[b_]]:>rS[a,b]}
 polySings=Solve[poly==0,x][[All,1,2]]//Factor;
 logs=Union[Cases[{out},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
 logs=Complement[logs,{Log[x-#1]}];
+
 (*logs=Complement[logs,{Log[poly]}];*)
 (*logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
 temp=Solve[#[[1]]==0,x][[All,1,2]]&/@temp//Flatten//Factor;
 Intersection[temp,polySings]==={}
 ,{ii1,Length[logs]}];
 logs=Pick[logs,logtst];*)
+
 If[logs=!={},
 asol=Table[Coefficient[out,logs[[ii1]],ii2],{ii1,Length[logs]},{ii2,Max[Exponent[out,logs[[ii1]]]]}];
 asol=CoefficientList[asol,x];
@@ -2133,6 +2134,7 @@ asol=Union[Flatten[asol]];
 (*If[asol==={},Print["error log-asol 1: ",logs]];*)
 asol=Quiet[Solve[asol==0,as],{Solve::svars}];
 asol=asol//Flatten;
+Print[asol];
 (*If[asol=!={},
 v2=v2/.asol[[1]];
 (*Print["error log-asol 2: ",logs];*)
@@ -3354,7 +3356,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
@@ -5142,7 +5144,7 @@ MessagePrintTime[verb>0,"Decoupling..."];
 Atstx0=Atstx/.ep->0//Factor;
 T0dec=PFdecoupleA0[Atstx0,x,Sequence@@FilterRules[opt,Options[PFdecoupleA0]]];
 A0dec=PFTransform[Atstx0,T0dec,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
-T0Norm=PFSolveDFactors[A0dec,x,Sequence@@FilterRules[opt,Options[PFSolveFactors]]];
+T0Norm=PFSolveDFactors[A0dec,x,Sequence@@FilterRules[opt,Options[PFSolveDFactors]]];
 
 If[T0Norm===$Failed,Return[T0dec]];
 {T0Norm,fromSqrts,nonPolInfo}=T0Norm;
