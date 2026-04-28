@@ -2107,7 +2107,7 @@ eqs=PFApartSeries[poly^(-LO+1) (out-ansatzDerv),{x,poly,order-LO},"SeriesCoeffic
 
 eqs=CoefficientList[eqs,{x,Log[poly]}];
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}];
-If[asol==={},Print["PFApartSeriesIntegrate unsuccessful: ",in];Return[$Failed]];
+If[asol==={},Print["PFApartSeriesIntegrate unsuccessful: ",{in,{x,poly,order}}];Return[$Failed]];
 
 out=ansatz/.asol[[1]];
 eqs=Coefficient[out,Log[poly]];
@@ -2120,6 +2120,10 @@ c0=c0/.{Log[_]->0,sqrt[_][__]->0};
 out=out-c0;
 out
 ];
+
+
+(* ::Input::Initialization:: *)
+Options[PFApartSeriesIntegrateOld]:=DeleteDuplicates[Join[{},Options[PFApartSeries]]];
 
 
 (* ::Input::Initialization:: *)
