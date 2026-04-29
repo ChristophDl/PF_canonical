@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRule","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRule","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFII"};
 
 
 (* ::Input::Initialization:: *)
@@ -309,6 +309,11 @@ logFactorRl is a rule that expands Log's into individual factors of the argument
 (* ::Input::Initialization:: *)
 PFApartSeriesIntegrate::usage="\
 PFApartSeriesIntegrate[expr,{x,poly,order}] uses partial fraction decomposition to expand the rational expression \"expr\" in the polynomial \"poly\" in \"x\", integrates in \"x\", and expands again up to the given \"order\"."
+
+
+(* ::Input::Initialization:: *)
+PFII::usage="\
+PFII[expr,x] a primitive defined through D[PFII[expr,x],x]=expr."
 
 
 (* ::Input::Initialization:: *)
@@ -2057,11 +2062,39 @@ PFApartSeriesCoefficient[in_,{x_,polyIn_,order_},opt:OptionsPattern[]]:=PFApartS
 
 
 (* ::Subsection:: *)
-(*1.1.17 PFApartSeriesIntegrate & logFactorRl*)
+(*1.1.17 PFApartSeriesIntegrate & logFactorRl & PFII*)
 
 
 (* ::Input::Initialization:: *)
 logFactorRl={a_RootSum:>a,Log[a_]:>(templog=PFFactorList[a];Sum[templog[[ii1,2]] Log[templog[[ii1,1]]],{ii1,Length[templog]}])};
+
+
+(* ::Input::Initialization:: *)
+\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", 
+RowBox[{"0", ",", "1"}], "]"}], "[", "PFII", "]"}], "[", 
+RowBox[{"in_", ",", "_"}], "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\):=in;
+\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", 
+RowBox[{"1", ",", "0"}], "]"}], "[", "PFII", "]"}], "[", 
+RowBox[{"in_", ",", "_"}], "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\):=0;
+PFII[0,_]:=0;
 
 
 (* ::Input::Initialization:: *)
@@ -2073,7 +2106,7 @@ PFApartSeriesIntegrate[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApartS
 
 
 (* ::Input::Initialization:: *)
-PFApartSeriesIntegrate[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,fromSqrts,distributeQ,coeffQ,a,as,rS,polySings,logs,asol,ii1,ii2,logtst,temp,c0,sqrtRedRl,sqrtDervRl,sqrtFac,toSqrts,LO,ordersShift,ansatz,ansatzDerv,eqs,log},
+PFApartSeriesIntegrate[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,fromSqrts,distributeQ,coeffQ,a,as,rS,polySings,logs,asol,ii1,ii2,logtst,temp,c0,sqrtRedRl,sqrtDervRl,sqrtFac,toSqrts,LO,ordersShift,ansatz,ansatzDerv,eqs,log,iis,iisExp},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeriesIntegrate];
 fromSqrts=OptionValue["SquareRoots"];
 distributeQ=OptionValue["Distribute"];
@@ -2091,32 +2124,48 @@ poly=Select[poly,MemberQ[#,x,Infinity]&];
 If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
 poly=Times@@Power@@@poly;
 
+out=PFApartSeries[out,{x,poly,order-1},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
+If[PossibleZeroQ[out],Return[0]];
+
 (*LO=PFSeriesLO[out,{x,poly},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];*)
 LO=PFSeriesLO[out,{x,poly}];
+iis=Union[Cases[{out},PFII[__],Infinity]];
+iisExp=Exponent[out,#]&/@iis;
 
 ansatz=Sum[sqrtFac PFpolyAnsatz[x,Exponent[poly,x]-1,a[ii1]]poly^ii1,{ii1,1+LO,order}];
-(*ansatz=ansatz/.{a[0][0]->0};*)
-ansatz=ansatz+sqrtFac^0 PFpolyAnsatz[x,Exponent[poly,x]-1,a[log]]Log[poly];
-as=Union[Cases[{ansatz},a[_][_],Infinity]];
+
+If[order>=0,
+If[iis=!={},
+Do[
+ansatz=ansatz+Sum[(ansatz/.{a[b_][c_]:>a[b][c,ii1,ii2]})iis[[ii1]]^ii2,{ii2,iisExp[[ii1]]+1}];
+,{ii1,Length[iis]}];
+,
+ansatz=ansatz+sqrtFac^0 PFII[PFpolyAnsatz[x,Exponent[poly,x]-1,a[log]]/poly,x];
+];
+];
+iis=Union[Cases[{ansatz,iis},PFII[__],Infinity]];
+as=Union[Cases[{ansatz,iis[[All,1]]},a[_][__],Infinity]];
 ansatzDerv=D[ansatz,x]/.sqrtDervRl;
 
-out=PFApartSeries[out,{x,poly,order-1},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
-If[PossibleZeroQ[out],Return[out]];
-
-eqs=PFApartSeries[poly^(-LO+1) (out-ansatzDerv),{x,poly,order-LO},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
-
-eqs=CoefficientList[eqs,{x,Log[poly]}];
+eqs=out-ansatzDerv;
+eqs=If[Head[eqs]===Plus,(#(poly^(-LO+1)))&/@eqs,eqs(poly^(-LO+1))];
+eqs=PFApartSeries[eqs,{x,poly,order-LO},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
+eqs=CoefficientList[eqs,Prepend[iis,x]];
+(*Print[{ansatz,as,iis,eqs}/.{a->Global`a,log->Global`log}];*)
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}];
 If[asol==={},Print["PFApartSeriesIntegrate unsuccessful: ",{in,{x,poly,order}}];Return[$Failed]];
-
+(*Print[{ansatz,asol}/.{a->Global`a,log->Global`log}];*)
 out=ansatz/.asol[[1]];
-eqs=Coefficient[out,Log[poly]];
+(*eqs=Coefficient[out,Log[poly]];*)
+iis=Union[Cases[{out},PFII[__],Infinity]];
+eqs=Coefficient[out,#]&/@iis;
 eqs=CoefficientList[eqs,x];
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}]//Flatten;
-out=out/.asol/.{a[_][_]->0};
+out=out/.asol/.{a[_][__]->0};
 
 c0=PFApartSeriesCoefficient[out,{x,poly,0},Sequence@@FilterRules[opt,Options[PFApartSeriesCoefficient]]];
-c0=c0/.{Log[_]->0,sqrt[_][__]->0};
+c0=c0/.{PFII[__]->0,Log[_]->0,sqrt[_][__]->0,x->0};
+If[MemberQ[{c0},x,Infinity],Print["c0 error: ",c0]];
 out=out-c0;
 out
 ];
@@ -2124,6 +2173,10 @@ out
 
 (* ::Input::Initialization:: *)
 Options[PFApartSeriesIntegrateOld]:=DeleteDuplicates[Join[{},Options[PFApartSeries]]];
+
+
+(* ::Input::Initialization:: *)
+PFApartSeriesIntegrateOld[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApartSeriesIntegrateOld[#,{x,poly,order},opt]&/@in;
 
 
 (* ::Input::Initialization:: *)
@@ -2171,7 +2224,7 @@ out=out/.{RootSum[a_,Function[b_]]:>rS[a,b]}
 /.{rS[a_,b_]:>RootSum[a,Function[b]]};
 
 polySings=Solve[poly==0,x][[All,1,2]]//Factor;
-logs=Union[Cases[{out},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
+logs=Union[Cases[{out},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__],Infinity]];
 logs=Complement[logs,{Log[x-#1]}];
 (*For now: try to remove all logs that have singularities different from the ones in poly*)
 logs=Complement[logs,{Log[poly]}];
@@ -2183,7 +2236,7 @@ MemberQ[temp,{}]||(Complement[Flatten[temp],polySings]=!={})
 logs=Pick[logs,logtst];
 out=out/.Thread[logs->(TrigToExp[Normal[logs]]/.logFactorRl)];
 out=PFApartSeries[out,{x,poly,order},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
-logs=Union[Cases[{out},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
+logs=Union[Cases[{out},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__],Infinity]];
 logs=Complement[logs,{Log[x-#1]}];
 logs=Complement[logs,{Log[poly]}];
 logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
@@ -2209,7 +2262,7 @@ v2=v2/.{a[_][_]->0};*)
 out=out/.asol;
 out=PFApartSeries[out,{x,poly,order},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 
-logs=Union[Cases[{out},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
+logs=Union[Cases[{out},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]|PFII[__]];
 logs=Complement[logs,{Log[x-#1]}];
 logs=Complement[logs,{Log[poly]}];
 logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
@@ -2222,7 +2275,7 @@ If[logs=!={},Print["error log-asol 2: ",logs]];
 (*c0=PFApartSeries[v2-PFApartSeries[v2,{x,poly,-1/2}],{x,poly,0}];*)
 (*c0=PFApartSeriesCoefficient[v2,{x,poly,0}];*)
 c0=PFApartSeriesCoefficient[out,{x,poly,0},Sequence@@FilterRules[opt,Options[PFApartSeriesCoefficient]]];
-c0=c0/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0};
+c0=c0/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__]->0};
 asol=CoefficientList[c0,Join[fromSqrts[[All,1]],{x}]];
 asol=Quiet[Solve[asol==0,as],{Solve::svars}];
 If[asol==={},
@@ -3425,7 +3478,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
@@ -3535,7 +3588,7 @@ Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
 check=Table[PFSeriesLO[outExps[[ii1]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
 check[[-1]]=check[[-1]]-2;
 If[!AllTrue[check,#>=(-1)&],Print["error: not all poles subtracted! ",check]];
-Print[outExps];
+
 (*outExpsI=Integrate[outExps,x];*)
 outExpsI=Table[p=singsAllN[[ii1]];
 If[MemberQ[{p},x,Infinity],
@@ -3547,8 +3600,8 @@ Integrate[outExps[[ii1]],x]/.logFactorRl
 (*Print[outExps];
 Print[outExpsI];*)
 
-logs=Cases[#,Log[_]|ArcTan[_]|ArcTanh[_]|RootSum[_,_],Infinity]&/@outExpsI;
-Print[outExpsI];
+logs=Cases[#,Log[_]|ArcTan[_]|ArcTanh[_]|RootSum[_,_]|PFII[__],Infinity]&/@outExpsI;
+
 GfixL={};
 Do[If[logs[[ii1]]==={},AppendTo[GfixL,{}];Continue[]];
 Gfix=Coefficient[Normal[outExpsI[[ii1]]],logs[[ii1]]];
@@ -4342,7 +4395,7 @@ functionOrders
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.12 PFcMatrices*)
 
 
@@ -4434,7 +4487,7 @@ temp1=CoefficientList[temp1,x];
 ,
 temp1=psiExpTemp[[1,3]];
 ];
-logs=Union[Cases[temp1,Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
+logs=Union[Cases[temp1,Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__],Infinity]];
 logs=Select[logs,MemberQ[{#},x,Infinity]&];
 (*If[Length[logs]>1,Print["error logs ",logs]];*)
 If[logs==={},
@@ -4469,7 +4522,7 @@ nzPsi1={Or@@Thread[nzPsi1!=0]};
 temp2=Yexp[[3]];
 nzPsi1={psiExpTemp[[1,3,1]]!=0};
 ];
-logs=Union[Cases[temp2,Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
+logs=Union[Cases[temp2,Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__],Infinity]];
 logs=Select[logs,MemberQ[{#},x,Infinity]&];
 (*If[Length[logs]>1,Print["error logs ",logs]];*)
 If[logs==={},
@@ -4610,7 +4663,7 @@ allcMs
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.13 PFSeries*)
 
 
@@ -4742,7 +4795,7 @@ psiExpTempL[[1]]=PFApartSeries[psiExpTempL[[1]],{x,poly,psiTemp[[2]]},Sequence@@
 (*psiExpTempL[[1]]=Series[psiExpTempL[[1]],{x,x0,psiTemp[[2]]}];*)
 psiExpTempL[[1,3]]=Factor[psiExpTempL[[1,3]]];
 ];
-logTstlogs=Union[Cases[{psiExpTempL[[1]]},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
+logTstlogs=Union[Cases[{psiExpTempL[[1]]},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__],Infinity]];
 logTst=Table[Coefficient[psiExpTempL[[1]]//Normal,logTstlogs[[ii1]],ii2],{ii1,Length[logTstlogs]},{ii2,Exponent[psiExpTempL[[1]],logTstlogs[[ii1]]]}];
 If[!AllTrue[Flatten[logTst],PossibleZeroQ],Print["error log: ",logTstlogs];(*Throw[Return[$Failed]]*)];
 DownValues[PFSeriesStorage]=Select[DownValues[PFSeriesStorage],!((Length[#[[1,1,2]]]===3)&&(#[[1,1,1]]===psiTemp[[1]])&&(#[[1,1,2,1;;2]]==={x,x0}))&];
@@ -4770,7 +4823,7 @@ YTempExp=PFApartSeries[YTempExp,{x,poly,YTemp[[2]]},Sequence@@FilterRules[opt,Op
 (*YTempExp=Series[YTempExp,{x,x0,YTemp[[2]]}];*)
 YTempExp[[3]]=Factor[YTempExp[[3]]];
 ];
-logTstlogs=Union[Cases[{YTempExp},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
+logTstlogs=Union[Cases[{YTempExp},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__],Infinity]];
 logTst=Table[Coefficient[YTempExp//Normal,logTstlogs[[ii1]],ii2],{ii1,Length[logTstlogs]},{ii2,Exponent[YTempExp,logTstlogs[[ii1]]]}];
 If[!AllTrue[Flatten[logTst],PossibleZeroQ],Print["error log Y: ",logTstlogs];(*Throw[Return[$Failed]]*)];
 DownValues[PFSeriesStorage]=Select[DownValues[PFSeriesStorage],!((Length[#[[1,1,2]]]===3)&&(#[[1,1,1]]===YTemp[[1]])&&(#[[1,1,2,1;;2]]==={x,x0}))&];
@@ -4818,14 +4871,14 @@ Gconst=Gtemp[[1,0]]];
 If[polyQ,
 GtempExp=PFApartSeriesIntegrate[GtempExp,{x,poly,Gtemp[[2]]},Sequence@@FilterRules[opt,Options[PFApartSeriesIntegrate]]];
 (*GtempExp=GtempExp//Normal//TrigToExp;
-c0=PFApartSeriesCoefficient[GtempExp,{x,poly,0},Sequence@@FilterRules[opt,Options[PFApartSeries]]]/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0,x->0};
+c0=PFApartSeriesCoefficient[GtempExp,{x,poly,0},Sequence@@FilterRules[opt,Options[PFApartSeries]]]/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__]->0,x->0};
 GtempExp=GtempExp-c0;*)
 GtempExp=GtempExp+Gconst;
 (*GtempExp=PFApartSeries[GtempExp,{x,poly,Gtemp[[2]]},Sequence@@FilterRules[opt,Options[PFApartSeries]]];*)
 ,
 GtempExp=Integrate[GtempExp,x]/.logFactorRl;
 If[(!PossibleZeroQ[Normal[GtempExp]])&&(Gtemp[[2]]>=0),
-GtempExp=GtempExp-(SeriesCoefficient[GtempExp,{x,x0,0}]/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]->0,x->0});
+GtempExp=GtempExp-(SeriesCoefficient[GtempExp,{x,x0,0}]/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__]->0,x->0});
 ];
 GtempExp[[3]]=Factor[GtempExp[[3]]];
 GtempExp=GtempExp+Gconst;
@@ -4833,7 +4886,7 @@ GtempExp=GtempExp+Gconst;
 ];
 
 If[fixcpsisQ,
-logTstlogs=Union[Cases[{GtempExp},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]];
+logTstlogs=Union[Cases[{GtempExp},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__],Infinity]];
 logTst=Table[Coefficient[GtempExp//Normal,logTstlogs[[ii1]],ii2],{ii1,Length[logTstlogs]},{ii2,Exponent[GtempExp,logTstlogs[[ii1]]]}];
 If[!AllTrue[Flatten[logTst],PossibleZeroQ],Print["Warning: log G: ",logTstlogs];(*Throw[Return[$Failed]]*)];
 ];
