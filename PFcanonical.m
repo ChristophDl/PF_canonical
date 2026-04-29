@@ -2106,7 +2106,7 @@ PFApartSeriesIntegrate[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApartS
 
 
 (* ::Input::Initialization:: *)
-PFApartSeriesIntegrate[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,fromSqrts,distributeQ,coeffQ,a,as,rS,polySings,logs,asol,ii1,ii2,logtst,temp,c0,sqrtRedRl,sqrtDervRl,sqrtFac,toSqrts,LO,ordersShift,ansatz,ansatzDerv,eqs,log,iis,iisExp},
+PFApartSeriesIntegrate[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,fromSqrts,distributeQ,coeffQ,a,as,rS,polySings,logs,asol,ii1,ii2,logtst,temp,c0,sqrtRedRl,sqrtDervRl,sqrtFac,toSqrts,LO,ordersShift,ansatz,ansatzDerv,eqs,log,iis,iisExp,consts,iisRl},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeriesIntegrate];
 fromSqrts=OptionValue["SquareRoots"];
 distributeQ=OptionValue["Distribute"];
@@ -2150,16 +2150,27 @@ ansatzDerv=D[ansatz,x]/.sqrtDervRl;
 eqs=out-ansatzDerv;
 eqs=If[Head[eqs]===Plus,(#(poly^(-LO+1)))&/@eqs,eqs(poly^(-LO+1))];
 eqs=PFApartSeries[eqs,{x,poly,order-LO},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
-eqs=CoefficientList[eqs,Prepend[iis,x]];
+eqs=CoefficientList[eqs,Join[iis,fromSqrts[[All,2]],{x}]];
 (*Print[{ansatz,as,iis,eqs}/.{a->Global`a,log->Global`log}];*)
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}];
 If[asol==={},Print["PFApartSeriesIntegrate unsuccessful: ",{in,{x,poly,order}}];Return[$Failed]];
 (*Print[{ansatz,asol}/.{a->Global`a,log->Global`log}];*)
 out=ansatz/.asol[[1]];
+
 (*eqs=Coefficient[out,Log[poly]];*)
 iis=Union[Cases[{out},PFII[__],Infinity]];
-eqs=Coefficient[out,#]&/@iis;
-eqs=CoefficientList[eqs,x];
+iisRl=Table[temp=PFFactorList[iis[[ii1,1]]];
+consts=Select[temp,Intersection[Variables[#],Variables[iis[[ii1,2]]]]==={}&];
+temp=Times@@Power@@@Complement[temp,consts];
+consts=Times@@Power@@@consts;
+consts PFII[temp,iis[[ii1,2]]]
+,{ii1,Length[iis]}];
+iisRl=Thread[iis->iisRl];
+out=out/.iisRl;
+iis=Union[Cases[{out},PFII[__],Infinity]];
+
+eqs=Table[Coefficient[out,ii1,ii2],{ii1,iis},{ii2,Exponent[out,ii1]}];
+eqs=CoefficientList[eqs,Join[fromSqrts[[All,2]],{x}]];
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}]//Flatten;
 out=out/.asol/.{a[_][__]->0};
 
