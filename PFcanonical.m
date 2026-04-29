@@ -2236,6 +2236,7 @@ out=out/.{RootSum[a_,Function[b_]]:>rS[a,b]}
 
 polySings=Solve[poly==0,x][[All,1,2]]//Factor;
 logs=Union[Cases[{out},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__],Infinity]];
+logs=Select[logs,MemberQ[{#},x,Infinity]&];
 logs=Complement[logs,{Log[x-#1]}];
 (*For now: try to remove all logs that have singularities different from the ones in poly*)
 logs=Complement[logs,{Log[poly]}];
@@ -2248,6 +2249,7 @@ logs=Pick[logs,logtst];
 out=out/.Thread[logs->(TrigToExp[Normal[logs]]/.logFactorRl)];
 out=PFApartSeries[out,{x,poly,order},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 logs=Union[Cases[{out},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__],Infinity]];
+logs=Select[logs,MemberQ[{#},x,Infinity]&];
 logs=Complement[logs,{Log[x-#1]}];
 logs=Complement[logs,{Log[poly]}];
 logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
@@ -2274,6 +2276,7 @@ out=out/.asol;
 out=PFApartSeries[out,{x,poly,order},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 
 logs=Union[Cases[{out},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_],Infinity]|PFII[__]];
+logs=Select[logs,MemberQ[{#},x,Infinity]&];
 logs=Complement[logs,{Log[x-#1]}];
 logs=Complement[logs,{Log[poly]}];
 logtst=Table[temp=Union[Cases[{TrigToExp[Normal[logs[[ii1]]]]}/.logFactorRl,Log[_],Infinity]];
@@ -3612,6 +3615,7 @@ Integrate[outExps[[ii1]],x]/.logFactorRl
 Print[outExpsI];*)
 
 logs=Cases[#,Log[_]|ArcTan[_]|ArcTanh[_]|RootSum[_,_]|PFII[__],Infinity]&/@outExpsI;
+logs=Select[#,MemberQ[{#},x,Infinity]&]&/@logs;
 
 GfixL={};
 Do[If[logs[[ii1]]==={},AppendTo[GfixL,{}];Continue[]];
@@ -4807,6 +4811,7 @@ psiExpTempL[[1]]=PFApartSeries[psiExpTempL[[1]],{x,poly,psiTemp[[2]]},Sequence@@
 psiExpTempL[[1,3]]=Factor[psiExpTempL[[1,3]]];
 ];
 logTstlogs=Union[Cases[{psiExpTempL[[1]]},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__],Infinity]];
+logTstlogs=Select[logTstlogs,MemberQ[{#},x,Infinity]&];
 logTst=Table[Coefficient[psiExpTempL[[1]]//Normal,logTstlogs[[ii1]],ii2],{ii1,Length[logTstlogs]},{ii2,Exponent[psiExpTempL[[1]],logTstlogs[[ii1]]]}];
 If[!AllTrue[Flatten[logTst],PossibleZeroQ],Print["error log: ",logTstlogs];(*Throw[Return[$Failed]]*)];
 DownValues[PFSeriesStorage]=Select[DownValues[PFSeriesStorage],!((Length[#[[1,1,2]]]===3)&&(#[[1,1,1]]===psiTemp[[1]])&&(#[[1,1,2,1;;2]]==={x,x0}))&];
@@ -4835,6 +4840,7 @@ YTempExp=PFApartSeries[YTempExp,{x,poly,YTemp[[2]]},Sequence@@FilterRules[opt,Op
 YTempExp[[3]]=Factor[YTempExp[[3]]];
 ];
 logTstlogs=Union[Cases[{YTempExp},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__],Infinity]];
+logTstlogs=Select[logTstlogs,MemberQ[{#},x,Infinity]&];
 logTst=Table[Coefficient[YTempExp//Normal,logTstlogs[[ii1]],ii2],{ii1,Length[logTstlogs]},{ii2,Exponent[YTempExp,logTstlogs[[ii1]]]}];
 If[!AllTrue[Flatten[logTst],PossibleZeroQ],Print["error log Y: ",logTstlogs];(*Throw[Return[$Failed]]*)];
 DownValues[PFSeriesStorage]=Select[DownValues[PFSeriesStorage],!((Length[#[[1,1,2]]]===3)&&(#[[1,1,1]]===YTemp[[1]])&&(#[[1,1,2,1;;2]]==={x,x0}))&];
@@ -4898,6 +4904,7 @@ GtempExp=GtempExp+Gconst;
 
 If[fixcpsisQ,
 logTstlogs=Union[Cases[{GtempExp},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__],Infinity]];
+logTstlogs=Select[logTstlogs,MemberQ[{#},x,Infinity]&];
 logTst=Table[Coefficient[GtempExp//Normal,logTstlogs[[ii1]],ii2],{ii1,Length[logTstlogs]},{ii2,Exponent[GtempExp,logTstlogs[[ii1]]]}];
 If[!AllTrue[Flatten[logTst],PossibleZeroQ],Print["Warning: log G: ",logTstlogs];(*Throw[Return[$Failed]]*)];
 ];
