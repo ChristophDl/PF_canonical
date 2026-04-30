@@ -1917,7 +1917,7 @@ temp
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.16 PFApartSeries, PFApartSeriesCoefficient*)
 
 
@@ -1931,7 +1931,7 @@ PFApartSeries[in_List,x_->poly_,opt:OptionsPattern[]]:=PFApartSeries[#,x->poly,o
 
 
 (* ::Input::Initialization:: *)
-PFApartSeries[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,a,b,i,fromSqrts,num,den,distributeQ,temp,losNum,losDen,losTotal,neededOrder,coeffQ},
+PFApartSeries[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,a,b,i,fromSqrts,num,den,distributeQ,temp,losNum,losDen,losTotal,neededOrder,coeffQ,denPwrs},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeries];
 fromSqrts=OptionValue["SquareRoots"];
 distributeQ=OptionValue["Distribute"];
@@ -1998,16 +1998,23 @@ out=If[Head[out]===Plus,(#/poly^(order+1))&/@out,out/poly^(order+1)];
 out=Quiet[Apart[out,x],{Apart::ztest1}];
 out=If[Head[out]===Plus,List@@out,{out}];
 out=Factor[out];
-denPos=out/.fromSqrts//Factor;
-denPos=Denominator[denPos];
-denPos=PFFactorList/@denPos;
+denPwrs=out/.fromSqrts//Factor;
+denPwrs=Denominator[denPwrs];
+denPwrs=PFFactorList/@denPwrs;
 If[coeffQ,
 (*denPos=Position[MemberQ[#,poly]&/@denPos[[All,All,1]],True][[All,1]];*)
-denPos=Position[MemberQ[#,{poly,1}]&/@denPos,True][[All,1]];
-out=out[[denPos]]poly^(1);
+denPos=Position[MemberQ[#,{poly,1}]&/@denPwrs,True][[All,1]];
+denPwrs=denPwrs[[denPos]];
+out=out[[denPos]];
+out={Total[out poly^(1)]};
 ,
-denPos=Position[MemberQ[#,{poly,_?(#>=1&)}]&/@denPos,True][[All,1]];
-out=out[[denPos]]poly^(order+1);
+denPwrs=Select[#,MatchQ[#,{poly,_?(#>=1&)}]&]&/@denPwrs;
+denPos=Position[(#==={})&/@denPwrs,False][[All,1]];
+(*denPos=Position[MemberQ[#,{poly,_?(#>=1&)}]&/@denPwrs,True][[All,1]];*)
+denPwrs=Total/@denPwrs[[denPos,All,2]];
+out=out[[denPos]];
+out=Total/@GatherBy[Transpose[{out,denPwrs}],#[[2]]&][[All,All,1]];
+out=out poly^(order+1);
 ];
 If[(polyIn===Infinity)||(polyIn===1/x),
 out=out/.{x->1/x};
