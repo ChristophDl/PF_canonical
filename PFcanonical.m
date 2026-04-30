@@ -4192,7 +4192,7 @@ PFSeriesLO[in_List,{x_,x0In_},opt:OptionsPattern[]]:=PFSeriesLO[#,{x,x0In},opt]&
 
 
 (* ::Input::Initialization:: *)
-PFSeriesLO[in_,{x_,x0In_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,singsAll,LOListAll,functions,rem,denfs,numfs,singPos,functionsLO,ratLO,tst,temp,numfsLOs,ii1,ii2,polyQ,poly,x0,numfsL,f,functionsLOQ,splitTermsQ,fromSqrts,sqrts,sqrtsLO},
+PFSeriesLO[in_,{x_,x0In_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,singsAll,LOListAll,functions,rem,denfs,numfs,singPos,functionsLO,ratLO,tst,temp,numfsLOs,ii1,ii2,polyQ,poly,x0,numfsL,f,functionsLOQ,splitTermsQ,fromSqrts,sqrts,sqrtsLO,homGRule},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeriesLO];
 dervRls=OptionValue["DerivativeRules"];
 functionsLOQ=OptionValue["ReturnFunctionsLO"];
@@ -4203,7 +4203,9 @@ LOListAll[[All,2]]=Map[Min,LOListAll[[All,2]],{2}];
 x0=x0In;
 polyQ=MemberQ[{x0},x,Infinity];
 poly=x0;
-out=in//Normal//Factor;
+out=in//Normal;
+{dervRls,homGRule}=PFHomogeneousG[dervRls,fromSqrts,x];
+out=out/.homGRule//Factor;
 (*functions=Integrate[dervRls[[All,1]],x];
 functions=Union[functions,LOListAll[[All,1]]];
 rem=functions;
@@ -4345,12 +4347,13 @@ Options[PFNeededOrder]:=DeleteDuplicates[Join[{"RecursiveGs"->True,"RecursiveYs"
 
 
 (* ::Input::Initialization:: *)
-PFNeededOrder[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,out,verb,dervRls,functionsLO,tst,temp,orderShift,functionOrders,ii1,Gs,GsNO,rGsQ,GsDone,ii2,rYsQ,polyQ,poly,x0,numfsLOs,functionsLOQ,newfs,infextra,Ys,YsDone,YsNO},
+PFNeededOrder[in_,{x_,x0In_,order_},OptionsPattern[]]:=Module[{opt,out,verb,dervRls,functionsLO,tst,temp,orderShift,functionOrders,ii1,Gs,GsNO,rGsQ,GsDone,ii2,rYsQ,polyQ,poly,x0,numfsLOs,functionsLOQ,newfs,infextra,Ys,YsDone,YsNO,fromSqrts,homGRule},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFNeededOrder];
 dervRls=OptionValue["DerivativeRules"];
 functionsLOQ=OptionValue["ReturnFunctionsLO"];
 rGsQ=OptionValue["RecursiveGs"];
 rYsQ=OptionValue["RecursiveYs"];
+fromSqrts=OptionValue["SquareRoots"];
 x0=x0In;
 polyQ=MemberQ[{x0},x,Infinity];
 poly=x0;
@@ -4371,8 +4374,10 @@ poly=x-x0;
 ];
 
 out={in}//Flatten//Normal//DeleteDuplicates;
+{dervRls,homGRule}=PFHomogeneousG[dervRls,fromSqrts,x];
+out=out/.homGRule//Factor;
 
-numfsLOs=PFSeriesLO[out,{x,x0},"ReturnFunctionsLO"->True,"Termwise"->True,Sequence@@DeleteCases[FilterRules[opt,Options[PFSeriesLO]],("ReturnFunctionsLO"->_)]];
+numfsLOs=PFSeriesLO[out,{x,x0},"DerivativeRules"->dervRls,"ReturnFunctionsLO"->True,"Termwise"->True,Sequence@@DeleteCases[FilterRules[opt,Options[PFSeriesLO]],("ReturnFunctionsLO"->_)]];
 (*numfsLOs=Transpose[numfsLOs];*)
 numfsLOs=Flatten[numfsLOs,1];
 functionsLO=Union[Flatten[numfsLOs[[All,2]]]];
@@ -4395,7 +4400,7 @@ GsDone=Prepend[GsDone,Gs];
 functionOrders=DeleteCases[functionOrders,Gs];
 (*needed because the integration removes an order in the case of expansion around infinity*)
 infextra=If[(x0===Infinity)||(poly===1/x),1,-1];
-{GsNO,newfs}=PFNeededOrder[D[Gs[[1]],x]/.dervRls/.{Gs[[1]]->0},{x,x0,Gs[[2]]+infextra},"RecursiveGs"->False,"RecursiveYs"->False,"ReturnFunctionsLO"->True,Sequence@@DeleteCases[opt,("RecursiveGs"->_)|("RecursiveYs"->_)|("ReturnFunctionsLO"->_)]];
+{GsNO,newfs}=PFNeededOrder[D[Gs[[1]],x]/.dervRls/.{Gs[[1]]->0},{x,x0,Gs[[2]]+infextra},"DerivativeRules"->dervRls,"RecursiveGs"->False,"RecursiveYs"->False,"ReturnFunctionsLO"->True,Sequence@@DeleteCases[opt,("RecursiveGs"->_)|("RecursiveYs"->_)|("ReturnFunctionsLO"->_)]];
 functionsLO=Union[functionsLO,newfs];
 (*Integration will give the same or higher orders, so no need to correct the order.*)
 functionOrders=Join[functionOrders,GsNO];
@@ -4449,7 +4454,7 @@ YsDone=Prepend[YsDone,Ys];
 functionOrders=DeleteCases[functionOrders,Ys];
 (*needed because the integration removes an order in the case of expansion around infinity*)
 YsNO=Ys[[1]]/.{Y[a_][1][z__]:>psi[a][1][z]psi[a][1]'[z]};
-{YsNO,newfs}=PFNeededOrder[YsNO,{x,x0,Ys[[2]]},"RecursiveGs"->False,"RecursiveYs"->False,"ReturnFunctionsLO"->True,Sequence@@DeleteCases[opt,("RecursiveGs"->_)|("RecursiveYs"->_)|("ReturnFunctionsLO"->_)]];
+{YsNO,newfs}=PFNeededOrder[YsNO,{x,x0,Ys[[2]]},"DerivativeRules"->dervRls,"RecursiveGs"->False,"RecursiveYs"->False,"ReturnFunctionsLO"->True,Sequence@@DeleteCases[opt,("RecursiveGs"->_)|("RecursiveYs"->_)|("ReturnFunctionsLO"->_)]];
 functionsLO=Union[functionsLO,newfs];
 (*Integration will give the same or higher orders, so no need to correct the order.*)
 functionOrders=Join[functionOrders,YsNO];
@@ -4749,7 +4754,7 @@ allcMs
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.13 PFSeries*)
 
 
@@ -4758,7 +4763,7 @@ Options[PFSeries]:={"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}},"F
 
 
 (* ::Input::Initialization:: *)
-PFSeries[in_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,YTemp,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,psiExpTempL,allExps,Gtemp,GtempExp,x0,poly,polyQ,infextra,ii1,ii2,iipsi,cM,logTst,logTstlogs,YTempExp,fixcpsisQ,c0,helperF,Gconst,neededSolutions,helper0,temp,tempLO,nzPos,sqrts,order,fromSqrts},
+PFSeries[in_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,YTemp,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,psiExpTempL,allExps,Gtemp,GtempExp,x0,poly,polyQ,infextra,ii1,ii2,iipsi,cM,logTst,logTstlogs,YTempExp,fixcpsisQ,c0,helperF,Gconst,neededSolutions,helper0,temp,tempLO,nzPos,sqrts,order,fromSqrts,homGRule},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeries];
 dervRls=OptionValue["DerivativeRules"];
 fixcpsisQ=OptionValue["FixConstants"];
@@ -4779,11 +4784,13 @@ helperF[ex_,fs_,repl_,or_]:=PFApartSeries[Total[PFApartSeries[#/.repl,{x,poly,or
 ];
 
 out=in//Normal;
+{dervRls,homGRule}=PFHomogeneousG[dervRls,fromSqrts,x];
+out=out/.homGRule//Factor;
 
 helper0[ex_List,or_]:=helper0[#,or]&/@ex;
 (*helper0[ex_,or_]:=Total[If[PFSeriesLO[#,{x,x0},Sequence@@FilterRules[opt,Options[PFSeriesLO]]]>or,0,#]&/@PFCollectFunctions[ex,"ListOutput"->True]];*)
 helper0[ex_,or_]:=(temp=PFCollectFunctions[ex,"ListOutput"->True];
-tempLO=PFSeriesLO[#,{x,x0},Sequence@@FilterRules[opt,Options[PFSeriesLO]]]&/@temp;
+tempLO=PFSeriesLO[#,{x,x0},"DerivativeRules"->dervRls,Sequence@@FilterRules[opt,Options[PFSeriesLO]]]&/@temp;
 nzPos=Position[(#>or)&/@tempLO,False][[All,1]];
 temp=If[(nzPos==={})&&(!polyQ),
 tempLO=Min[tempLO];
@@ -4823,7 +4830,7 @@ temp
 
 out=helper0[out,order];
 
-neededOrders=PFNeededOrder[out,{x,x0,order},Sequence@@FilterRules[opt,Options[PFNeededOrder]]];
+neededOrders=PFNeededOrder[out,{x,x0,order},"DerivativeRules"->dervRls,Sequence@@FilterRules[opt,Options[PFNeededOrder]]];
 If[!polyQ,neededOrders[[All,2]]=Ceiling[neededOrders[[All,2]]]];
 
 psis=Select[neededOrders,MatchQ[#[[1]],psi[_][_][__]]&];
@@ -5209,16 +5216,12 @@ ansatzF
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.17 PFHomogeneousG*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFHomogeneousG]:={};
-
-
-(* ::Input::Initialization:: *)
-(*PFHomogeneousG[dervRl_List,fromSqrts_,x_,opt:OptionsPattern[]]:=PFHomogeneousG[#,fromSqrts,x,opt]&/@dervRl;*)
 
 
 (* ::Input::Initialization:: *)
