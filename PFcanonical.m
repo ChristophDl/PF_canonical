@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRule","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFII","PFHomogeneousG"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII"};
 
 
 (* ::Input::Initialization:: *)
@@ -30,7 +30,7 @@ Unprotect@@functionNames//Quiet;
 
 Clear@@functionNames;
 
-Remove@@functionNames//Quiet;
+(*Remove@@functionNames//Quiet;*)
 
 
 (* ::Input::Initialization:: *)
@@ -284,11 +284,6 @@ Clear[PFSeriesStorage] removes all stored expressions from memory."
 (* ::Input::Initialization:: *)
 PFbsFromRule::usage="\
 PFbsFromRule[DerivativeRule,x] translates a replacement rule for the nth derivative of a function to the coefficients of a higher-order differential equation that can be used in PFFrobeniousSolve."
-
-
-(* ::Input::Initialization:: *)
-logFactorRl::usage="\
-logFactorRl"
 
 
 (* ::Input::Initialization:: *)
@@ -2067,7 +2062,7 @@ PFApartSeriesCoefficient[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApar
 PFApartSeriesCoefficient[in_,{x_,polyIn_,order_},opt:OptionsPattern[]]:=PFApartSeries[in,{x,polyIn,order},"SeriesCoefficient"->True,opt]
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.17 PFApartSeriesIntegrate & logFactorRl & PFII*)
 
 
@@ -2112,7 +2107,7 @@ PFApartSeriesIntegrate[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApartS
 
 
 (* ::Input::Initialization:: *)
-PFApartSeriesIntegrate[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,fromSqrts,distributeQ,coeffQ,a,as,rS,polySings,logs,asol,ii1,ii2,logtst,temp,c0,sqrtRedRl,sqrtDervRl,sqrtFac,toSqrts,LO,ordersShift,ansatz,ansatzDerv,eqs,log,iis,iisExp,consts,iisRl},
+PFApartSeriesIntegrate[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,fromSqrts,distributeQ,coeffQ,a,as,rS,polySings,logs,asol,ii1,ii2,logtst,temp,c0,sqrtRedRl,sqrtDervRl,sqrtFac,toSqrts,LO,ordersShift,ansatz,ansatzDerv,eqs,log,iis,iisExp,consts,iisRl,sqrtStepSize,ansatzII},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeriesIntegrate];
 fromSqrts=OptionValue["SquareRoots"];
 distributeQ=OptionValue["Distribute"];
@@ -2137,18 +2132,22 @@ If[PossibleZeroQ[out],Return[0]];
 LO=PFSeriesLO[out,{x,poly}];
 iis=Union[Cases[{out},PFII[__],Infinity]];
 iisExp=Exponent[out,#]&/@iis;
+sqrtStepSize=If[MemberQ[{out},poly^_Rational,Infinity],1/2,1];
 
-ansatz=Sum[sqrtFac PFpolyAnsatz[x,Exponent[poly,x]-1,a[ii1]]poly^ii1,{ii1,1+LO,order}];
+ansatz=Sum[sqrtFac PFpolyAnsatz[x,Exponent[poly,x]-1,a[ii1]]poly^ii1,{ii1,1+LO,order,sqrtStepSize}];
+ansatzII=ansatz;
 
 If[order>=0,
 If[iis=!={},
 Do[
-ansatz=ansatz+Sum[(ansatz/.{a[b_][c_]:>a[b][c,ii1,ii2]})iis[[ii1]]^ii2,{ii2,iisExp[[ii1]]+1}];
+ansatzII=ansatzII+Sum[(ansatz/.{a[b_][c_]:>a[b][c,ii1,ii2]})iis[[ii1]]^ii2,{ii2,iisExp[[ii1]]+1}];
 ,{ii1,Length[iis]}];
+ansatz=ansatzII;
 ,
 ansatz=ansatz+sqrtFac^0 PFII[PFpolyAnsatz[x,Exponent[poly,x]-1,a[log]]/poly,x];
 ];
 ];
+
 iis=Union[Cases[{ansatz,iis},PFII[__],Infinity]];
 as=Union[Cases[{ansatz,iis[[All,1]]},a[_][__],Infinity]];
 ansatzDerv=D[ansatz,x]/.sqrtDervRl;
@@ -2156,6 +2155,7 @@ ansatzDerv=D[ansatz,x]/.sqrtDervRl;
 eqs=out-ansatzDerv;
 eqs=If[Head[eqs]===Plus,(#(poly^(-LO+1)))&/@eqs,eqs(poly^(-LO+1))];
 eqs=PFApartSeries[eqs,{x,poly,order-LO},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
+eqs=CoefficientList[eqs,Sqrt[poly]];
 eqs=CoefficientList[eqs,Join[iis,fromSqrts[[All,2]],{x}]];
 (*Print[{ansatz,as,iis,eqs}/.{a->Global`a,log->Global`log}];*)
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}];
@@ -4754,7 +4754,7 @@ allcMs
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.13 PFSeries*)
 
 
@@ -5487,8 +5487,8 @@ End[];
 
 (* ::Input::Initialization:: *)
 Protect@@functionNames;
-Clear[functionNames];
-Remove[functionNames];
+(*Clear[functionNames];
+Remove[functionNames];*)
 
 
 (* ::Input::Initialization:: *)
