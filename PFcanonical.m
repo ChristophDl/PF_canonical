@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRule","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFII"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRule","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFII","PFHomogeneousG"};
 
 
 (* ::Input::Initialization:: *)
@@ -309,6 +309,11 @@ logFactorRl is a rule that expands Log's into individual factors of the argument
 (* ::Input::Initialization:: *)
 PFApartSeriesIntegrate::usage="\
 PFApartSeriesIntegrate[expr,{x,poly,order}] uses partial fraction decomposition to expand the rational expression \"expr\" in the polynomial \"poly\" in \"x\", integrates in \"x\", and expands again up to the given \"order\"."
+
+
+(* ::Input::Initialization:: *)
+PFHomogeneousG::usage="\
+PFHomogeneousG[derivativeRule,sqrts,x] writes the derivative-Rule given as G[i]'[x]->G[i][x]h[x]+g[x] in terms of a homogenous G and returns it together with the necessary square-root factor."
 
 
 (* ::Input::Initialization:: *)
@@ -2827,7 +2832,7 @@ Return[out];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.1.4 PFFuchsify0*)
 
 
@@ -3499,7 +3504,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
@@ -4390,7 +4395,7 @@ GsDone=Prepend[GsDone,Gs];
 functionOrders=DeleteCases[functionOrders,Gs];
 (*needed because the integration removes an order in the case of expansion around infinity*)
 infextra=If[(x0===Infinity)||(poly===1/x),1,-1];
-{GsNO,newfs}=PFNeededOrder[D[Gs[[1]],x]/.dervRls,{x,x0,Gs[[2]]+infextra},"RecursiveGs"->False,"RecursiveYs"->False,"ReturnFunctionsLO"->True,Sequence@@DeleteCases[opt,("RecursiveGs"->_)|("RecursiveYs"->_)|("ReturnFunctionsLO"->_)]];
+{GsNO,newfs}=PFNeededOrder[D[Gs[[1]],x]/.dervRls/.{Gs[[1]]->0},{x,x0,Gs[[2]]+infextra},"RecursiveGs"->False,"RecursiveYs"->False,"ReturnFunctionsLO"->True,Sequence@@DeleteCases[opt,("RecursiveGs"->_)|("RecursiveYs"->_)|("ReturnFunctionsLO"->_)]];
 functionsLO=Union[functionsLO,newfs];
 (*Integration will give the same or higher orders, so no need to correct the order.*)
 functionOrders=Join[functionOrders,GsNO];
@@ -5201,6 +5206,42 @@ ansatzF=Table[{ansatzF[[ii1]],PFpolyAnsatz[x,Floor[ansatzFLOs[[ii1,-1]]-maxPoles
 If[!listQ,ansatzF=ansatzF[[All,1]] . ansatzF[[All,2]]];
 
 ansatzF
+];
+
+
+(* ::Subsection:: *)
+(*4.1.17 PFHomogeneousG*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFHomogeneousG]:={};
+
+
+(* ::Input::Initialization:: *)
+(*PFHomogeneousG[dervRl_List,fromSqrts_,x_,opt:OptionsPattern[]]:=PFHomogeneousG[#,fromSqrts,x,opt]&/@dervRl;*)
+
+
+(* ::Input::Initialization:: *)
+PFHomogeneousG[dervRlsIn_,fromSqrts_,x_,OptionsPattern[]]:=Module[{opt,dervRls,Gs,Gpos,a,sqrtFacs,sqrtDervRl,ii1,temprhs,eqs,out},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFHomogeneousG];
+dervRls=dervRlsIn;
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
+If[Head[dervRls]=!=List,dervRls={dervRls}];
+Gs=Integrate[dervRls[[All,1]],x];
+Gpos=Position[Gs,G[_][__]][[All,1]];
+Gs=Gs[[Gpos]];
+dervRls=dervRls[[Gpos]];
+sqrtFacs=Times@@(fromSqrts[[All,1]]^Array[a,Length[fromSqrts]]);
+temprhs=D[sqrtFacs,x]/sqrtFacs/.sqrtDervRl//Factor;
+out=Table[eqs=Coefficient[dervRls[[ii1,2]],Gs[[ii1]]];
+eqs=CoefficientList[Numerator[Factor[temprhs-eqs]],x];
+{sqrtFacs^-1/.Solve[eqs==0,Array[a,Length[fromSqrts]]][[1]],
+dervRls[[ii1]]/.{Gs[[ii1]]->0}}
+,{ii1,Length[Gs]}];
+sqrtFacs=out[[All,1]]/(out[[All,1]]^2/.fromSqrts);
+dervRls=dervRlsIn;
+dervRls[[Gpos]]=out[[All,2]];
+{dervRls,Thread[Gs->(Gs sqrtFacs)]}
 ];
 
 
