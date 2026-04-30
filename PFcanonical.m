@@ -1939,6 +1939,7 @@ coeffQ=OptionValue["SeriesCoefficient"];
 poly=polyIn;
 out=in;
 out=out/.{HoldPattern[Complex[a_,b_]]:>a+i b};
+out=out/.Select[fromSqrts,#[[2,1]]===poly&];
 
 If[distributeQ&&MemberQ[{Power,Times},Head[out]],
 out=If[Head[out]===Times,List@@out,{out}];
@@ -2024,6 +2025,7 @@ fromSqrts=OptionValue["SquareRoots"];
 poly=polyIn;
 out=in;
 out=out/.{HoldPattern[Complex[a_,b_]]:>a+i b};
+out=out/.Select[fromSqrts,#[[2,1]]===poly&];
 
 If[(polyIn===Infinity)||(polyIn===1/x),
 out=out/.{x->1/x,x^a_:>x^-a};
@@ -2034,9 +2036,10 @@ poly=Select[poly,MemberQ[#,x,Infinity]&];
 If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
 poly=Times@@Power@@@poly;
 ];
-lead=out/.fromSqrts;
+(*lead=out/.fromSqrts;
 lead=Select[PFFactorList[lead],#[[1]]===poly&];
-lead=If[lead==={},0,lead[[1,2]]];
+lead=If[lead==={},0,lead[[1,2]]];*)
+lead=PFSeriesLO[out,{x,poly},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];
 (*out=out poly^-lead;
 out=PolynomialRemainder[out,poly,x]poly^lead;*)
 out=PFApartSeries[out,{x,poly,lead},"SquareRoots"->fromSqrts];
@@ -2062,7 +2065,7 @@ PFApartSeriesCoefficient[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApar
 PFApartSeriesCoefficient[in_,{x_,polyIn_,order_},opt:OptionsPattern[]]:=PFApartSeries[in,{x,polyIn,order},"SeriesCoefficient"->True,opt]
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.17 PFApartSeriesIntegrate & logFactorRl & PFII*)
 
 
@@ -2124,6 +2127,8 @@ poly=PFFactorList[poly];
 poly=Select[poly,MemberQ[#,x,Infinity]&];
 If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
 poly=Times@@Power@@@poly;
+
+out=out/.Select[fromSqrts,#[[2,1]]===poly&];
 
 out=PFApartSeries[out,{x,poly,order-1},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 If[PossibleZeroQ[out],Return[0]];
@@ -4192,7 +4197,7 @@ PFSeriesLO[in_List,{x_,x0In_},opt:OptionsPattern[]]:=PFSeriesLO[#,{x,x0In},opt]&
 
 
 (* ::Input::Initialization:: *)
-PFSeriesLO[in_,{x_,x0In_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,singsAll,LOListAll,functions,rem,denfs,numfs,singPos,functionsLO,ratLO,tst,temp,numfsLOs,ii1,ii2,polyQ,poly,x0,numfsL,f,functionsLOQ,splitTermsQ,fromSqrts,sqrts,sqrtsLO,homGRule},
+PFSeriesLO[in_,{x_,x0In_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,singsAll,LOListAll,functions,rem,denfs,numfs,singPos,functionsLO,ratLO,tst,temp,numfsLOs,ii1,ii2,polyQ,poly,x0,numfsL,f,functionsLOQ,splitTermsQ,fromSqrts,sqrts,sqrtsLO,homGRule,temp2},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeriesLO];
 dervRls=OptionValue["DerivativeRules"];
 functionsLOQ=OptionValue["ReturnFunctionsLO"];
@@ -4310,9 +4315,19 @@ numfs[[All,2]]=numfs[[All,2]]/denfs[[1,2]]//Factor;
 numfs=Union@@numfsL;*)
 
 If[polyQ&&(x0=!=Infinity),
-ratLO=Table[temp=PFFactorList[numfs[[ii1,2]]];
-temp=Select[temp,#[[1]]===poly&];
-temp=temp[[All,2]]//Total;
+ratLO=Table[
+If[MemberQ[{numfs[[ii1,2]]},poly^_Rational,Infinity],
+temp=Collect[numfs[[ii1,2]],poly^(1/2),Factor];
+temp=If[Head[temp]===Plus,List@@temp,{temp}];
+,
+temp=numfs[[ii1,2]];
+];
+temp=Table[temp2=PFFactorList[temp[[ii2]]];
+temp2=Select[temp2,#[[1]]===poly&];
+temp2=temp2[[All,2]]//Total;
+temp2
+,{ii2,Length[temp]}];
+temp=Min[temp];
 temp
 ,{ii1,Length[numfs]}];
 ,
@@ -4586,8 +4601,9 @@ Yexp=psiExpTemp[[1]]D[psiExpTemp[[2]],x]-psiExpTemp[[2]]D[psiExpTemp[[1]],x];
 If[PossibleZeroQ[Normal[Yexp]],Print["error: not enough Y-orders for cMatrix"]];
 (*removing log from Y[1]*)
 If[polyQ,
-poleOrderY=Select[PFFactorList[Yexp],#[[1]]===poly&];
-poleOrderY=If[poleOrderY==={},0,poleOrderY[[1,2]]];
+(*poleOrderY=Select[PFFactorList[Yexp],#[[1]]===poly&];
+poleOrderY=If[poleOrderY==={},0,poleOrderY[[1,2]]];*)
+poleOrderY=PFSeriesLO[Yexp,{x,poly},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];
 temp2=PFApartSeries[poly^-poleOrderY Yexp,{x,poly,expOrder-1-poleOrderY}];
 Yexp=poly^poleOrderY temp2;
 temp2=CoefficientList[temp2,x];
@@ -4725,9 +4741,10 @@ csolComb=Join[csolComb,cfix];
 If[newLOQ,
 If[Yf==={},
 If[polyQ,
-los=PFApartSeries[psiExpTemp,x->poly];
+(*los=PFApartSeries[psiExpTemp,x->poly];
 los=Select[PFFactorList[los],#[[1]]===poly&];
-los=If[los==={},0,los[[1,2]]];
+los=If[los==={},0,los[[1,2]]];*)
+los=PFSeriesLO[psiExpTemp,{x,poly},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];
 ,
 los=psiExpTemp[[4]]/psiExpTemp[[6]];
 ];
@@ -4735,9 +4752,10 @@ los={psiTemp->los};
 ,
 Yexp=Yexp/.csolY;
 If[polyQ,
-los=PFApartSeries[{psiExpTemp[[2]],Yexp},x->poly];
+(*los=PFApartSeries[{psiExpTemp[[2]],Yexp},x->poly];
 los=Select[PFFactorList[#],#[[1]]===poly&]&/@los;
-los=If[#==={},0,#[[1,2]]]&/@los;
+los=If[#==={},0,#[[1,2]]]&/@los;*)
+los=PFSeriesLO[#,{x,poly},Sequence@@FilterRules[opt,Options[PFSeriesLO]]]&/@{psiExpTemp[[2]],Yexp};
 ,
 los={psiExpTemp[[2,4]]/psiExpTemp[[2,6]],Yexp[[4]]/Yexp[[6]]};
 ];
