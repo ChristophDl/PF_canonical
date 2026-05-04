@@ -1917,7 +1917,7 @@ temp
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.16 PFApartSeries, PFApartSeriesCoefficient*)
 
 
@@ -2072,7 +2072,7 @@ PFApartSeriesCoefficient[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApar
 PFApartSeriesCoefficient[in_,{x_,polyIn_,order_},opt:OptionsPattern[]]:=PFApartSeries[in,{x,polyIn,order},"SeriesCoefficient"->True,opt]
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.17 PFApartSeriesIntegrate & logFactorRl & PFII*)
 
 
@@ -2149,7 +2149,7 @@ sqrtStepSize=If[MemberQ[{out},poly^_Rational,Infinity],1/2,1];
 ansatz=Sum[sqrtFac PFpolyAnsatz[x,Exponent[poly,x]-1,a[ii1]]poly^ii1,{ii1,1+LO,order,sqrtStepSize}];
 ansatzII=ansatz;
 
-If[order>=0,
+If[(order>=0)&&(LO<0),
 If[iis=!={},
 Do[
 ansatzII=ansatzII+Sum[(ansatz/.{a[b_][c_]:>a[b][c,ii1,ii2]})iis[[ii1]]^ii2,{ii2,iisExp[[ii1]]+1}];
@@ -4325,10 +4325,10 @@ If[polyQ&&(x0=!=Infinity),
 ratLO=Table[
 If[MemberQ[{numfs[[ii1,2]]},poly^_Rational,Infinity],
 temp=Collect[numfs[[ii1,2]],poly^(1/2),Factor];
-temp=If[Head[temp]===Plus,List@@temp,{temp}];
 ,
 temp=numfs[[ii1,2]];
 ];
+temp=If[Head[temp]===Plus,List@@temp,{temp}];
 temp=Table[temp2=PFFactorList[temp[[ii2]]];
 temp2=Select[temp2,#[[1]]===poly&];
 temp2=temp2[[All,2]]//Total;
