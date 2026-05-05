@@ -2072,7 +2072,7 @@ PFApartSeriesCoefficient[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApar
 PFApartSeriesCoefficient[in_,{x_,polyIn_,order_},opt:OptionsPattern[]]:=PFApartSeries[in,{x,polyIn,order},"SeriesCoefficient"->True,opt]
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.17 PFApartSeriesIntegrate & logFactorRl & PFII*)
 
 
@@ -3522,7 +3522,7 @@ If[skipQ,sqrtsFac=False];
 
 (* ::Input::Initialization:: *)
 Options[DefinePoleFreeGNew]:=DeleteDuplicates[Join[{"SquareRoots"->{},"SkipGPoleSubtraction"->False,"Verbose"->1,"DerivativeRules"->{},"LOInfo"->{{},{}},"FixConstants"->True,"IgnoreLogWarnings"->True}]];
-DefinePoleFreeGNew[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,inFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,out,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs,functions,rem,psis,Ys,Gs,ansatz,a,minPowers,ansatzExp,eqs,temp,as,asol,newGDervRl,addITotal,check,ansatzExpDerv,oldValues,cExps,cFix,cpsis,ctst,cFixOld,cM},
+DefinePoleFreeGNew[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,inFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,out,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs,functions,rem,psis,Ys,Gs,ansatz,a,minPowers,ansatzExp,eqs,temp,as,asol,newGDervRl,addITotal,check,ansatzExpDerv,oldValues,cExps,cFix,cpsis,ctst,cFixOld,cM,lotemp},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[DefinePoleFreeGNew];
 skipQ=OptionValue["SkipGPoleSubtraction"];
 verb=OptionValue["Verbose"];
@@ -3577,7 +3577,7 @@ outExps=inExps;
 {expPsi,expY}=EllipticScaling[inFac,dervRls,x];
 LOs=Table[PFSeriesLO[inExps[[ii1]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
 LOs=If[#===Infinity,0,#]&/@LOs;
-LOs[[1;;-2]]=If[#<0,#+1,0]&/@LOs[[1;;-2]];
+LOs[[1;;-2]]=If[#<=(-1),#+1,0]&/@LOs[[1;;-2]];
 LOs[[-1]]=If[#<2,#-1,2]&@LOs[[-1]];
 minPowers=-Exponent[Denominator[inFac],#]&/@functions;
 (*minPowers=If[#<0,#+1,#]&/@minPowers;*)
@@ -3602,10 +3602,12 @@ Series[If[!FreeQ[{Normal[ansatzExpDerv[[ii1]]]},x,Infinity],Normal[ansatzExpDerv
 ]
 ,{ii1,Length[subTractPos]}];
 eqs=ansatzExpDerv-inExpsp[[subTractPos]];
-eqs=Table[p=singsAll[[subTractPos[[ii1]]]]^(-LOs[[subTractPos[[ii1]]]]+1);
+eqs=Table[lotemp=PFSeriesLO[eqs[[ii1]],{x,singsAllN[[subTractPos[[ii1]]]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];
+(*p=singsAll[[subTractPos[[ii1]]]]^(-LOs[[subTractPos[[ii1]]]]+1);*)
+p=singsAll[[subTractPos[[ii1]]]]^(-lotemp);
 If[Head[eqs[[ii1]]]===SeriesData,
 temp=eqs[[ii1,3]];
-,
+,Print[{LOs[[subTractPos[[ii1]]]],ansatzExp[[ii1]],inExpsp[[subTractPos[[ii1]]]]}/.{a->Global`a}];
 temp=If[Head[eqs[[ii1]]]===Plus,
 (# p)&/@eqs[[ii1]],
 eqs[[ii1]] p];
@@ -4814,7 +4816,7 @@ out=out/.homGRule//Factor;
 
 helper0[ex_List,or_]:=helper0[#,or]&/@ex;
 (*helper0[ex_,or_]:=Total[If[PFSeriesLO[#,{x,x0},Sequence@@FilterRules[opt,Options[PFSeriesLO]]]>or,0,#]&/@PFCollectFunctions[ex,"ListOutput"->True]];*)
-helper0[ex_,or_]:=(temp=PFCollectFunctions[ex,"ListOutput"->True];
+helper0[ex_,or_]:=(Check[temp=PFCollectFunctions[ex,"ListOutput"->True];
 tempLO=PFSeriesLO[#,{x,x0},"DerivativeRules"->dervRls,Sequence@@FilterRules[opt,Options[PFSeriesLO]]]&/@temp;
 nzPos=Position[(#>or)&/@tempLO,False][[All,1]];
 temp=If[(nzPos==={})&&(!polyQ),
@@ -4846,12 +4848,12 @@ RowBox[{"Y", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
 ShowSpecialCharacters->False,
 ShowStringCharacters->True,
 NumberMarks->True],
-FullForm]\)|Y[_][_][__]|G[_][__],Infinity],
-temp=Series[temp/.fromSqrts,{x,x0,or}];
+FullForm]\)|Y[_][_][__]|G[_][__]|sqrt[_][__],Infinity],
+temp=Series[temp,{x,x0,or}];
 If[Head[temp]=!=SeriesData,temp=temp+O[x-x0]^(or+1)];
 ];
 temp
-);
+,Print[{ex,or,x0}]]);
 
 out=helper0[out,order];
 
@@ -5405,7 +5407,7 @@ TCan
 (*6.1 Combined functions*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*6.1.1 PFCanonicalize*)
 
 
