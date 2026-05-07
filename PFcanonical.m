@@ -1576,8 +1576,16 @@ res];
 (*res];*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.9 MessagePrint & TimePrint*)
+
+
+(* ::Input::Initialization:: *)
+MessagePrint[verbQ_,Message__]:=If[verbQ,Print[Sequence@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message})]];
+MessagePrintTime[verbQ_,Message__]:=If[verbQ,messageTemp={Message};messageID=PrintTemporary[Sequence@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message})];time=SessionTime[]];
+TimePrint[verbQ_,prec_:2]:=If[verbQ,
+NotebookDelete[messageID];Print[Sequence@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@messageTemp)," "
+,ToString[SetPrecision[SessionTime[]-time,prec],InputForm,NumberMarks->False]," s"]];
 
 
 (* ::Input::Initialization:: *)
@@ -1586,9 +1594,9 @@ TimePrint[verbQ_,prec_:1]:=If[verbQ,Print[SetPrecision[SessionTime[]-time,prec],
 
 
 (* ::Input::Initialization:: *)
-MessagePrint[verbQ_,Message__]:=If[verbQ,WriteString["stdout",Sequence@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message}),"\n"]];
+(*MessagePrint[verbQ_,Message__]:=If[verbQ,WriteString["stdout",Sequence@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message}),"\n"]];
 MessagePrintTime[verbQ_,Message__]:=If[verbQ,WriteString["stdout",Sequence@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message})," "];time=SessionTime[]];
-TimePrint[verbQ_,prec_:2]:=If[verbQ,WriteString["stdout",ToString[SetPrecision[SessionTime[]-time,prec],InputForm,NumberMarks->False]," s","\n"]];
+TimePrint[verbQ_,prec_:2]:=If[verbQ,WriteString["stdout",ToString[SetPrecision[SessionTime[]-time,prec],InputForm,NumberMarks->False]," s","\n"]];*)
 
 
 (* ::Subsection::Closed:: *)
@@ -3521,7 +3529,7 @@ If[skipQ,sqrtsFac=False];
 
 
 (* ::Input::Initialization:: *)
-Options[DefinePoleFreeGNew]:=DeleteDuplicates[Join[{"SquareRoots"->{},"SkipGPoleSubtraction"->False,"Verbose"->1,"DerivativeRules"->{},"LOInfo"->{{},{}},"FixConstants"->True,"IgnoreLogWarnings"->True}]];
+Options[DefinePoleFreeGNew]:=DeleteDuplicates[Join[{"SquareRoots"->{},"SkipGPoleSubtraction"->False,"Verbose"->1,"DerivativeRules"->{},"LOInfo"->{{},{}},"FixConstants"->True,"IgnoreLogWarnings"->False}]];
 DefinePoleFreeGNew[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,inFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,out,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs,functions,rem,psis,Ys,Gs,ansatz,a,minPowers,ansatzExp,eqs,temp,as,asol,newGDervRl,addITotal,check,ansatzExpDerv,oldValues,cExps,cFix,cpsis,ctst,cFixOld,cM,lotemp},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[DefinePoleFreeGNew];
 skipQ=OptionValue["SkipGPoleSubtraction"];
@@ -3607,7 +3615,7 @@ eqs=Table[lotemp=PFSeriesLO[eqs[[ii1]],{x,singsAllN[[subTractPos[[ii1]]]]},Seque
 p=singsAll[[subTractPos[[ii1]]]]^(-lotemp);
 If[Head[eqs[[ii1]]]===SeriesData,
 temp=eqs[[ii1,3]];
-,Print[{LOs[[subTractPos[[ii1]]]],ansatzExp[[ii1]],inExpsp[[subTractPos[[ii1]]]]}/.{a->Global`a}];
+,
 temp=If[Head[eqs[[ii1]]]===Plus,
 (# p)&/@eqs[[ii1]],
 eqs[[ii1]] p];
@@ -3645,7 +3653,7 @@ logs=Select[#,MemberQ[{#},x,Infinity]&]&/@logs;
 
 GfixL={};
 Do[If[logs[[ii1]]==={},AppendTo[GfixL,{}];Continue[]];
-Gfix=Coefficient[Normal[outExpsI[[ii1]]],logs[[ii1]]];
+Gfix=Coefficient[Normal[outExpsI[[ii1]]],#]&/@logs[[ii1]];
 Gcs=Union[Cases[{Gfix},G[_],Infinity]];
 If[Gcs==={},Gfix={},
 Gfix=Quiet[Solve[Gfix==0,Gcs],{Solve::svars}];
@@ -3671,20 +3679,25 @@ Integrate[cExps,x]/.logFactorRl
 ];
 logs[[ii1]]=Union[Cases[{cExps},Log[_]|ArcTan[_]|ArcTanh[_]|RootSum[_,_]|PFII[__],Infinity]];
 logs[[ii1]]=Select[logs[[ii1]],MemberQ[{#},x,Infinity]&];
-cFix=Coefficient[Normal[cExps],logs[[ii1]]];
-cFix=CoefficientList[cFix,x]//Flatten//Union;
+cFix=If[MemberQ[{p},x,Infinity],
+temp=PFSeriesLO[cExps,{x,p}];
+temp=If[Head[cExps]===Plus,(p^-temp #)&/@cExps,p^-temp cExps];
+CoefficientList[temp,Join[{Sqrt[p],x},sqrtsFacL]]
+,
+cExps[[3]]
+];
+cFix=Coefficient[cFix,#]&/@logs[[ii1]]//Flatten//Union;
+cFix=DeleteCases[Numerator[Factor[cFix]],0]//Union;
 cpsis=Union[Cases[{cFix},cpsi[_][__],Infinity]];
 ctst=Quiet[Solve[cFix==0,cpsis],{Solve::svars}];
 If[ctst==={},Print["Error: cannot remove log through c's either: ",cExps]];
-(*Print[{cFix,logs[[ii1]]}/.cpsi->Global`cpsi];*)
 DownValues[PFSeriesStorage]=oldValues;
 cFixOld=PFSeriesStorage[cpsis[[1,0]],{x,p}];
 If[Head[cFixOld]===PFSeriesStorage,cFixOld={}];
-PFSeriesStorage[cpsis[[1,0]],{x,p}]=Union[cFixOld,cFix];
+PFSeriesStorage[cpsis[[1,0]],{x,p}]=Append[cFixOld,{cFix}];
 
 (*cM=Table[PFcMatrices[x,singsAllN[[ii1]],"ReturnNewLO"->True,Sequence@@FilterRules[opt,Options[PFcMatrices]]],{ii1,Length[singsAllN]}];
 Do[PFSeriesStorage[psis[[ii1,0]],{x,singsAllN[[ii2]]}]=psis[[ii1,0]]/.cM[[ii2]],{ii1,Length[psis]},{ii2,Length[singsAll]}];*)
-
 cExps=PFSeries[out,{x,p,If[p=!=\[Infinity],0,2]},"FixConstants"->True,
 Sequence@@FilterRules[opt,Options[PFSeries]]];
 cExps=If[MemberQ[{p},x,Infinity],
@@ -3694,7 +3707,7 @@ Integrate[cExps,x]/.logFactorRl
 ];
 logs[[ii1]]=Union[Cases[{cExps},Log[_]|ArcTan[_]|ArcTanh[_]|RootSum[_,_]|PFII[__],Infinity]];
 logs[[ii1]]=Select[logs[[ii1]],MemberQ[{#},x,Infinity]&];
-If[logs[[ii1]]=!={},Print["Error: log still there in G"]];
+If[logs[[ii1]]=!={},Print["Warning: log still there in G"]];
 ];
 ,
 Gfix=Gfix[[1]];
@@ -4715,15 +4728,17 @@ nzcond=Thread[nzcond!=0];
 nzcondden=Select[Flatten[Denominator[cM]],MemberQ[{#},cpsi[_][__],Infinity]&];
 nzcondden=Thread[nzcondden!=0];
 
-zcond=PFSeriesStorage[cpsi[iipsi],{x,x0}];
-If[Head[zcond]===PFSeriesStorage,zcond={}];
-zcond=Thread[zcond==0];
 relaxQ=False;
 Label["relax"];
-cfixVars=Union[Cases[cM,cpsi[_][__],Infinity]];
+zcond=PFSeriesStorage[cpsi[iipsi],{x,x0}];
 If[relaxQ,
-nzcond={Or@@Thread[cfixVars!=0]};
+(*nzcond={Or@@Thread[cfixVars!=0]};*)
+zcond=Most[zcond];
+PFSeriesStorage[cpsi[iipsi],{x,x0}]=zcond;
 ];
+If[Head[zcond]===PFSeriesStorage,zcond={}];
+zcond=Thread[Flatten[zcond]==0];
+cfixVars=Union[Cases[cM,cpsi[_][__],Infinity]];
 (*Print[{nzcondden,nzcond,zcond}];*)
 nzcondComb=Union[nzcondden,nzcond,zcond];
 (*cfix=FindInstance[Thread[Join[Flatten[Denominator[cM]],nzcond]!=0],cfix,Integers];
@@ -4733,7 +4748,9 @@ TimeConstrained[
 cfix=Quiet[Check[Minimize[{Total[Abs/@cfixVars],nzcondComb/.{a:cpsi[_][__]:>-a}},cfixVars,Integers],If[relaxQ,
 Print["error, no bc values"]
 ,
-Print["Relaxing zero condition for bc's"];relaxQ=True;Goto["relax"]
+(*Print["Relaxing zero condition for bc's"];*)
+Print["Removing zero condition for bc's, log will likely remain"];
+relaxQ=True;Goto["relax"]
 ],{Minimize::infeas}],{Minimize::infeas}];
 If[Head[cfix]===Minimize,Pause[3]];
 cfix[[2,All,2]]=-cfix[[2,All,2]];
@@ -5407,7 +5424,7 @@ TCan
 (*6.1 Combined functions*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*6.1.1 PFCanonicalize*)
 
 
