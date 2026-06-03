@@ -1576,16 +1576,16 @@ res];
 (*res];*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.9 MessagePrint & TimePrint*)
 
 
 (* ::Input::Initialization:: *)
-MessagePrint[verbQ_,Message__]:=If[verbQ,Print[Sequence@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message})]];
-MessagePrintTime[verbQ_,Message__]:=If[verbQ,messageTemp={Message};messageID=PrintTemporary[Sequence@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message})];time=SessionTime[]];
+MessagePrint[verbQ_,Message__]:=If[verbQ,Print[StringJoin@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message})]];
+MessagePrintTime[verbQ_,Message__]:=If[verbQ,messageTemp=StringJoin@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message});
+messageID=PrintTemporary[messageTemp];time=SessionTime[]];
 TimePrint[verbQ_,prec_:2]:=If[verbQ,
-NotebookDelete[messageID];Print[Sequence@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@messageTemp)," "
-,ToString[SetPrecision[SessionTime[]-time,prec],InputForm,NumberMarks->False]," s"]];
+NotebookDelete[messageID];Print[messageTemp," ",ToString[SetPrecision[SessionTime[]-time,prec],InputForm,NumberMarks->False]," s"]];
 
 
 (* ::Input::Initialization:: *)
@@ -3524,7 +3524,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
@@ -3688,6 +3688,7 @@ cExps[[3]]
 ];
 cFix=Coefficient[cFix,#]&/@logs[[ii1]]//Flatten//Union;
 cFix=DeleteCases[Numerator[Factor[cFix]],0]//Union;
+cFix=(Times@@Power@@@Select[PFFactorList[#],MemberQ[{#},cpsi[_][__],Infinity]&])&/@cFix;
 cpsis=Union[Cases[{cFix},cpsi[_][__],Infinity]];
 ctst=Quiet[Solve[cFix==0,cpsis],{Solve::svars}];
 If[ctst==={},Print["Error: cannot remove log through c's either: ",cExps]];
@@ -3698,6 +3699,7 @@ PFSeriesStorage[cpsis[[1,0]],{x,p}]=Append[cFixOld,{cFix}];
 
 (*cM=Table[PFcMatrices[x,singsAllN[[ii1]],"ReturnNewLO"->True,Sequence@@FilterRules[opt,Options[PFcMatrices]]],{ii1,Length[singsAllN]}];
 Do[PFSeriesStorage[psis[[ii1,0]],{x,singsAllN[[ii2]]}]=psis[[ii1,0]]/.cM[[ii2]],{ii1,Length[psis]},{ii2,Length[singsAll]}];*)
+(*Print[{out,x,p,Sequence@@FilterRules[opt,Options[PFSeries]]}];*)
 cExps=PFSeries[out,{x,p,If[p=!=\[Infinity],0,2]},"FixConstants"->True,
 Sequence@@FilterRules[opt,Options[PFSeries]]];
 cExps=If[MemberQ[{p},x,Infinity],
@@ -4508,7 +4510,7 @@ functionOrders
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.12 PFcMatrices*)
 
 
@@ -4744,6 +4746,7 @@ nzcondComb=Union[nzcondden,nzcond,zcond];
 (*cfix=FindInstance[Thread[Join[Flatten[Denominator[cM]],nzcond]!=0],cfix,Integers];
 cfix=cfix[[1]];*)
 (*cfix=Maximize[{-Total[Abs/@cfix],nzcond},cfix,Integers];*)
+
 TimeConstrained[
 cfix=Quiet[Check[Minimize[{Total[Abs/@cfixVars],nzcondComb/.{a:cpsi[_][__]:>-a}},cfixVars,Integers],If[relaxQ,
 Print["error, no bc values"]
@@ -4833,7 +4836,7 @@ out=out/.homGRule//Factor;
 
 helper0[ex_List,or_]:=helper0[#,or]&/@ex;
 (*helper0[ex_,or_]:=Total[If[PFSeriesLO[#,{x,x0},Sequence@@FilterRules[opt,Options[PFSeriesLO]]]>or,0,#]&/@PFCollectFunctions[ex,"ListOutput"->True]];*)
-helper0[ex_,or_]:=(Check[temp=PFCollectFunctions[ex,"ListOutput"->True];
+helper0[ex_,or_]:=(temp=PFCollectFunctions[ex,"ListOutput"->True];
 tempLO=PFSeriesLO[#,{x,x0},"DerivativeRules"->dervRls,Sequence@@FilterRules[opt,Options[PFSeriesLO]]]&/@temp;
 nzPos=Position[(#>or)&/@tempLO,False][[All,1]];
 temp=If[(nzPos==={})&&(!polyQ),
@@ -4870,7 +4873,7 @@ temp=Series[temp,{x,x0,or}];
 If[Head[temp]=!=SeriesData,temp=temp+O[x-x0]^(or+1)];
 ];
 temp
-,Print[{ex,or,x0}]]);
+);
 
 out=helper0[out,order];
 
