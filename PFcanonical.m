@@ -3524,7 +3524,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
@@ -4519,7 +4519,7 @@ Options[PFcMatrices]:=DeleteDuplicates[Join[{"ReturnBcSolution"->False,"FixConst
 
 
 (* ::Input::Initialization:: *)
-PFcMatrices[x_,x0In_,OptionsPattern[]]:=Module[{opt,dervRls,bcsolQ,x0,poly,polyQ,singsAll,LOListAll,fs,psis,Ys,psif,bspsi,dervOrderPsi,psiTemp,singPos,psiExpTemp,expOrder,Yf,cM,cs,temp1,logs,csolL1,Yexp,csolL2,temp2,bsY,YTemp,dervOrderY,bsyExp,temp3,csolY,csolComb,fixcpsisQ,nzcond,cfix,allcMs,ii1,ii2,iipsi,poleOrder,poleOrderY,nzPsi1,nzY,nzcondden,newLOQ,los,zcond,nzcondComb,relaxQ,cfixVars},
+PFcMatrices[x_,x0In_,OptionsPattern[]]:=Module[{opt,dervRls,bcsolQ,x0,poly,polyQ,singsAll,LOListAll,fs,psis,Ys,psif,bspsi,dervOrderPsi,psiTemp,singPos,psiExpTemp,expOrder,Yf,cM,cs,temp1,logs,csolL1,Yexp,csolL2,temp2,bsY,YTemp,dervOrderY,bsyExp,temp3,csolY,csolComb,fixcpsisQ,nzcond,cfix,allcMs,ii1,ii2,iipsi,poleOrder,poleOrderY,nzPsi1,nzY,nzcondden,newLOQ,los,zcond,nzcondComb,relaxQ,cfixVars,allnzcond,allnzcondden},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFcMatrices];
 dervRls=OptionValue["DerivativeRules"];
 bcsolQ=OptionValue["ReturnBcSolution"];
@@ -4558,6 +4558,9 @@ psis=Select[fs,MatchQ[#,psi[_][_]]&]//Union;
 Ys=Select[fs,MatchQ[#,Y[_][_]]&]//Union;
 
 allcMs={};
+allnzcond={};
+allnzcondden={};
+
 (*psi and Y expansions*)
 Catch[Do[
 
@@ -4730,41 +4733,8 @@ nzcond=Thread[nzcond!=0];
 nzcondden=Select[Flatten[Denominator[cM]],MemberQ[{#},cpsi[_][__],Infinity]&];
 nzcondden=Thread[nzcondden!=0];
 
-relaxQ=False;
-Label["relax"];
-zcond=PFSeriesStorage[cpsi[iipsi],{x,x0}];
-If[relaxQ,
-(*nzcond={Or@@Thread[cfixVars!=0]};*)
-zcond=Most[zcond];
-PFSeriesStorage[cpsi[iipsi],{x,x0}]=zcond;
-];
-If[Head[zcond]===PFSeriesStorage,zcond={}];
-zcond=Thread[Flatten[zcond]==0];
-cfixVars=Union[Cases[cM,cpsi[_][__],Infinity]];
-(*Print[{nzcondden,nzcond,zcond}];*)
-nzcondComb=Union[nzcondden,nzcond,zcond];
-(*cfix=FindInstance[Thread[Join[Flatten[Denominator[cM]],nzcond]!=0],cfix,Integers];
-cfix=cfix[[1]];*)
-(*cfix=Maximize[{-Total[Abs/@cfix],nzcond},cfix,Integers];*)
-
-TimeConstrained[
-cfix=Quiet[Check[Minimize[{Total[Abs/@cfixVars],nzcondComb/.{a:cpsi[_][__]:>-a}},cfixVars,Integers],If[relaxQ,
-Print["error, no bc values"]
-,
-(*Print["Relaxing zero condition for bc's"];*)
-Print["Removing zero condition for bc's, log will likely remain"];
-relaxQ=True;Goto["relax"]
-],{Minimize::infeas}],{Minimize::infeas}];
-If[Head[cfix]===Minimize,Pause[3]];
-cfix[[2,All,2]]=-cfix[[2,All,2]];
-cfix=cfix[[2]];
-,
-1,
-cfix=FindInstance[nzcondComb,cfixVars,Integers];
-cfix=cfix[[1]];
-];
-cM=cM/.cfix;
-csolComb=Join[csolComb,cfix];
+AppendTo[allnzcond,nzcond];
+AppendTo[allnzcondden,nzcond];
 ];
 
 If[newLOQ,
@@ -4796,6 +4766,45 @@ allcMs=Append[allcMs,psiTemp[[0]]->cM];
 If[newLOQ,allcMs=Flatten[{allcMs,los}]];
 
 ,{iipsi,Length[psis]}]];
+
+If[fixcpsisQ&&(psis=!={}),
+relaxQ=False;
+Label["relax"];
+zcond=Table[PFSeriesStorage[cpsi[iipsi],{x,x0}],{iipsi,psis[[All,0,1]]}];
+zcond=If[Head[#]===PFSeriesStorage,{},#]&/@zcond;
+If[relaxQ,
+(*nzcond={Or@@Thread[cfixVars!=0]};*)
+zcond=If[Length[#]>0,Most[#],#]&/@zcond;
+Do[PFSeriesStorage[cpsi[psis[[ii1,0,1]]],{x,x0}]=zcond[[ii1]],{ii1,Length[zcond]}];
+];
+zcond=Thread[Flatten[zcond]==0];
+cfixVars=Union[Cases[allcMs[[All,2]],cpsi[_][__],Infinity]];
+(*Print[{nzcondden,nzcond,zcond}];*)
+nzcondComb=Union[Flatten[{allnzcondden,allnzcond,zcond}]];
+(*cfix=FindInstance[Thread[Join[Flatten[Denominator[cM]],nzcond]!=0],cfix,Integers];
+cfix=cfix[[1]];*)
+(*cfix=Maximize[{-Total[Abs/@cfix],nzcond},cfix,Integers];*)
+
+TimeConstrained[
+cfix=Quiet[Check[Minimize[{Total[Abs/@cfixVars],nzcondComb/.{a:cpsi[_][__]:>-a}},cfixVars,Integers],If[relaxQ,
+Print["error, no bc values"]
+,
+(*Print["Relaxing zero condition for bc's"];*)
+Print["Removing zero condition for bc's, log will likely remain"];
+relaxQ=True;Goto["relax"]
+],{Minimize::infeas}],{Minimize::infeas}];
+If[Head[cfix]===Minimize,Pause[3]];
+cfix[[2,All,2]]=-cfix[[2,All,2]];
+cfix=cfix[[2]];
+,
+1,
+cfix=FindInstance[nzcondComb,cfixVars,Integers];
+cfix=cfix[[1]];
+];
+(*cM=cM/.cfix;
+csolComb=Join[csolComb,cfix];*)
+allcMs[[All,2]]=allcMs[[All,2]]/.cfix;
+];
 
 allcMs
 ];
