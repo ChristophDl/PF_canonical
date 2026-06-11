@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII","PFIntegrateOutDerivativesG"};
 
 
 (* ::Input::Initialization:: *)
@@ -309,6 +309,11 @@ PFApartSeriesIntegrate[expr,{x,poly,order}] uses partial fraction decomposition 
 (* ::Input::Initialization:: *)
 PFHomogeneousG::usage="\
 PFHomogeneousG[derivativeRule,sqrts,x] writes the derivative-Rule given as G[i]'[x]->G[i][x]h[x]+g[x] in terms of a homogenous G and returns it together with the necessary square-root factor."
+
+
+(* ::Input::Initialization:: *)
+PFIntegrateOutDerivativesG::usage="\
+PFIntegrateOutDerivativesG[in,x] tries to find a function f such that in-D[f,x] is free of derivatives of psi and Y."
 
 
 (* ::Input::Initialization:: *)
@@ -3524,30 +3529,53 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
 (* ::Input::Initialization:: *)
 Options[DefinePoleFreeGNew]:=DeleteDuplicates[Join[{"SquareRoots"->{},"SkipGPoleSubtraction"->False,"Verbose"->1,"DerivativeRules"->{},"LOInfo"->{{},{}},"FixConstants"->True,"IgnoreLogWarnings"->False}]];
-DefinePoleFreeGNew[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,inFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,out,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs,functions,rem,psis,Ys,Gs,ansatz,a,minPowers,ansatzExp,eqs,temp,as,asol,newGDervRl,addITotal,check,ansatzExpDerv,oldValues,cExps,cFix,cpsis,ctst,cFixOld,cM,lotemp},
+DefinePoleFreeGNew[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs,functions,rem,psis,Ys,ansatz,a,minPowers,ansatzExp,eqs,temp,as,asol,newGDervRl,addITotal,check,ansatzExpDerv,oldValues,cExps,cFix,cpsis,ctst,cFixOld,cM,lotemp,Gs},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[DefinePoleFreeGNew];
 skipQ=OptionValue["SkipGPoleSubtraction"];
 verb=OptionValue["Verbose"];
 dervRls=OptionValue["DerivativeRules"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 
-newGDerv=in;
+newGDerv=in//Factor;
+addITotal=0;
 sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][__],Infinity]];
 sqrtsFac=Times@@sqrtsFacL;
 (*newGDerv=newGDerv/.{sqrt[_][__]->1};*)
-inFac=newGDerv//Factor;
 fromSqrts=OptionValue["SquareRoots"];
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
 singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;
 
-functions=Integrate[dervRls[[All,1]],x];
-functions=Union[functions,LOListAll[[All,1]]];
+(*functions=Integrate[dervRls[[All,1]],x];
+functions=Union[functions,LOListAll[[All,1]]];*)
+functions=Union[Cases[{newGDerv},psi[_][_][__]|\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)|\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"Y", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)|Y[_][_][__],Infinity]];
 rem=functions;
 rem=Cases[rem,Derivative[_][_][__]];
 While[rem=!={},
@@ -3557,9 +3585,10 @@ rem=Cases[rem,Derivative[_][_][__]];
 ];
 psis=Cases[functions,psi[_][_][__]];
 Ys=Cases[functions,Y[_][_][__]];
-Gs=Cases[functions,G[_][__]];
 
-inExps=Table[PFSeries[inFac,{x,p,If[p=!=\[Infinity],0,2]},
+Gs=Cases[Integrate[dervRls[[All,1]],x],G[_][__]];
+
+inExps=Table[PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
 (*inExpsp=inExps;*)
 inExpsp=Table[If[MemberQ[{singsAllN[[ii1]]},x,Infinity],
@@ -3578,16 +3607,16 @@ Gfix=Select[Gs,MemberQ[Gfix,#[[0]]]&];
 functions=Join[psis,Ys,Gfix];
 
 If[subTractPos==={},
-out=inFac;
-addITotal=0;
+(*out=inFac;*)
+(*addITotal=0;*)
 outExps=inExps;
 ,
-{expPsi,expY}=EllipticScaling[inFac,dervRls,x];
+{expPsi,expY}=EllipticScaling[newGDerv,dervRls,x];
 LOs=Table[PFSeriesLO[inExps[[ii1]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
 LOs=If[#===Infinity,0,#]&/@LOs;
 LOs[[1;;-2]]=If[#<=(-1),#+1,0]&/@LOs[[1;;-2]];
 LOs[[-1]]=If[#<2,#-1,2]&@LOs[[-1]];
-minPowers=-Exponent[Denominator[inFac],#]&/@functions;
+minPowers=-Exponent[Denominator[newGDerv],#]&/@functions;
 (*minPowers=If[#<0,#+1,#]&/@minPowers;*)
 functions=Join[functions,sqrtsFacL];
 minPowers=Join[minPowers,ConstantArray[1,Length[sqrtsFacL]]];
@@ -3627,9 +3656,10 @@ eqs=CoefficientList[eqs,Gs[[All,0]]];
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}];
 If[asol==={},Print["cannot remove pole, no solution"];Return[$Failed]];
 asol=asol[[1]];
-addITotal=ansatz/.asol/.{a[_][_]->0};
-out=inFac-(D[addITotal,x]/.dervRls/.sqrtDervRl)//PFCollectFunctions;
-outExps=Table[PFSeries[out,{x,p,If[p=!=\[Infinity],0,2]},
+temp=(ansatz/.asol/.{a[_][_]->0});
+addITotal=addITotal+temp;
+newGDerv=newGDerv-(D[temp,x]/.dervRls/.sqrtDervRl)//PFCollectFunctions;
+outExps=Table[PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
 ];
 
@@ -3670,7 +3700,7 @@ p=singsAllN[[ii1]];
 oldValues=DownValues[PFSeriesStorage];
 oldValues=Select[oldValues,(#[[1,1,2,2]]=!=p)||(#[[1,1,1,0]]===G)||(#[[1,1,1,0]]===cpsi)&];
 DownValues[PFSeriesStorage]=oldValues;
-cExps=PFSeries[out,{x,p,If[p=!=\[Infinity],0,2]},"FixConstants"->False,
+cExps=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},"FixConstants"->False,
 Sequence@@FilterRules[opt,Options[PFSeries]]];
 cExps=If[MemberQ[{p},x,Infinity],
 PFApartSeriesIntegrate[cExps,{x,p,1},Sequence@@FilterRules[opt,Options[PFApartSeriesIntegrate]]]
@@ -3700,7 +3730,7 @@ PFSeriesStorage[cpsis[[1,0]],{x,p}]=Append[cFixOld,{cFix}];
 (*cM=Table[PFcMatrices[x,singsAllN[[ii1]],"ReturnNewLO"->True,Sequence@@FilterRules[opt,Options[PFcMatrices]]],{ii1,Length[singsAllN]}];
 Do[PFSeriesStorage[psis[[ii1,0]],{x,singsAllN[[ii2]]}]=psis[[ii1,0]]/.cM[[ii2]],{ii1,Length[psis]},{ii2,Length[singsAll]}];*)
 (*Print[{out,x,p,Sequence@@FilterRules[opt,Options[PFSeries]]}];*)
-cExps=PFSeries[out,{x,p,If[p=!=\[Infinity],0,2]},"FixConstants"->True,
+cExps=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},"FixConstants"->True,
 Sequence@@FilterRules[opt,Options[PFSeries]]];
 cExps=If[MemberQ[{p},x,Infinity],
 PFApartSeriesIntegrate[cExps,{x,p,1},Sequence@@FilterRules[opt,Options[PFApartSeriesIntegrate]]]
@@ -3740,7 +3770,7 @@ Do[PFSeriesStorage[GfixL[[ii1,ii2,1]],{x,singsAllN[[ii1]]}]=GfixL[[ii1,ii2,2]],{
 Gfix=Select[Gs,MemberQ[Flatten[GfixL][[All,1]],#[[0]]]&];
 If[Gfix=!={},Print[{GfixL,Gfix}]];
 
-newGDerv=out;
+(*newGDerv=out;*)
 newGDerv=newGDerv/sqrtsFac-G[0][x] (D[sqrtsFac,x]/.sqrtDervRl)/sqrtsFac;
 newGDervRl={G[0]'[x]->newGDerv};
 addITotal=sqrtsFac G[0][x]+addITotal;
@@ -5301,6 +5331,47 @@ sqrtFacs=out[[All,1]]/(out[[All,1]]^2/.fromSqrts);
 dervRls=dervRlsIn;
 dervRls[[Gpos]]=out[[All,2]];
 {dervRls,Thread[Gs->(Gs sqrtFacs)]}
+];
+
+
+(* ::Subsection::Closed:: *)
+(*4.1.18 PFIntegrateOutDerivativesG*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFIntegrateOutDerivativesG]:=DeleteDuplicates[Join[{"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}}}]];
+PFIntegrateOutDerivativesG[in_,x_,OptionsPattern[]]:=Module[{opt,dervRls,ellc,functions,singsAll,LOListAll,rem,sqrtDervRl,fromSqrts,GsIn,dervRlsGRestr},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFIntegrateOutDerivativesG];
+dervRls=OptionValue["DerivativeRules"];
+{singsAll,LOListAll}=OptionValue["LOInfo"];
+fromSqrts=OptionValue["SquareRoots"];
+
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
+(*Remove G's that cannot appear because their derivative has G's that don't appear*)
+GsIn=Union[Cases[{in},G[_][__],Infinity]];
+GsIn=FixedPoint[Union[#,Union[Cases[{D[#,x]/.dervRls},G[_][__],Infinity]]]&,GsIn];
+dervRlsGRestr=Select[dervRls,SubsetQ[Join[GsIn,{Integrate[#[[1]],x]}],Union[Cases[{#[[2]]},G[_][__],Infinity]]]&];
+ansatzEK=Complement[ansatzEK,Integrate[Complement[dervRls[[All,1]],dervRlsGRestr[[All,1]]],x]];
+dervRls=Join[dervRlsGRestr,sqrtDervRl];
+
+(*functions=Integrate[dervRls[[All,1]],x];
+functions=Union[functions,LOListAll[[All,1]]];*)
+
+rem=functions;
+rem=Cases[rem,Derivative[_][_][__]];
+While[rem=!={},
+rem=Integrate[rem,x];
+functions=Union[functions,rem];
+rem=Cases[rem,Derivative[_][_][__]];
+];
+
+
+
+ellc=EllipticScaling[in,dervRls,x];
+
+
+
+ellc
 ];
 
 
