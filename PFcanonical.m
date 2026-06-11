@@ -1581,7 +1581,7 @@ res];
 (*res];*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.9 MessagePrint & TimePrint*)
 
 
@@ -1590,11 +1590,11 @@ Clear[MessagePrint,MessagePrintTime,TimePrint,time]
 
 
 (* ::Input::Initialization:: *)
-MessagePrint[verbQ_,Message__]:=If[verbQ,Print[StringJoin@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message})]];
-MessagePrintTime[verbQ_,Message__]:=If[verbQ,Print[StringJoin@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message}),"..."];
+MessagePrint[verbQ_,Message__]:=If[verbQ,Print["   ",StringJoin@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message})]];
+MessagePrintTime[verbQ_,Message__]:=If[verbQ,Print["   ",StringJoin@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message}),"..."];
 time=SessionTime[]];
 TimePrint[verbQ_,pre_:"",prec_:2]:=If[verbQ,
-Print[pre,"",ToString[SetPrecision[SessionTime[]-time,prec],InputForm,NumberMarks->False]," s"]];
+Print["   ",pre,ToString[SetPrecision[SessionTime[]-time,prec],InputForm,NumberMarks->False]," s"]];
 
 
 (* ::Input::Initialization:: *)
@@ -4852,7 +4852,7 @@ allcMs
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.13 PFSeries*)
 
 
