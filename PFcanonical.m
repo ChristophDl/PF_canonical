@@ -1586,11 +1586,23 @@ res];
 
 
 (* ::Input::Initialization:: *)
+Clear[MessagePrint,MessagePrintTime,TimePrint,time]
+
+
+(* ::Input::Initialization:: *)
 MessagePrint[verbQ_,Message__]:=If[verbQ,Print[StringJoin@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message})]];
+MessagePrintTime[verbQ_,Message__]:=If[verbQ,Print[StringJoin@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message}),"..."];
+time=SessionTime[]];
+TimePrint[verbQ_,pre_:"",prec_:2]:=If[verbQ,
+Print[pre,"",ToString[SetPrecision[SessionTime[]-time,prec],InputForm,NumberMarks->False]," s"]];
+
+
+(* ::Input::Initialization:: *)
+(*MessagePrint[verbQ_,Message__]:=If[verbQ,Print[StringJoin@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message})]];
 MessagePrintTime[verbQ_,Message__]:=If[verbQ,messageTemp=StringJoin@@(If[Head[#]===String,#,ToString[#,InputForm]]&/@{Message});
 messageID=PrintTemporary[messageTemp];time=SessionTime[]];
 TimePrint[verbQ_,prec_:2]:=If[verbQ,
-NotebookDelete[messageID];Print[messageTemp," ",ToString[SetPrecision[SessionTime[]-time,prec],InputForm,NumberMarks->False]," s"]];
+NotebookDelete[messageID];Print[messageTemp," ",ToString[SetPrecision[SessionTime[]-time,prec],InputForm,NumberMarks->False]," s"]];*)
 
 
 (* ::Input::Initialization:: *)
@@ -2486,7 +2498,7 @@ FFQ=True,FFQ=False];
 ];
 
 (*Computing psi step-by-step*)
-MessagePrintTime[verb>1,"Computing psi-Matrix..."];
+MessagePrintTime[verb>1,"   Computing psi-Matrix"];
 Aco[1]=Am[[tr]]//Together;
 Catch[
 If[verb>0,
@@ -2513,7 +2525,7 @@ Aco[i]=Aco[i]/.sqrRtRls;
 ];
 (*Assembling the result*)
 psi1=Table[Aco[i],{i,sz}];
-TimePrint[verb>1];
+TimePrint[verb>1,"   "];
 
 psi1];
 
@@ -2888,7 +2900,7 @@ ind2=inds0[[ii2]];
 Ttemp=IdentityMatrix[nn];
 tempI=FindPrimitive[Atemp[[ind1,ind2]],x,BFunctionsG,"Functions"->ansatzEK,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"Verbose"->-1,Sequence@@DeleteCases[FilterRules[opt,Options[FindPrimitive]],("Functions"->_)|("DerivativeRules"->_)|("Verbose"->_)|("LOInfo"->_)]];
 If[tempI===$Failed,
-MessagePrint[True,"Defining new G at ",{ii1,ii2,inds0,ind1,ind2}];
+MessagePrint[True,"      Defining new G at ",{ii1,ii2,inds0,ind1,ind2}];
 (*Global`tstout=Atemp[[ind1,ind2]];*)
 (*{dervRlG,tempI,sqrtsFac}=DefinePoleFreeG[Atemp[[ind1,ind2]],x,{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeG]]]/.{G[0]->G[Gcounter]};*)
 tempI=DefinePoleFreeGNew[Atemp[[ind1,ind2]],x,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeGNew]]]/.{G[0]->G[Gcounter]};
@@ -2946,7 +2958,7 @@ If[!tst,Print["Error: poles in ",ep];tst=True;Break[];Throw[Return[{out,$Failed}
 Atemp0=SeriesCoefficient[Atemp,{ep,0,0}];
 tst=AllTrue[Flatten[Atemp0],PossibleZeroQ];
 If[tst,Break[]];
-MessagePrintTime[verb>0,"Starting iteration ",ii3,":"];
+MessagePrintTime[verb>0,"   Starting iteration ",ii3," "];
 TFuchs=PFFuchsify0[Atemp0,x,BFunctions,{singsAll,LOListAll},"Functions"->ansatzFunctions,"DerivativeRules"->dervRl,"CanonicalGs"->canGs,Sequence@@DeleteCases[FilterRules[opt,Options[PFFuchsify0]],("Functions"->_)|("DerivativeRules"->_)|("CanonicalGs"->_)]];
 (*TFuchs=TFuchs//Factor;*)
 If[TFuchs===$Failed,MessagePrint[verb>0,"Error: cannot Fuchsify"];Throw[Return[{out,$Failed}]]];
@@ -2975,7 +2987,7 @@ If[Atemp===$Failed,Throw[Return[{out,$Failed}]]];
 AppendTo[loopTest,Atemp];
 If[!DuplicateFreeQ[loopTest],Print["Infinite loop. Try changing the first integral."];Throw[Return[{out,$Failed}]]];
 out=out . Ttemp//Factor;
-TimePrint[verb>0];
+TimePrint[verb>0,"   "];
 ,{ii3,nmax}]];
 (*TimePrint[verb>0];*)
 If[!tst,Print["Warning: maximum iterations reached"]];
@@ -3529,7 +3541,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
@@ -3622,7 +3634,7 @@ functions=Join[functions,sqrtsFacL];
 minPowers=Join[minPowers,ConstantArray[1,Length[sqrtsFacL]]];
 ansatz=PFFunctionAnsatz[functions,{expPsi,expY},minPowers,LOs,x,"Unknowns"->a,Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
 as=Union[Cases[{ansatz},a[_][_],Infinity]];
-If[as==={},Print["cannot remove pole, no ansatz"];Return[$Failed]];
+If[as==={},Print["error: cannot remove pole, no ansatz"];Return[$Failed]];
 ansatzExp=Table[PFSeries[ansatz,{x,p,If[p=!=\[Infinity],0,2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN[[subTractPos]]}];
 ansatzExpDerv=D[ansatzExp,x]/.sqrtDervRl;
@@ -3654,7 +3666,7 @@ temp
 ,{ii1,Length[eqs]}];
 eqs=CoefficientList[eqs,Gs[[All,0]]];
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}];
-If[asol==={},Print["cannot remove pole, no solution"];Return[$Failed]];
+If[asol==={},Print["error: cannot remove pole, no solution"];Return[$Failed]];
 asol=asol[[1]];
 temp=(ansatz/.asol/.{a[_][_]->0});
 addITotal=addITotal+temp;
@@ -3689,13 +3701,13 @@ If[Gcs==={},Gfix={},
 Gfix=Quiet[Solve[Gfix==0,Gcs],{Solve::svars}];
 ];
 If[Gfix==={},
-Print["Warning: cannot remove ",logs[[ii1]]];
+Print["         Warning: cannot remove ",logs[[ii1]]];
 (*Print["Warning: cannot remove log in ",outExpsI[[ii1]]];*)
 
 (*Implementing stuff for removing it with general c's*)
 (*If[False,*)
 If[(!OptionValue["IgnoreLogWarnings"])&&(OptionValue["FixConstants"]===True),
-Print["proceeding with analytic bc's"];
+Print["         proceeding with analytic bc's"];
 p=singsAllN[[ii1]];
 oldValues=DownValues[PFSeriesStorage];
 oldValues=Select[oldValues,(#[[1,1,2,2]]=!=p)||(#[[1,1,1,0]]===G)||(#[[1,1,1,0]]===cpsi)&];
@@ -3739,7 +3751,7 @@ Integrate[cExps,x]/.logFactorRl
 ];
 logs[[ii1]]=Union[Cases[{cExps},Log[_]|ArcTan[_]|ArcTanh[_]|RootSum[_,_]|PFII[__],Infinity]];
 logs[[ii1]]=Select[logs[[ii1]],MemberQ[{#},x,Infinity]&];
-If[logs[[ii1]]=!={},Print["Warning: log still there in G"]];
+If[logs[[ii1]]=!={},Print["         Warning: log still there in G"]];
 ];
 ,
 Gfix=Gfix[[1]];
@@ -3768,7 +3780,7 @@ Do[PFSeriesStorage[GfixL[[ii1,ii2,1]],{x,singsAllN[[ii1]]}]=GfixL[[ii1,ii2,2]],{
 (*Do[With[{o=If[singsAllN[[ii1]]=!=\[Infinity],0,2]},PFSeriesStorage[G[0][x],{x,singsAllN[[ii1]],_?(#<=o&)}]=YTempExp];
 ,{ii1,Length[outExpsI]}];*)
 Gfix=Select[Gs,MemberQ[Flatten[GfixL][[All,1]],#[[0]]]&];
-If[Gfix=!={},Print[{GfixL,Gfix}]];
+If[Gfix=!={},Print["         ",{GfixL,Gfix}]];
 
 (*newGDerv=out;*)
 newGDerv=newGDerv/sqrtsFac-G[0][x] (D[sqrtsFac,x]/.sqrtDervRl)/sqrtsFac;
@@ -4817,10 +4829,10 @@ cfix=cfix[[1]];*)
 
 TimeConstrained[
 cfix=Quiet[Check[Minimize[{Total[Abs/@cfixVars],nzcondComb/.{a:cpsi[_][__]:>-a}},cfixVars,Integers],If[relaxQ,
-Print["error, no bc values"]
+Print["error: no bc values"]
 ,
 (*Print["Relaxing zero condition for bc's"];*)
-Print["Removing zero condition for bc's, log will likely remain"];
+Print["         Removing zero condition for bc's, log will likely remain"];
 relaxQ=True;Goto["relax"]
 ],{Minimize::infeas}],{Minimize::infeas}];
 If[Head[cfix]===Minimize,Pause[3]];
@@ -4840,7 +4852,7 @@ allcMs
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.13 PFSeries*)
 
 
@@ -5070,7 +5082,7 @@ If[fixcpsisQ,
 logTstlogs=Union[Cases[{GtempExp},Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__],Infinity]];
 logTstlogs=Select[logTstlogs,MemberQ[{#},x,Infinity]&];
 logTst=Table[Coefficient[GtempExp//Normal,logTstlogs[[ii1]],ii2],{ii1,Length[logTstlogs]},{ii2,Exponent[GtempExp,logTstlogs[[ii1]]]}];
-If[!AllTrue[Flatten[logTst],PossibleZeroQ],Print["Warning: log G: ",logTstlogs];(*Throw[Return[$Failed]]*)];
+If[!AllTrue[Flatten[logTst],PossibleZeroQ],Print["         Warning: log G: ",logTstlogs];(*Throw[Return[$Failed]]*)];
 ];
 
 DownValues[PFSeriesStorage]=Select[DownValues[PFSeriesStorage],!((Length[#[[1,1,2]]]===3)&&(#[[1,1,1]]===Gtemp[[1]])&&(#[[1,1,2,1;;2]]==={x,x0}))&];
@@ -5401,10 +5413,10 @@ A0tst=Series[Ain,{ep,0,0}];
 If[!AllTrue[Flatten[Normal[A0tst]],PossibleZeroQ],Print["Leading orders not removed"];Return[$Failed]];
 MessagePrint[verb>0,"Starting order ",1];
 ACs=SeriesCoefficient[Ain,{ep,0,1}];
-MessagePrintTime[verb>0,"Integrating..."];
+MessagePrintTime[verb>0,"   Integrating"];
 (*TCs=FindPrimitive[ACs,x,{},Sequence@@FilterRules[opt,Options[FindPrimitive]]];*)
 TCs=FindPrimitive[ACs,x,BFunctions,"ReturnRemainder"->True,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
-TimePrint[verb>0];
+TimePrint[verb>0,"   "];
 If[TCs===$Failed,Return[$Failed]];
 (*Ac=ACs-(D[TCs,x]/.dervRls)//Factor;*)
 Ac=TCs[[All,All,2]]//Factor;
@@ -5415,7 +5427,7 @@ TCs={IdentityMatrix[nn],TCs+Array[c[1,#1,#2]&,{nn,nn}]};
 termCheck=termCheck2={{}};
 (*k=2;*)
 Catch[Do[MessagePrint[verb>0,"Starting order ",k];
-MessagePrintTime[verb>0,"Computing coefficient matrix..."];
+MessagePrintTime[verb>0,"   Computing coefficient matrix"];
 If[Length[ACs]<k,ACs=Append[ACs,SeriesCoefficient[Ain,{ep,0,k}]//Together]];
 cs=Union[Cases[TCs,c[_,_,_],Infinity]];
 TCscs=Append[Coefficient[TCs,#]&/@cs,TCs/.{c[_,_,_]->0}];
@@ -5433,19 +5445,19 @@ Do[Ancs=ReduceSquareRoot[Ancs,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Options
 ];
 Ancs=Ancs//Factor;
 An=Append[cs,1] . Ancs;
-TimePrint[verb>0];
+TimePrint[verb>0,"   "];
 
-MessagePrintTime[verb>0,"Checking if series terminates..."];
+MessagePrintTime[verb>0,"   Checking if series terminates"];
 (*termCheck=An//Flatten;*)
 termCheck=Table[Ancs[[All,ii1,ii2]](PolynomialLCM@@Denominator[Ancs[[All,ii1,ii2]]]),{ii1,nn},{ii2,nn}];
 extraVars=Union[extraVars,Complement[Variables[{termCheck}],{x},ansatzFunctions,fromSqrts[[All,1]]]];
 termCheck=termCheck . Append[cs,1]//Flatten;
 termCheck=PFSampleSolve[termCheck,cs,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("ExtraVariables"->_)]];
-TimePrint[verb>0];
+TimePrint[verb>0,"   "];
 (*If[Length[termCheck]>0,
 Print["Done at ",k];Break[]];*)
 If[Length[termCheck]>0,
-MessagePrintTime[verb>0,"Possibly finished, checking next order..."];
+MessagePrintTime[verb>0,"   Possibly finished, checking next order"];
 If[Length[ACs]<(k+1),ACs=Append[ACs,SeriesCoefficient[Ain,{ep,0,k+1}]//Together]];
 TCsCheck=TCs/.termCheck[[1]];
 TCsCheck=Append[TCsCheck,ConstantArray[0,{nn,nn}]];
@@ -5468,7 +5480,7 @@ termCheck2=Table[Anpcs[[All,ii1,ii2]](PolynomialLCM@@Denominator[Anpcs[[All,ii1,
 extraVars=Union[extraVars,Complement[Variables[{termCheck2}],{x},ansatzFunctions,fromSqrts[[All,1]]]];
 termCheck2=termCheck2 . Append[cs,1]//Flatten;
 termCheck2=PFSampleSolve[termCheck2,cs,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("ExtraVariables"->_)]];
-TimePrint[verb>0];
+TimePrint[verb>0,"   "];
 If[termCheck2===$Failed,Throw[Return[$Failed]]];
 If[Length[termCheck2]>0,
 MessagePrint[verb>0,"Done at ",k];Break[];
@@ -5476,9 +5488,9 @@ MessagePrint[verb>0,"Done at ",k];Break[];
 ];
 (*cs=UCases[An,c[k-1,_,_]];*)
 eqcs=Append[Coefficient[An,#]&/@cs,An/.{c[_,_,_]->0}];
-MessagePrintTime[verb>0,"Integrating..."];
+MessagePrintTime[verb>0,"   Integrating"];
 eqcs=FindPrimitive[eqcs,x,BFunctions,"ReturnRemainder"->True,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
-TimePrint[verb>0];
+TimePrint[verb>0,"   "];
 If[eqcs===$Failed,Throw[Return[$Failed]]];
 eqlcs=eqcs[[All,All,All,2]]//Factor;
 eqlcs=Table[eqlcs[[All,ii1,ii2]](PolynomialLCM@@Denominator[eqlcs[[All,ii1,ii2]]]),{ii1,nn},{ii2,nn}];
@@ -5486,9 +5498,9 @@ extraVars=Union[extraVars,Complement[Variables[{eqlcs}],{x},ansatzFunctions,from
 eqlcs=eqlcs . Append[cs,1]//Flatten;
 eqcs=Append[cs,1] . eqcs[[All,All,All,1]];
 (*eqlcs=An-(D[eqcs,x]/.dervRls)//Flatten;*)
-MessagePrintTime[verb>0,"Removing simple poles..."];
+MessagePrintTime[verb>0,"   Removing simple poles"];
 csol=PFSampleSolve[eqlcs,cs//Reverse,Join[{x},ansatzFunctions,fromSqrts[[All,1]]],"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("ExtraVariables"->_)]];
-TimePrint[verb>0];
+TimePrint[verb>0,"   "];
 If[csol===$Failed,Throw[Return[$Failed]]];
 If[csol==={},Print["Error: Cannot remove simple poles"];(*Global`tstout={eqlcs,cs,fromSqrts,BFunctions};*)Throw[Return[$Failed]],csol=csol[[1]]];
 eqcs=eqcs/.csol;
@@ -5518,7 +5530,7 @@ opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCanonicalize];
 Clear[PFSeriesStorage];
 verb=OptionValue["Verbose"];
 Atstx=Ain;
-MessagePrintTime[verb>0,"Decoupling..."];
+MessagePrintTime[verb>0,"Decoupling"];
 Atstx0=Atstx/.ep->0//Factor;
 T0dec=PFdecoupleA0[Atstx0,x,Sequence@@FilterRules[opt,Options[PFdecoupleA0]]];
 A0dec=PFTransform[Atstx0,T0dec,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
