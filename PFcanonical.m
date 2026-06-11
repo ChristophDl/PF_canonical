@@ -780,7 +780,7 @@ BFunctions=Select[BFunctions,And@@Table[MemberQ[{#},fromSqrts[[ii1,1]],Infinity]
 BFunctions=Select[BFunctions,SubsetQ[Join[ansatzEK,fromSqrts[[All,1]],{x},extraVars],Variables[#]]&];
 denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]]];
 extraOrder=extraOrder+Total[Select[PFFactorList[denTemp/den],MemberQ[{#},x,Infinity]&][[All,2]]-1];
-(*den=denTemp;*)
+den=denTemp;
 qdervExtra=Select[dervRls,MatchQ[#[[1]],\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
 TagBox[
 RowBox[{"(", "__", ")"}],
@@ -1011,7 +1011,7 @@ BFunctions=Times@@@KAnsatz/.{a->a[-1]};
 
 denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]]];
 extraOrder=extraOrder+Total[Select[PFFactorList[denTemp/den],MemberQ[{#},x,Infinity]&][[All,2]]-1];
-(*den=denTemp;*)
+den=denTemp;
 qdervExtra=Select[dervRls,MatchQ[#[[1]],\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
 TagBox[
 RowBox[{"(", "__", ")"}],
@@ -4510,7 +4510,7 @@ functionOrders
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.12 PFcMatrices*)
 
 
