@@ -3590,21 +3590,31 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
 (* ::Input::Initialization:: *)
 Options[DefinePoleFreeGNew]:=DeleteDuplicates[Join[{"SquareRoots"->{},"SkipGPoleSubtraction"->False,"Verbose"->1,"DerivativeRules"->{},"LOInfo"->{{},{}},"FixConstants"->True,"IgnoreLogWarnings"->False}]];
-DefinePoleFreeGNew[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs,functions,rem,psis,Ys,ansatz,a,minPowers,ansatzExp,eqs,temp,as,asol,newGDervRl,addITotal,check,ansatzExpDerv,oldValues,cExps,cFix,cpsis,ctst,cFixOld,cM,lotemp,Gs},
+DefinePoleFreeGNew[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs,functions,rem,psis,Ys,ansatz,a,minPowers,ansatzExp,eqs,temp,as,asol,newGDervRl,addITotal,check,ansatzExpDerv,oldValues,cExps,cFix,cpsis,ctst,cFixOld,cM,lotemp,Gs,inFac,addITotalSub,newGDervSub,IOutG,d,f},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[DefinePoleFreeGNew];
 skipQ=OptionValue["SkipGPoleSubtraction"];
 verb=OptionValue["Verbose"];
 dervRls=OptionValue["DerivativeRules"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 
-newGDerv=in//Factor;
+inFac=in//Factor;
+
+IOutG=PFIntegrateOutDerivativesG[inFac,x,Sequence@@FilterRules[opt,Options[PFIntegrateOutDerivativesG]]];
+If[IOutG===$Failed,
+addITotalSub=0;
+newGDervSub=inFac;
+,
+{newGDervSub,addITotalSub}=IOutG;
+];
 addITotal=0;
+newGDerv=newGDervSub;
+
 sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][__],Infinity]];
 sqrtsFac=Times@@sqrtsFacL;
 (*newGDerv=newGDerv/.{sqrt[_][__]->1};*)
@@ -3833,12 +3843,16 @@ If[Gfix=!={},Print["         ",{GfixL,Gfix}]];
 
 (*newGDerv=out;*)
 newGDerv=newGDerv/sqrtsFac-G[0][x] (D[sqrtsFac,x]/.sqrtDervRl)/sqrtsFac;
-newGDervRl={G[0]'[x]->newGDerv};
-addITotal=sqrtsFac G[0][x]+addITotal;
 
 newGDerv=newGDerv//Factor;
-addITotal=addITotal//Factor;
-newGDervRl={G[0]'[x]->newGDerv};
+If[IOutG===$Failed,
+newGDervRl={G[0]'[x]->Factor[newGDervSub-D[addITotal,x]]};
+,
+newGDervRl=G[0]'[x]->f[newGDervSub-d[Factor[addITotal],x]];
+newGDervRl={RuleDelayed@@newGDervRl/.{d->D,f->Factor}};
+];
+addITotal=sqrtsFac G[0][x]+addITotal;
+addITotal=addITotal+addITotalSub//Factor;
 (*out=inFac-(D[addITotal,x]/.dervRls)*)
 check=PossibleZeroQ[in-(D[addITotal,x]/.newGDervRl/.dervRls/.sqrtDervRl)];
 If[!check,MessagePrint[True,"Gderv-error"]];
@@ -5161,7 +5175,7 @@ out
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.14 PFCollectFunctions & PFCoefficientRules*)
 
 
@@ -5170,11 +5184,11 @@ Options[PFCollectFunctions]:={"ListOutput"->False};
 
 
 (* ::Input::Initialization:: *)
-PFCollectFunctions[in_List|in_Rule|in_RuleDelayed,opt:OptionsPattern[]]:=PFCollectFunctions[#,opt]&/@in
+PFCollectFunctions[in_List|in_Rule,opt:OptionsPattern[]]:=PFCollectFunctions[#,opt]&/@in
 
 
 (* ::Input::Initialization:: *)
-PFCollectFunctions[in_List|in_Rule|in_RuleDelayed,functions_,opt:OptionsPattern[]]:=PFCollectFunctions[#,functions,opt]&/@in
+PFCollectFunctions[in_List|in_Rule,functions_,opt:OptionsPattern[]]:=PFCollectFunctions[#,functions,opt]&/@in
 
 
 (* ::Input::Initialization:: *)
@@ -5395,7 +5409,7 @@ dervRls[[Gpos]]=out[[All,2]];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.18 PFIntegrateOutDerivativesG*)
 
 
@@ -5506,6 +5520,7 @@ If[eqs=!={},Print["Method not applicaple!!"];Return[$Failed]];
 
 check=PossibleZeroQ[in-newGDerv-(D[addITotal,x]/.dervRls/.sqrtDervRl)];
 If[!check,MessagePrint[True,"Gderv-error"]];
+If[useDerivativesQ,Print["Derivatives needed!"]];
 
 {newGDerv,addITotal}
 ];
