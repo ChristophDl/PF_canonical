@@ -2918,7 +2918,7 @@ Return[out];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.1.4 PFFuchsify0*)
 
 
@@ -2949,7 +2949,7 @@ ind2=inds0[[ii2]];
 Ttemp=IdentityMatrix[nn];
 tempI=FindPrimitive[Atemp[[ind1,ind2]],x,BFunctionsG,"Functions"->ansatzEK,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"Verbose"->-1,Sequence@@DeleteCases[FilterRules[opt,Options[FindPrimitive]],("Functions"->_)|("DerivativeRules"->_)|("Verbose"->_)|("LOInfo"->_)]];
 If[tempI===$Failed,
-MessagePrint[True,"      Defining new G at ",{ii1,ii2,inds0,ind1,ind2}];
+MessagePrint[True,"      Defining G["<>ToString[Gcounter]<>"] at ",{ii1,ii2,inds0,ind1,ind2}];
 (*Global`tstout=Atemp[[ind1,ind2]];*)
 (*{dervRlG,tempI,sqrtsFac}=DefinePoleFreeG[Atemp[[ind1,ind2]],x,{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeG]]]/.{G[0]->G[Gcounter]};*)
 tempI=DefinePoleFreeGNew[Atemp[[ind1,ind2]],x,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeGNew]]]/.{G[0]->G[Gcounter]};
@@ -3842,13 +3842,13 @@ Gfix=Select[Gs,MemberQ[Flatten[GfixL][[All,1]],#[[0]]]&];
 If[Gfix=!={},Print["         ",{GfixL,Gfix}]];
 
 (*newGDerv=out;*)
-newGDerv=newGDerv/sqrtsFac-G[0][x] (D[sqrtsFac,x]/.sqrtDervRl)/sqrtsFac;
+(*newGDerv=newGDerv/sqrtsFac-G[0][x] (D[sqrtsFac,x]/.sqrtDervRl)/sqrtsFac;
+newGDerv=newGDerv//Factor;*)
 
-newGDerv=newGDerv//Factor;
 If[IOutG===$Failed,
-newGDervRl={G[0]'[x]->Factor[newGDervSub-D[addITotal,x]]};
-,
-newGDervRl=G[0]'[x]->f[newGDervSub-d[Factor[addITotal],x]];
+newGDervRl={G[0]'[x]->Factor[newGDerv/sqrtsFac-G[0][x] D[sqrtsFac,x]/sqrtsFac/.dervRls/.sqrtDervRl]};
+,If[sqrtsFac=!=1,Print["test sqrt here"]];
+newGDervRl=G[0]'[x]->f[newGDervSub/sqrtsFac-d[Factor[addITotal],x]/sqrtsFac-G[0][x]Factor[D[sqrtsFac,x]/sqrtsFac/.dervRls/.sqrtDervRl]];
 newGDervRl={RuleDelayed@@newGDervRl/.{d->D,f->Factor}};
 ];
 addITotal=sqrtsFac G[0][x]+addITotal;
@@ -5175,7 +5175,7 @@ out
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.14 PFCollectFunctions & PFCoefficientRules*)
 
 
@@ -5506,7 +5506,7 @@ eqs=eqs/.Thread[functionsAndDervs->1];
 
 If[eqs==={False},
 If[useDerivativesQ,
-Print["no solution"];Throw[Return[$Failed]];
+Print["no solution"];AppendTo[Global`tstout,{in,fromSqrts,dervRls,{singsAll,LOListAll}}];Return[$Failed];
 ,
 useDerivativesQ=True;
 functionsAnsatz=functionsAndDervs;
