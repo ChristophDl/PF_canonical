@@ -2918,7 +2918,7 @@ Return[out];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.1.4 PFFuchsify0*)
 
 
@@ -3590,7 +3590,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.6 DefinePoleFreeGNew*)
 
 
@@ -3847,8 +3847,8 @@ newGDerv=newGDerv//Factor;*)
 
 If[IOutG===$Failed,
 newGDervRl={G[0]'[x]->Factor[newGDerv/sqrtsFac-G[0][x] D[sqrtsFac,x]/sqrtsFac/.dervRls/.sqrtDervRl]};
-,If[sqrtsFac=!=1,Print["test sqrt here"]];
-newGDervRl=G[0]'[x]->f[newGDervSub/sqrtsFac-d[Factor[addITotal],x]/sqrtsFac-G[0][x]Factor[D[sqrtsFac,x]/sqrtsFac/.dervRls/.sqrtDervRl]];
+,
+newGDervRl=G[0]'[x]->f[d[Factor[-(addITotal/sqrtsFac)],x]+PFCollectFunctions[newGDervSub/sqrtsFac-(G[0][x]+Factor[addITotal/sqrtsFac])Factor[D[sqrtsFac,x]/sqrtsFac/.dervRls/.sqrtDervRl]]];
 newGDervRl={RuleDelayed@@newGDervRl/.{d->D,f->Factor}};
 ];
 addITotal=sqrtsFac G[0][x]+addITotal;
@@ -5409,7 +5409,7 @@ dervRls[[Gpos]]=out[[All,2]];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.18 PFIntegrateOutDerivativesG*)
 
 
@@ -5425,7 +5425,7 @@ sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][__],Infinity]];
 fromSqrts=OptionValue["SquareRoots"];
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
 singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;
-singsAll[[-1]]=1/x;
+(*singsAll[[-1]]=1/x;*)
 
 Gs=Union[Cases[{newGDerv},G[_][__],Infinity]];
 Gs=FixedPoint[Union[#,Union[Cases[{D[#,x]/.dervRls},G[_][__],Infinity]]]&,Gs];
@@ -5489,24 +5489,23 @@ minPowers=PolynomialLCM@@Denominator[Append[dervRls[[All,2]],newGDerv]];
 minPowers=-Exponent[minPowers,#]&/@functionsAnsatz;
 
 minPowers=If[#<0,#+1,#]&/@minPowers;
-
 functionsAnsatz=Join[functionsAnsatz,sqrtsFacL];
 minPowers=Join[minPowers,ConstantArray[1,Length[sqrtsFacL]]];
 ansatz=PFFunctionAnsatz[functionsAnsatz,{expPsi,expY},minPowers,LOs,x,"ListOutput"->True,Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
 ansatz=ansatz[[All,1]];
-ansatz=ansatz/(ansatz/.Thread[functionsAndDervs->1])//Sort;
+ansatz=ansatz/(ansatz/.Thread[functionsAndDervs->1]/.Thread[sqrtsFacL->1])//Sort;(*/.Thread[sqrtsFacL->1]*)
 as=Array[a[#][x]&,Length[ansatz]];
 ansatz=as . ansatz;
 newGDervSub=eqs=newGDerv-(D[ansatz,x]/.dervRls/.sqrtDervRl);
 eqs=PFCollectFunctions[eqs,"ListOutput"->True];
 eqs=Select[eqs,MemberQ[{#},Alternatives@@functionsDervs,Infinity]&];
-eqs=eqs/.Thread[functionsAndDervs->1];
+eqs=eqs/.Thread[functionsAndDervs->1]/.Thread[sqrtsFacL->1];
 
 {sola,eqs}=PFReduceCoeffDEs[eqs,as,x];
 
 If[eqs==={False},
 If[useDerivativesQ,
-Print["no solution"];AppendTo[Global`tstout,{in,fromSqrts,dervRls,{singsAll,LOListAll}}];Return[$Failed];
+Print["no solution"];(*AppendTo[Global`tstout,{in,fromSqrts,dervRls,{singsAll,LOListAll},ansatz}];*)Return[$Failed];
 ,
 useDerivativesQ=True;
 functionsAnsatz=functionsAndDervs;
