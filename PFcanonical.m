@@ -788,7 +788,7 @@ BFunctions=Select[BFunctions,Exponent[#/.scaleRlY,t]===expY&];
 BFunctions=Select[BFunctions,And@@Table[MemberQ[{#},fromSqrts[[ii1,1]],Infinity],{ii1,Length[fromSqrts]}]&];
 (*BFunctions=Select[BFunctions,PFSquareRootParity[#,dervRls]===tstSqrts&];*)
 BFunctions=Select[BFunctions,SubsetQ[Join[ansatzEK,fromSqrts[[All,1]],{x},extraVars],Variables[#]]&];
-denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]]];
+denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]//.dervRls//Factor]];
 extraOrder=extraOrder+Total[Select[PFFactorList[denTemp/den],MemberQ[{#},x,Infinity]&][[All,2]]-1];
 den=denTemp;
 qdervExtra=Select[dervRls,MatchQ[#[[1]],\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
@@ -1019,7 +1019,7 @@ KAnsatz=PFFunctionAnsatz[BFunctions,{expPsi,expY},minPowers,polesInB,x,
 Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
 BFunctions=Times@@@KAnsatz/.{a->a[-1]};
 
-denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]]];
+denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]//.dervRls//Factor]];
 extraOrder=extraOrder+Total[Select[PFFactorList[denTemp/den],MemberQ[{#},x,Infinity]&][[All,2]]-1];
 den=denTemp;
 qdervExtra=Select[dervRls,MatchQ[#[[1]],\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
@@ -3920,7 +3920,7 @@ LOs=If[#===Infinity,0,#]&/@LOs;
 LOs[[1;;-2]]=If[#<0,#+1,0]&/@LOs[[1;;-2]];
 LOs[[-1]]=If[#<2,#-1,2]&@LOs[[-1]];
 
-minPowers=PolynomialLCM@@Denominator[Append[dervRls[[All,2]],inFac]];
+minPowers=PolynomialLCM@@Denominator[Append[dervRls[[All,2]]//.dervRls//Factor,inFac]];
 minPowers=-Exponent[minPowers,#]&/@functions;
 (*minPowers=If[#<0,#+1,#]&/@minPowers;*)
 functions=Join[functions,sqrtsFacL];
@@ -5397,7 +5397,7 @@ Gs=Gs[[Gpos]];
 dervRls=dervRls[[Gpos]];
 sqrtFacs=Times@@(fromSqrts[[All,1]]^Array[a,Length[fromSqrts]]);
 temprhs=D[sqrtFacs,x]/sqrtFacs/.sqrtDervRl//Factor;
-out=Table[eqs=Coefficient[dervRls[[ii1,2]],Gs[[ii1]]];
+out=Table[eqs=Coefficient[dervRls[[ii1,2]]//.dervRls,Gs[[ii1]]];
 eqs=CoefficientList[Numerator[Factor[temprhs-eqs]],x];
 {sqrtFacs^-1/.Solve[eqs==0,Array[a,Length[fromSqrts]]][[1]],
 dervRls[[ii1]]/.{Gs[[ii1]]->0}}
@@ -5485,7 +5485,7 @@ functionsAnsatz=functions;
 useDerivativesQ=False;
 Label["useDerivatives"];
 
-minPowers=PolynomialLCM@@Denominator[Append[dervRls[[All,2]],newGDerv]];
+minPowers=PolynomialLCM@@Denominator[Append[dervRls[[All,2]]//.dervRls//Factor,newGDerv]];
 minPowers=-Exponent[minPowers,#]&/@functionsAnsatz;
 
 minPowers=If[#<0,#+1,#]&/@minPowers;
