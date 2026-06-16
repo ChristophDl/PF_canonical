@@ -2004,7 +2004,7 @@ temp=If[Head[#]===Plus,List@@#,{#}]&@temp;
 num[[-2]]=temp;
 num=num[[1;;-2]],
 Length[num]-1];
-out=num[[1]]poly^losTotal//Total;
+out=num[[1]]poly^losTotal//Factor//Total;
 If[coeffQ,
 out=PFApartSeries[out,{x,poly,order},"SquareRoots"->fromSqrts,"Distribute"->False,"SeriesCoefficient"->True];
 ];
@@ -2036,7 +2036,7 @@ If[coeffQ,
 denPos=Position[MemberQ[#,{poly,1}]&/@denPwrs,True][[All,1]];
 denPwrs=denPwrs[[denPos]];
 out=out[[denPos]];
-out={Total[out poly^(1)]};
+out={Total[Factor[out poly^(1)]]};
 ,
 denPwrs=Select[#,MatchQ[#,{poly,_?(#>=1&)}]&]&/@denPwrs;
 denPos=Position[(#==={})&/@denPwrs,False][[All,1]];
@@ -2147,7 +2147,7 @@ PFApartSeriesIntegrate[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApartS
 
 
 (* ::Input::Initialization:: *)
-PFApartSeriesIntegrate[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,fromSqrts,distributeQ,coeffQ,a,as,rS,polySings,logs,asol,ii1,ii2,logtst,temp,c0,sqrtRedRl,sqrtDervRl,sqrtFac,toSqrts,LO,ordersShift,ansatz,ansatzDerv,eqs,log,iis,iisExp,consts,iisRl,sqrtStepSize,ansatzII},
+PFApartSeriesIntegrate[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,fromSqrts,distributeQ,coeffQ,a,as,rS,polySings,logs,asol,ii1,ii2,logtst,temp,c0,sqrtRedRl,sqrtDervRl,sqrtFac,toSqrts,LO,ordersShift,ansatz,ansatzDerv,eqs,log,iis,iisExp,consts,iisRl,sqrtStepSize,ansatzII,c0Vars},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeriesIntegrate];
 fromSqrts=OptionValue["SquareRoots"];
 distributeQ=OptionValue["Distribute"];
@@ -2220,16 +2220,20 @@ consts PFII[temp,iis[[ii1,2]]]
 iisRl=Thread[iis->iisRl];
 out=out/.iisRl;
 iis=Union[Cases[{out},PFII[__],Infinity]];
-
 eqs=Table[Coefficient[out,ii1,ii2],{ii1,iis},{ii2,Exponent[out,ii1]}];
 eqs=CoefficientList[eqs,Join[fromSqrts[[All,2]],{x}]];
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}]//Flatten;
-out=out/.asol/.{a[_][__]->0};
-
+out=out/.asol;
 c0=PFApartSeriesCoefficient[out,{x,poly,0},Sequence@@FilterRules[opt,Options[PFApartSeriesCoefficient]]];
+c0Vars=Complement[Variables[c0],as];
+c0Vars={CoefficientList[c0,c0Vars]}//Flatten//Union;
+Do[asol=Quiet[Solve[c0Vars[[ii1]]==0,as],{Solve::svars}]//Flatten;
+{c0Vars,c0,out}={c0Vars,c0,out}/.asol;
+,{ii1,Length[c0Vars]}];
 c0=c0/.{PFII[__]->0,Log[_]->0,sqrt[_][__]->0,x->0};
 If[MemberQ[{c0},x,Infinity],Print["c0 error: ",c0]];
 out=out-c0;
+out=out/.{a[_][__]->0};
 out
 ];
 
@@ -3605,7 +3609,34 @@ dervRls=OptionValue["DerivativeRules"];
 
 inFac=in//Factor;
 
+If[FreeQ[{inFac},\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)|\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"Y", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\),Infinity],
+(*If[True,*)
+IOutG={inFac,0};
+,
 IOutG=PFIntegrateOutDerivativesG[inFac,x,Sequence@@FilterRules[opt,Options[PFIntegrateOutDerivativesG]]];
+];
 If[IOutG===$Failed,
 addITotalSub=0;
 newGDervSub=inFac;
@@ -3709,6 +3740,7 @@ Series[If[!FreeQ[{Normal[ansatzExpDerv[[ii1]]]},x,Infinity],Normal[ansatzExpDerv
 ]
 ]
 ,{ii1,Length[subTractPos]}];
+AppendTo[Global`tstout1,{ansatzExp,ansatzExpDerv,inExpsp[[subTractPos]]}/.{a->Global`a}];
 eqs=ansatzExpDerv-inExpsp[[subTractPos]];
 eqs=Table[lotemp=PFSeriesLO[eqs[[ii1]],{x,singsAllN[[subTractPos[[ii1]]]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];
 (*p=singsAll[[subTractPos[[ii1]]]]^(-LOs[[subTractPos[[ii1]]]]+1);*)
@@ -3727,8 +3759,10 @@ eqs=CoefficientList[eqs,Gs[[All,0]]];
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}];
 If[asol==={},Print["error: cannot remove pole, no solution"];Return[$Failed]];
 asol=asol[[1]];
+AppendTo[Global`tstout2,asol/.{a->Global`a}];
 temp=(ansatz/.asol/.{a[_][_]->0});
 addITotal=addITotal+temp;
+AppendTo[Global`tstout3,{newGDerv,temp}];
 newGDerv=newGDerv-(D[temp,x]//.dervRls/.sqrtDervRl)//PFCollectFunctions;
 outExps=Table[PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
@@ -4138,7 +4172,7 @@ out
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.8 PFPolyFrobeniusSolve*)
 
 
@@ -4250,7 +4284,6 @@ bsReduced=Table[PFApartSeries[bsReduced[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii
 {v2,rsv2}=PFPolyFrobeniusSolve[bsReduced,{x,poly,orderShift},"bsNormalized"->True,"Verbose"->verb,"NrOfSolutions"->sNr-1,"ReturnIndicials"->True];
 (*rsv2=Reverse[rsv2];*)
 v2=Table[PFApartSeriesIntegrate[v2[[ii1]],{x,poly,rsv2[[ii1]]+orderShift+1}],{ii1,Length[v2]}];
-
 v2=v2 out;
 (*v2=PFPolySeries[v2,{x,poly,orderShift}];*)
 (*v2=PFApartSeries[v2,{x,poly,order}];*)
