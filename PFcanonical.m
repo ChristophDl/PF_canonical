@@ -2102,7 +2102,7 @@ PFApartSeriesCoefficient[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApar
 PFApartSeriesCoefficient[in_,{x_,polyIn_,order_},opt:OptionsPattern[]]:=PFApartSeries[in,{x,polyIn,order},"SeriesCoefficient"->True,opt]
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.17 PFApartSeriesIntegrate & logFactorRl & PFII*)
 
 
@@ -2225,7 +2225,8 @@ eqs=CoefficientList[eqs,Join[fromSqrts[[All,2]],{x}]];
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}]//Flatten;
 out=out/.asol;
 c0=PFApartSeriesCoefficient[out,{x,poly,0},Sequence@@FilterRules[opt,Options[PFApartSeriesCoefficient]]];
-c0Vars=Complement[Variables[c0],as];
+(*c0Vars=Complement[Variables[c0],as];*)
+c0Vars=Join[Union[Cases[{c0},PFII[__],Infinity]],{x}];
 c0Vars={CoefficientList[c0,c0Vars]}//Flatten//Union;
 Do[asol=Quiet[Solve[c0Vars[[ii1]]==0,as],{Solve::svars}]//Flatten;
 {c0Vars,c0,out}={c0Vars,c0,out}/.asol;
@@ -2366,18 +2367,25 @@ PFReduceCoeffDEs[eqsIn_,as_,x_]:=Module[{sola,eqs,temp,tempD,asD,asaD,tempS,temp
 eqs=eqsIn;
 asD=D[as,x];
 asaD=Join[as,asD];
+eqs=Collect[eqs,Alternatives@@asaD,Factor];
+eqs=Union[DeleteCases[eqs,0]];
 sola={};
 Catch[Do[
-tempD=Quiet[Solve[eqs==0,asaD],{Solve::svars}];
-If[tempD==={},
+(*tempD=Quiet[Solve[eqs==0,asaD],{Solve::svars}];*)
+If[AnyTrue[eqs,FreeQ[{#},Alternatives@@asaD,Infinity]&],
+tempD=FFImpossible;
+,
+tempD=FFSparseSolve[Thread[eqs==0],asaD//Reverse];
+];
+If[(tempD==={})||(tempD===FFImpossible),
 sola={};eqs={False};Break[];
 ];
 tempD=tempD//Flatten;
 temp=Select[tempD,FreeQ[{#[[2]]},Alternatives@@asD,Infinity]&];
-If[temp==={},
+tempS=Select[temp,MemberQ[as,#[[1]]]&];
+If[tempS==={},
 Break[]
 ];
-tempS=Select[temp,MemberQ[as,#[[1]]]&];
 tempSD=D[tempS,x];
 (*Print["1: ",{tempD,temp,tempS,tempSD}];*)
 {tempD,tempS,tempSD}=Union/@Collect[{tempD,tempS,tempSD},Alternatives@@asaD,Factor];
@@ -3606,34 +3614,14 @@ skipQ=OptionValue["SkipGPoleSubtraction"];
 verb=OptionValue["Verbose"];
 dervRls=OptionValue["DerivativeRules"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
+fromSqrts=OptionValue["SquareRoots"];
 
 inFac=in//Factor;
+(*AppendTo[Global`tstout,{in,dervRls,{singsAll,LOListAll},fromSqrts}];*)
 
-If[FreeQ[{inFac},\!\(\*
-TagBox[
-StyleBox[
-RowBox[{
-RowBox[{
-RowBox[{"Derivative", "[", "__", "]"}], "[", 
-RowBox[{
-RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
-ShowSpecialCharacters->False,
-ShowStringCharacters->True,
-NumberMarks->True],
-FullForm]\)|\!\(\*
-TagBox[
-StyleBox[
-RowBox[{
-RowBox[{
-RowBox[{"Derivative", "[", "__", "]"}], "[", 
-RowBox[{
-RowBox[{"Y", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
-ShowSpecialCharacters->False,
-ShowStringCharacters->True,
-NumberMarks->True],
-FullForm]\),Infinity],
-(*If[True,*)
-IOutG={inFac,0};
+(*If[FreeQ[{inFac},Derivative[__][psi[_][_]][__]|Derivative[__][Y[_][_]][__],Infinity],*)
+If[True,
+IOutG=$Failed;
 ,
 IOutG=PFIntegrateOutDerivativesG[inFac,x,Sequence@@FilterRules[opt,Options[PFIntegrateOutDerivativesG]]];
 ];
@@ -3649,7 +3637,6 @@ newGDerv=newGDervSub;
 sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][__],Infinity]];
 sqrtsFac=Times@@sqrtsFacL;
 (*newGDerv=newGDerv/.{sqrt[_][__]->1};*)
-fromSqrts=OptionValue["SquareRoots"];
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
 singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;
 
@@ -3740,7 +3727,6 @@ Series[If[!FreeQ[{Normal[ansatzExpDerv[[ii1]]]},x,Infinity],Normal[ansatzExpDerv
 ]
 ]
 ,{ii1,Length[subTractPos]}];
-AppendTo[Global`tstout1,{ansatzExp,ansatzExpDerv,inExpsp[[subTractPos]]}/.{a->Global`a}];
 eqs=ansatzExpDerv-inExpsp[[subTractPos]];
 eqs=Table[lotemp=PFSeriesLO[eqs[[ii1]],{x,singsAllN[[subTractPos[[ii1]]]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];
 (*p=singsAll[[subTractPos[[ii1]]]]^(-LOs[[subTractPos[[ii1]]]]+1);*)
@@ -3759,10 +3745,8 @@ eqs=CoefficientList[eqs,Gs[[All,0]]];
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}];
 If[asol==={},Print["error: cannot remove pole, no solution"];Return[$Failed]];
 asol=asol[[1]];
-AppendTo[Global`tstout2,asol/.{a->Global`a}];
 temp=(ansatz/.asol/.{a[_][_]->0});
 addITotal=addITotal+temp;
-AppendTo[Global`tstout3,{newGDerv,temp}];
 newGDerv=newGDerv-(D[temp,x]//.dervRls/.sqrtDervRl)//PFCollectFunctions;
 outExps=Table[PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
@@ -3879,7 +3863,8 @@ If[Gfix=!={},Print["         ",{GfixL,Gfix}]];
 (*newGDerv=newGDerv/sqrtsFac-G[0][x] (D[sqrtsFac,x]/.sqrtDervRl)/sqrtsFac;
 newGDerv=newGDerv//Factor;*)
 
-If[IOutG===$Failed,
+(*If[IOutG===$Failed,*)
+If[True,
 newGDervRl={G[0]'[x]->Factor[newGDerv/sqrtsFac-G[0][x] D[sqrtsFac,x]/sqrtsFac//.dervRls/.sqrtDervRl]};
 ,
 newGDervRl=G[0]'[x]->f[d[PFCollectFunctions[Factor[-(addITotal/sqrtsFac)]],x]+PFCollectFunctions[newGDervSub/sqrtsFac-(G[0][x]+Factor[addITotal/sqrtsFac])Factor[D[sqrtsFac,x]/sqrtsFac//.dervRls/.sqrtDervRl]]];
@@ -4172,7 +4157,7 @@ out
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.8 PFPolyFrobeniusSolve*)
 
 
@@ -5524,20 +5509,21 @@ minPowers=-Exponent[minPowers,#]&/@functionsAnsatz;
 minPowers=If[#<0,#+1,#]&/@minPowers;
 functionsAnsatz=Join[functionsAnsatz,sqrtsFacL];
 minPowers=Join[minPowers,ConstantArray[1,Length[sqrtsFacL]]];
+
 ansatz=PFFunctionAnsatz[functionsAnsatz,{expPsi,expY},minPowers,LOs,x,"ListOutput"->True,Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
 ansatz=ansatz[[All,1]];
-ansatz=ansatz/(ansatz/.Thread[functionsAndDervs->1]/.Thread[sqrtsFacL->1])//Sort;(*/.Thread[sqrtsFacL->1]*)
+ansatz=ansatz/(ansatz/.Thread[functionsAndDervs->1]/.Thread[sqrtsFacL->1])//Sort;
 as=Array[a[#][x]&,Length[ansatz]];
 ansatz=as . ansatz;
 newGDervSub=eqs=newGDerv-(D[ansatz,x]//.dervRls/.sqrtDervRl);
 eqs=PFCollectFunctions[eqs,"ListOutput"->True];
 eqs=Select[eqs,MemberQ[{#},Alternatives@@functionsDervs,Infinity]&];
 eqs=eqs/.Thread[functionsAndDervs->1]/.Thread[sqrtsFacL->1];
-
 {sola,eqs}=PFReduceCoeffDEs[eqs,as,x];
 
 If[eqs==={False},
 If[useDerivativesQ,
+(*If[True,*)
 Print["no solution"];(*AppendTo[Global`tstout,{in,fromSqrts,dervRls,{singsAll,LOListAll},ansatz}];*)Return[$Failed];
 ,
 useDerivativesQ=True;
@@ -5552,7 +5538,7 @@ functionsAnsatz=functionsAndDervs[[1;;-2]];
 Goto["useDerivatives"];
 Return[$Failed]];
 
-{newGDerv,addITotal}={newGDervSub,ansatz}/.sola/.D[sola,x]//Factor;
+{newGDerv,addITotal}={newGDervSub,ansatz}/.sola/.D[sola,x]/.{a[_][_]->0}/.{a[_]'[_]->0}//Factor;
 
 check=PossibleZeroQ[in-newGDerv-(D[addITotal,x]//.dervRls/.sqrtDervRl)];
 If[!check,MessagePrint[True,"Gderv-error"]];
