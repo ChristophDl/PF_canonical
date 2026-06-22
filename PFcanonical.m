@@ -4633,7 +4633,7 @@ functionOrders
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.12 PFcMatrices*)
 
 
@@ -4642,7 +4642,7 @@ Options[PFcMatrices]:=DeleteDuplicates[Join[{"ReturnBcSolution"->False,"FixConst
 
 
 (* ::Input::Initialization:: *)
-PFcMatrices[x_,x0In_,OptionsPattern[]]:=Module[{opt,dervRls,bcsolQ,x0,poly,polyQ,singsAll,LOListAll,fs,psis,Ys,psif,bspsi,dervOrderPsi,psiTemp,singPos,psiExpTemp,expOrder,Yf,cM,cs,temp1,logs,csolL1,Yexp,csolL2,temp2,bsY,YTemp,dervOrderY,bsyExp,temp3,csolY,csolComb,fixcpsisQ,nzcond,cfix,allcMs,ii1,ii2,iipsi,poleOrder,poleOrderY,nzPsi1,nzY,nzcondden,newLOQ,los,zcond,nzcondComb,relaxQ,cfixVars,allnzcond,allnzcondden,LOListAlltst},
+PFcMatrices[x_,x0In_,OptionsPattern[]]:=Module[{opt,dervRls,bcsolQ,x0,poly,polyQ,singsAll,LOListAll,fs,psis,Ys,psif,bspsi,dervOrderPsi,psiTemp,singPos,psiExpTemp,expOrder,Yf,cM,cs,temp1,logs,csolL1,Yexp,csolL2,temp2,bsY,YTemp,dervOrderY,bsyExp,temp3,csolY,csolComb,fixcpsisQ,nzcond,cfix,allcMs,ii1,ii2,iipsi,poleOrder,poleOrderY,nzPsi1,nzY,nzcondden,newLOQ,los,zcond,nzcondComb,relaxQ,cfixVars,allnzcond,allnzcondden,LOListAlltst,losAll},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFcMatrices];
 dervRls=OptionValue["DerivativeRules"];
 bcsolQ=OptionValue["ReturnBcSolution"];
@@ -4683,6 +4683,7 @@ Ys=Select[fs,MatchQ[#,Y[_][_]]&]//Union;
 allcMs={};
 allnzcond={};
 allnzcondden={};
+losAll={};
 
 (*psi and Y expansions*)
 Catch[Do[
@@ -4885,13 +4886,14 @@ los=Thread[{psiTemp,YTemp}->los];
 
 If[bcsolQ,cM={cM,csolComb}];
 allcMs=Append[allcMs,psiTemp[[0]]->cM];
+losAll=Flatten[{losAll,los}];
 If[newLOQ,allcMs=Flatten[{allcMs,los}]];
 
-LOListAll[[All,2]]=Min/@LOListAll[[All,2]];
-LOListAlltst=Thread[LOListAll[[All,1]]->(LOListAll[[All,1]]/.los)];
-If[LOListAll=!=LOListAlltst,Print["Warning: LOcM is not LOMin: ",{LOListAll,LOListAlltst}]];
-
 ,{iipsi,Length[psis]}]];
+
+LOListAll[[All,2]]=Min/@LOListAll[[All,2]];
+LOListAlltst=Thread[LOListAll[[All,1]]->(LOListAll[[All,1]]/.losAll)];
+If[LOListAll=!=LOListAlltst,Print["Warning: LOcM is not LOMin: ",{LOListAll,LOListAlltst}]];
 
 If[fixcpsisQ&&(psis=!={}),
 relaxQ=False;
