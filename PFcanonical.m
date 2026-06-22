@@ -692,7 +692,7 @@ sol
 PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitive*)
 
 
@@ -4897,8 +4897,10 @@ fixcpsisQ=OptionValue["FixConstants"];
 fromSqrts=OptionValue["SquareRoots"];
 x0=x0In;
 polyQ=MemberQ[{x0},x,Infinity];
-
+poly=x0;
 order=orderIn;
+If[!polyQ,order=Ceiling[order]];
+
 If[x0===Infinity,
 poly=1/x;
 ,
@@ -4907,10 +4909,9 @@ poly=PFFactorList[poly];
 poly=Select[poly,MemberQ[#,x,Infinity]&];
 If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
 poly=Times@@Power@@@poly;
-If[polyQ,x0=poly];
 ];
-If[!polyQ,order=Ceiling[order];
 
+If[polyQ,
 x0=poly;
 helperF[ex_List,fs_,repl_,or_]:=helperF[#,fs,repl,or]&/@ex;
 helperF[ex_,fs_,repl_,or_]:=PFApartSeries[Total[PFApartSeries[#/.repl,{x,poly,or},Sequence@@FilterRules[opt,Options[PFApartSeries]]]&/@PFCollectFunctions[ex,fs,"ListOutput"->True]],{x,poly,or},Sequence@@FilterRules[opt,Options[PFApartSeries]]];
