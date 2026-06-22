@@ -2102,7 +2102,7 @@ PFApartSeriesCoefficient[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApar
 PFApartSeriesCoefficient[in_,{x_,polyIn_,order_},opt:OptionsPattern[]]:=PFApartSeries[in,{x,polyIn,order},"SeriesCoefficient"->True,opt]
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.17 PFApartSeriesIntegrate & logFactorRl & PFII*)
 
 
@@ -4642,7 +4642,7 @@ Options[PFcMatrices]:=DeleteDuplicates[Join[{"ReturnBcSolution"->False,"FixConst
 
 
 (* ::Input::Initialization:: *)
-PFcMatrices[x_,x0In_,OptionsPattern[]]:=Module[{opt,dervRls,bcsolQ,x0,poly,polyQ,singsAll,LOListAll,fs,psis,Ys,psif,bspsi,dervOrderPsi,psiTemp,singPos,psiExpTemp,expOrder,Yf,cM,cs,temp1,logs,csolL1,Yexp,csolL2,temp2,bsY,YTemp,dervOrderY,bsyExp,temp3,csolY,csolComb,fixcpsisQ,nzcond,cfix,allcMs,ii1,ii2,iipsi,poleOrder,poleOrderY,nzPsi1,nzY,nzcondden,newLOQ,los,zcond,nzcondComb,relaxQ,cfixVars,allnzcond,allnzcondden},
+PFcMatrices[x_,x0In_,OptionsPattern[]]:=Module[{opt,dervRls,bcsolQ,x0,poly,polyQ,singsAll,LOListAll,fs,psis,Ys,psif,bspsi,dervOrderPsi,psiTemp,singPos,psiExpTemp,expOrder,Yf,cM,cs,temp1,logs,csolL1,Yexp,csolL2,temp2,bsY,YTemp,dervOrderY,bsyExp,temp3,csolY,csolComb,fixcpsisQ,nzcond,cfix,allcMs,ii1,ii2,iipsi,poleOrder,poleOrderY,nzPsi1,nzY,nzcondden,newLOQ,los,zcond,nzcondComb,relaxQ,cfixVars,allnzcond,allnzcondden,LOListAlltst},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFcMatrices];
 dervRls=OptionValue["DerivativeRules"];
 bcsolQ=OptionValue["ReturnBcSolution"];
@@ -4860,7 +4860,6 @@ AppendTo[allnzcond,nzcond];
 AppendTo[allnzcondden,nzcond];
 ];
 
-If[newLOQ,
 If[Yf==={},
 If[polyQ,
 (*los=PFApartSeries[psiExpTemp,x->poly];
@@ -4883,10 +4882,14 @@ los={psiExpTemp[[2,4]]/psiExpTemp[[2,6]],Yexp[[4]]/Yexp[[6]]};
 ];
 los=Thread[{psiTemp,YTemp}->los];
 ];
-];
+
 If[bcsolQ,cM={cM,csolComb}];
 allcMs=Append[allcMs,psiTemp[[0]]->cM];
 If[newLOQ,allcMs=Flatten[{allcMs,los}]];
+
+LOListAll[[All,2]]=Min/@LOListAll[[All,2]];
+LOListAlltst=Thread[LOListAll[[All,1]]->(LOListAll[[All,1]]/.los)];
+If[LOListAll=!=LOListAlltst,Print["Warning: LOcM is not LOMin: ",{LOListAll,LOListAlltst}]];
 
 ,{iipsi,Length[psis]}]];
 
@@ -5737,18 +5740,7 @@ LOListYs[[All,-1]]=LOListYs[[All,-1]]+2;
 LOListYs=Thread[Ys->LOListYs];
 LOListAll=Union[LOListAll,LOListYs];
 
-(*eventually skip doing this here and put a check for minimum into PFcMatrices instead*)
-(*Return[{singsAllN,singsAll,LOListAll,dervRls}];*)
-cM=Table[PFcMatrices[x,singsAllN[[ii1]],"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"ReturnNewLO"->True,Sequence@@DeleteCases[FilterRules[opt,Options[PFcMatrices]],("DerivativeRules"->_)|("LOInfo"->_)|("ReturnNewLO"->_)]],{ii1,Length[singsAllN]}];
-LOListAlltst=LOListAll;
-LOListAlltst[[All,2]]=Map[Min,LOListAlltst[[All,2]],{2}];
-LOListAlltst=LOListAlltst//Union;
-LOListAll=Join[psis,Ys];
-LOListAll=Thread[LOListAll->Transpose[(LOListAll/.#)&/@cM]];
-LOListAll=LOListAll//Union;
-(*LOListAlltst=(LOListAlltst[[All,1]]/.LOListAll)=!=Map[Min,LOListAlltst[[All,2]],{2}];*)
-If[LOListAll=!=LOListAlltst,Print["Warning: LOcM is not LOMin: ",{LOListAll,LOListAlltst}]];
-Do[PFSeriesStorage[psis[[ii1,0]],{x,singsAllN[[ii2]]}]=psis[[ii1,0]]/.cM[[ii2]],{ii1,Length[psis]},{ii2,Length[singsAll]}];
+LOListAll[[All,2]]=Map[Min,LOListAll[[All,2]],{2}];
 
 BFunctions=BFunctionsFromPF[x,{singsAll,LOListAll},"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[BFunctionsFromPF]]];
 
