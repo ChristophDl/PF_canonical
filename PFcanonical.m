@@ -906,56 +906,12 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.8 FindPrimitiveNew (only BFunctions based on PFSeriesLO)*)
 
 
 (* ::Input::Initialization:: *)
-Options[FindPrimitiveNew]:=DeleteDuplicates[Join[{"Functions"->{},"DerivativeRules"->{},"SquareRoots"->{},"LOInfo"->{{},{}},"ExtraUnknowns"->False,"Parallel"->False,"Verbose"->1,"ReturnRemainder"->False,"ExtraOrders"->0,"MaxDegree"->1000,"MaxPrimes"->150},DeleteCases[Options[PFSampleSolve],("MaxDegree"->_)|("MaxPrimes"->_)]]];
-
-
-(* ::Input::Initialization:: *)
-FindPrimitiveNew[in_List,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,out,verb,parallelQ,inF,inFS,inFSI,inFRl,kernels,ii1,tempMapF,temp},
-opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindPrimitiveNew];
-verb=OptionValue["Verbose"];
-parallelQ=OptionValue["Parallel"];
-If[(parallelQ===Automatic)||(parallelQ===True),parallelQ=$ProcessorCount];
-
-inF=in//Flatten//Union;
-inFS=inF//Factor;
-inFRl=Thread[inF->inFS];
-inFS=SortBy[Union[inFS],LeafCount]//Reverse;
-
-If[parallelQ=!=False,
-kernels=parallelQ-$KernelCount;
-If[kernels>0,LaunchKernels[kernels]];
-(*distributeParallel[opt,x];*)
-(*DistributeDefinitions["PFcanonical`"];
-DistributeDefinitions["PFcanonical`Private`"];
-DistributeDefinitions["FiniteFlow`"];
-DistributeDefinitions["FiniteFlow`Private`"];*)
-inFSI=ParallelMap[FindPrimitiveNew[#,x,BFunctionsIn,opt]&,
-inFS,DistributedContexts->{"Global`","PFcanonical`","PFcanonical`Private`","FiniteFlow`","FiniteFlow`Private`"}];
-,
-If[verb>1,
-Catch[Monitor[inFSI=Table[temp=FindPrimitiveNew[inFS[[ii1]],x,BFunctionsIn,opt];
-If[temp===$Failed,Throw[Return[$Failed]]];
-temp,{ii1,Length[inFS]}];
-,Overlay[{ProgressIndicator[ii1,{1,Length[inFS]}],Style[ToString[ii1]<>"/"<>ToString[Length[inFS]],Black]},Alignment->Center]]];
-,
-Catch[inFSI=Table[temp=FindPrimitiveNew[inFS[[ii1]],x,BFunctionsIn,opt];
-If[temp===$Failed,Throw[Return[$Failed]]];
-temp,{ii1,Length[inFS]}]];
-];
-];
-inFRl[[All,2]]=Replace[inFRl[[All,2]],Thread[inFS->inFSI],{1}];
-
-tempMapF[intemp_List]:=tempMapF/@intemp;
-tempMapF[intemp_]:=Replace[intemp,inFRl];
-
-out=tempMapF[in];
-out
-];
+Options[FindPrimitiveNew]:=DeleteDuplicates[Join[{"Functions"->{},"DerivativeRules"->{},"SquareRoots"->{},"LOInfo"->{{},{}},"ExtraUnknowns"->False,"Verbose"->1,"ReturnRemainder"->False,"ExtraOrders"->0,"MaxDegree"->1000,"MaxPrimes"->150},DeleteCases[Options[PFSampleSolve],("MaxDegree"->_)|("MaxPrimes"->_)]]];
 
 
 (* ::Input::Initialization:: *)
@@ -999,7 +955,8 @@ expPsi=expPsi-Exponent[den/.scaleRlPsi,t];
 expY=Exponent[num/.scaleRlY,t];
 expY=expY-Exponent[den/.scaleRlY,t];
 
-BFunctions=DeleteCases[ansatzEK,\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
+BFunctions=Variables[BFunctions];
+BFunctions=Intersection[BFunctions,DeleteCases[ansatzEK,\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
 TagBox[
 RowBox[{"(", "__", ")"}],
 Derivative],
@@ -1007,7 +964,7 @@ MultilineFunction->None]\)[__]|\!\(\*SuperscriptBox[\(\(Y[_]\)[_]\),
 TagBox[
 RowBox[{"(", "__", ")"}],
 Derivative],
-MultilineFunction->None]\)[__]];
+MultilineFunction->None]\)[__]]];
 minPowers=(-Exponent[den,#])&/@BFunctions;
 BFunctions=Join[BFunctions,fromSqrts[[All,1]]];
 minPowers=Join[minPowers,ConstantArray[1,Length[fromSqrts]]];
@@ -1421,11 +1378,11 @@ res];
 
 
 (* ::Input:: *)
-(*Options[FindPrimitiveNew]:=DeleteDuplicates[Join[{"Functions"->{},"DerivativeRules"->{},"SquareRoots"->{},"LOInfo"->{{},{}},"Verbose"->1,"ReturnRemainder"->False,"MaxDegree"->1000,"MaxPrimes"->150},DeleteCases[Options[PFSampleSolve],("MaxDegree"->_)|("MaxPrimes"->_)]]];*)
+(*(*Options[FindPrimitiveNew]:=DeleteDuplicates[Join[{"Functions"->{},"DerivativeRules"->{},"SquareRoots"->{},"LOInfo"->{{},{}},"Verbose"->1,"ReturnRemainder"->False,"MaxDegree"->1000,"MaxPrimes"->150},DeleteCases[Options[PFSampleSolve],("MaxDegree"->_)|("MaxPrimes"->_)]]];*)*)
 
 
 (* ::Input:: *)
-(*FindPrimitiveNew[in_List,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,out,verb,inF,inFS,inFSI,inFRl,kernels,ii1,tempMapF,temp},*)
+(*(*FindPrimitiveNew[in_List,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,out,verb,inF,inFS,inFSI,inFRl,kernels,ii1,tempMapF,temp},*)
 (*opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindPrimitiveNew];*)
 (*verb=OptionValue["Verbose"];*)
 (**)
@@ -1451,11 +1408,11 @@ res];
 (**)
 (*out=tempMapF[in];*)
 (*out*)
-(*];*)
+(*];*)*)
 
 
 (* ::Input:: *)
-(*FindPrimitiveNew[in_,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,inFac,ansatzEK,num,den,t,expPsi,expY,order,sampleOrder,ansatzF,ansatz,BFunctions,KAnsatz,as,asm1,eqs,dervRls,dervRlsGRestr,sola,res,ansatzDerv,scaleRlx,fromSqrts,sqrtDervRl,verb,tstSqrts,ii1,sqrtExtra,sqrtRedRl,remQ,extraVars,GsIn,a,asn,asn2,asn3,iter,qdervExtra,tst,singsAll,LOListAll,polesIn,polesInB,minPowers},*)
+(*(*FindPrimitiveNew[in_,x_,BFunctionsIn_,OptionsPattern[]]:=Module[{opt,inFac,ansatzEK,num,den,t,expPsi,expY,order,sampleOrder,ansatzF,ansatz,BFunctions,KAnsatz,as,asm1,eqs,dervRls,dervRlsGRestr,sola,res,ansatzDerv,scaleRlx,fromSqrts,sqrtDervRl,verb,tstSqrts,ii1,sqrtExtra,sqrtRedRl,remQ,extraVars,GsIn,a,asn,asn2,asn3,iter,qdervExtra,tst,singsAll,LOListAll,polesIn,polesInB,minPowers},*)
 (*opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindPrimitiveNew];*)
 (*inFac=in//Factor;*)
 (*BFunctions=Flatten[{BFunctionsIn}];*)
@@ -1492,15 +1449,7 @@ res];
 (*expY=expY-Exponent[den/.scaleRlY,t];*)*)
 (*{expPsi,expY}=EllipticScaling[inFac,dervRls,x];*)
 (**)
-(*BFunctions=DeleteCases[ansatzEK,\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), *)
-(*TagBox[*)
-(*RowBox[{"(", "__", ")"}],*)
-(*Derivative],*)
-(*MultilineFunction->None]\)[__]|\!\(\*SuperscriptBox[\(\(Y[_]\)[_]\), *)
-(*TagBox[*)
-(*RowBox[{"(", "__", ")"}],*)
-(*Derivative],*)
-(*MultilineFunction->None]\)[__]];*)
+(*BFunctions=DeleteCases[ansatzEK,(psi[_][_]^(__))[__]|(Y[_][_]^(__))[__]];*)
 (*minPowers=(-Exponent[den,#])&/@BFunctions;*)
 (*BFunctions=Join[BFunctions,fromSqrts[[All,1]]];*)
 (*minPowers=Join[minPowers,ConstantArray[1,Length[fromSqrts]]];*)
@@ -1513,11 +1462,7 @@ res];
 (*BFunctions=Times@@@KAnsatz/.{a->a[-1]};*)
 (**)
 (*(*denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]]];*)*)
-(*qdervExtra=Select[dervRls,MatchQ[#[[1]],\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), *)
-(*TagBox[*)
-(*RowBox[{"(", "__", ")"}],*)
-(*Derivative],*)
-(*MultilineFunction->None]\)[__]]&];*)
+(*qdervExtra=Select[dervRls,MatchQ[#[[1]],(psi[_][_]^(__))[__]]&];*)
 (*If[qdervExtra==={},*)
 (*qdervExtra=1,*)
 (*qdervExtra=PolynomialLCM@@Denominator[qdervExtra[[All,2]]];*)
@@ -1583,7 +1528,7 @@ res];
 (*res=res/.Dispatch[sola];*)
 (*res=res/.{a[_][_]->0};*)
 (**)
-(*res];*)
+(*res];*)*)
 
 
 (* ::Subsection::Closed:: *)
@@ -4633,7 +4578,7 @@ functionOrders
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.12 PFcMatrices*)
 
 
@@ -5323,11 +5268,11 @@ bs
 
 
 (* ::Input::Initialization:: *)
-Options[PFFunctionAnsatz]:={"SquareRoots"->{},"LOInfo"->{{},{}},"DerivativeRules"->{},"MaxPowers"->10,"ListOutput"->False,"Unknowns"->Global`a};
+Options[PFFunctionAnsatz]:={"SquareRoots"->{},"LOInfo"->{{},{}},"DerivativeRules"->{},"MaxPowers"->10,"ListOutput"->False,"Unknowns"->Global`a,"Verbose"->1};
 
 
 (* ::Input::Initialization:: *)
-PFFunctionAnsatz[functions_,ellipticScalings_,minPowers_,maxPoles_,x_,OptionsPattern[]]:=Module[{opt,singsAll,LOListAll,functionsLO,dervRls,ellipticFunctionScalings,functionPowers,ii1,as,iter,ansatzF,ansatzFLOs,ii2,maxPowers,Gpos,asEqs,fromSqrts,sqrtpos,listQ,a,aPowers,maxPowersIn},
+PFFunctionAnsatz[functions_,ellipticScalings_,minPowers_,maxPoles_,x_,OptionsPattern[]]:=Module[{opt,singsAll,LOListAll,functionsLO,dervRls,ellipticFunctionScalings,functionPowers,ii1,as,iter,ansatzF,ansatzFLOs,ii2,maxPowers,Gpos,asEqs,fromSqrts,sqrtpos,listQ,a,aPowers,maxPowersIn,verb},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFunctionAnsatz];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 dervRls=OptionValue["DerivativeRules"];
@@ -5335,6 +5280,7 @@ fromSqrts=OptionValue["SquareRoots"];
 maxPowers=maxPowersIn=OptionValue["MaxPowers"];
 listQ=OptionValue["ListOutput"];
 a=OptionValue["Unknowns"];
+verb=OptionValue["Verbose"];
 ellipticFunctionScalings=EllipticScaling[functions,dervRls,x];
 If[Head[maxPowers]=!=List,
 Gpos=Position[functions,G[_][__]][[All,1]];
@@ -5355,7 +5301,7 @@ as=Complement[as,ellipticFunctionScalings[[All,1]]];
 aPowers=minPowers<=functionPowers<=maxPowers;
 aPowers=Thread[aPowers];
 If[as==={},
-If[Union[aPowers]=!={True},Print["no valid ansatz"];
+If[(Union[aPowers]=!={True})&&(aPowers=!={}),MessagePrint[verb>=1,"no valid ansatz"];
 Return[If[listQ,{},0]]];
 functionPowers={functionPowers};
 ,
@@ -5374,7 +5320,7 @@ functionPowers=Select[aPowers,And@@Thread[minPowers<=#<=maxPowers]&];
 functionPowers=Position[(#===ellipticScalings)&/@ellipticFunctionScalings,True][[All,1]];
 functionPowers=aPowers[[functionPowers]];*)
 
-If[functionPowers==={},Print["no valid ansatz"];Return[If[listQ,{},0]]];
+If[(functionPowers==={})&&(functions=!={}),MessagePrint[verb>=1,"no valid ansatz"];Return[If[listQ,{},0]]];
 
 If[Max[Flatten[functionPowers]]>=Max[maxPowersIn],
 Print["Warning: boundary of ansatz set reached, full ansatz might be infinite"];
