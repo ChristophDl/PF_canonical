@@ -692,7 +692,7 @@ sol
 PFpolyAnsatz[var_,or_,a_:a]:=Sum[a[ii1]var^ii1,{ii1,0,or}];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.8 FindPrimitive*)
 
 
@@ -891,7 +891,7 @@ Return[$Failed]];
 If[sola==={},MessagePrint[verb>=0,"no solution: ",
 (*Global`tstout={in};*)
 ToString[inFac,InputForm]];
-(*AppendTo[Global`tstout,{in,BFunctionsIn,$Failed,opt}];*)
+AppendTo[Global`tstout,{in,BFunctionsIn,$Failed,opt}];
 Return[$Failed]];
 sola=sola[[1]];
 res=ansatz/den;
@@ -902,11 +902,11 @@ res=res/.{a[_][_]->0};
 (*res=res/.{a[_][_]->0}//Simplify;*)
 (*res=res/.{a[-1][_]->0}//Simplify;*)
 If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
-(*AppendTo[Global`tstout,{in,BFunctionsIn,res,opt}];*)
+AppendTo[Global`tstout,{in,BFunctionsIn,res,opt}];
 res];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitiveNew (only BFunctions based on PFSeriesLO)*)
 
 
@@ -975,6 +975,7 @@ KAnsatz=PFFunctionAnsatz[BFunctions,{expPsi,expY},minPowers,polesInB,x,
 "ListOutput"->True,"Unknowns"->a,
 Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
 BFunctions=Times@@@KAnsatz/.{a->a[-1]};
+Global`tstoutB=BFunctions/.{a->Global`a};
 
 denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]//.dervRls//Factor]];
 extraOrder=extraOrder+Total[Select[PFFactorList[denTemp/den],MemberQ[{#},x,Infinity]&][[All,2]]-1];
@@ -4313,7 +4314,7 @@ functions=Union[functions,rem];
 rem=Cases[rem,Derivative[_][_][__]];
 ];
 functions=Intersection[functions,Variables[out]];*)
-functions=Union[Cases[{in},psi[_][_][__]|\!\(\*
+functions=Union[Cases[{out},psi[_][_][__]|\!\(\*
 TagBox[
 StyleBox[
 RowBox[{
@@ -4346,16 +4347,16 @@ singPos=Position[singsAll,Infinity];
 x0=Infinity;
 poly=1/x;
 ,
-If[polyQ,
+If[!polyQ,poly=x-x0];
 poly=PFFactorList[poly];
 poly=Select[poly,MemberQ[#,x,Infinity]&];
 If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
 poly=Times@@Power@@@poly;
+If[polyQ,
 x0=poly;
 singPos=Position[singsAll,poly,{1}];
 ,
 singPos=Position[Solve[#==0,x][[All,All,2]]&/@singsAll,x0,{3}];
-poly=x-x0;
 ];
 ];
 If[singPos==={},
@@ -4469,15 +4470,12 @@ If[(x0===Infinity)||(poly===1/x),
 x0=Infinity;
 poly=1/x;
 ,
-If[polyQ,
+If[!polyQ,poly=x-x0];
 poly=PFFactorList[poly];
 poly=Select[poly,MemberQ[#,x,Infinity]&];
 If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
 poly=Times@@Power@@@poly;
-x0=poly;
-,
-poly=x-x0;
-];
+If[polyQ,x0=poly];
 ];
 
 out={in}//Flatten//Normal//DeleteDuplicates;
@@ -4603,16 +4601,16 @@ singPos=Position[singsAll,Infinity];
 x0=Infinity;
 poly=1/x;
 ,
-If[polyQ,
+If[!polyQ,poly=x-x0];
 poly=PFFactorList[poly];
 poly=Select[poly,MemberQ[#,x,Infinity]&];
 If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
 poly=Times@@Power@@@poly;
+If[polyQ,
 x0=poly;
 singPos=Position[singsAll,poly,{1}];
 ,
 singPos=Position[Solve[#==0,x][[All,All,2]]&/@singsAll,x0,{3}];
-poly=x-x0;
 ];
 ];
 If[singPos==={},
@@ -4899,14 +4897,20 @@ fixcpsisQ=OptionValue["FixConstants"];
 fromSqrts=OptionValue["SquareRoots"];
 x0=x0In;
 polyQ=MemberQ[{x0},x,Infinity];
-poly=x0;
+
 order=orderIn;
-If[!polyQ,order=Ceiling[order]];
-If[polyQ,
+If[x0===Infinity,
+poly=1/x;
+,
+If[!polyQ,poly=x-x0];
 poly=PFFactorList[poly];
 poly=Select[poly,MemberQ[#,x,Infinity]&];
 If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
 poly=Times@@Power@@@poly;
+If[polyQ,x0=poly];
+];
+If[!polyQ,order=Ceiling[order];
+
 x0=poly;
 helperF[ex_List,fs_,repl_,or_]:=helperF[#,fs,repl,or]&/@ex;
 helperF[ex_,fs_,repl_,or_]:=PFApartSeries[Total[PFApartSeries[#/.repl,{x,poly,or},Sequence@@FilterRules[opt,Options[PFApartSeries]]]&/@PFCollectFunctions[ex,fs,"ListOutput"->True]],{x,poly,or},Sequence@@FilterRules[opt,Options[PFApartSeries]]];
@@ -5373,7 +5377,7 @@ dervRls[[ii1]]/.{Gs[[ii1]]->0}}
 ,{ii1,Length[Gs]}];
 sqrtFacs=out[[All,1]]/(out[[All,1]]^2/.fromSqrts);
 dervRls=dervRlsIn;
-dervRls[[Gpos]]=out[[All,2]];
+dervRls[[Gpos,2]]=out[[All,2,2]]sqrtFacs;
 {dervRls,Thread[Gs->(Gs sqrtFacs)]}
 ];
 
