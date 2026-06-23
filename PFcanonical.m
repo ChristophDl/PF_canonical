@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII","PFIntegrateOutDerivativesG","PFSolveCoeffDEsAnalytically","PFFindFunctionsAndDerivatives"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitive","FindPrimitiveNew","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeG","DefinePoleFreeGNew","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII","PFIntegrateOutDerivativesG","PFSolveCoeffDEsAnalytically","PFFindFunctionsAndDerivatives","MergeNonPolSingularities"};
 
 
 (* ::Input::Initialization:: *)
@@ -324,6 +324,11 @@ PFReduceCoeffDEs[DEs,as,x] tries to reduce the set of first-order differential e
 (* ::Input::Initialization:: *)
 PFFindFunctionsAndDerivatives::usage="\
 PFFindFunctionsAndDerivatives[derivativeRules,x] finds all special functions and their independent derivatives."
+
+
+(* ::Input::Initialization:: *)
+MergeNonPolSingularities::usage="\
+MergeNonPolSingularities[singsAll,nonPolInfo,x] combines the information about the singularities of the non-polylogarithmic functions with the information on all singularities of the DEs."
 
 
 (* ::Input::Initialization:: *)
@@ -5510,7 +5515,7 @@ If[useDerivativesQ,Print["Derivatives needed!"]];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1.19 PFFindFunctionsAndDerivatives*)
 
 
@@ -5529,6 +5534,41 @@ rem=Cases[rem,Derivative[_][_][__]];
 ];
 
 functions
+];
+
+
+(* ::Subsection::Closed:: *)
+(*4.1.20 MergeNonPolSingularities*)
+
+
+(* ::Input::Initialization:: *)
+Options[MergeNonPolSingularities]:=DeleteDuplicates[Join[{},Options[PFFindFunctionsAndDerivatives]]];
+MergeNonPolSingularities[singsAll_,nonPolInfo_,x_,OptionsPattern[]]:=Module[{opt,dervRls,LOListAll,temp,tempP,functions,psis,Ys,LOListYs},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[MergeNonPolSingularities];
+(*merge singular points*)
+dervRls=Join@@nonPolInfo[[All,1]];
+LOListAll=Table[
+tempP=Position[singsAll,#,1][[1,1]]&/@nonPolInfo[[ii1,2]];
+temp=ConstantArray[0,Length[singsAll]];
+(*temp[[tempP]]=nonPolInfo[[ii1,3]];*)
+temp[[tempP]]=nonPolInfo[[ii1,3,2]];
+temp=nonPolInfo[[ii1,3,1]]->temp;
+temp
+,{ii1,Length[nonPolInfo]}];
+
+functions=PFFindFunctionsAndDerivatives[dervRls,x,Sequence@@FilterRules[opt,Options[PFFindFunctionsAndDerivatives]]];
+psis=Cases[functions,psi[_][_][__]];
+Ys=Cases[functions,Y[_][_][__]];
+
+LOListYs=Ys/.Y->psi/.LOListAll;
+LOListYs=LOListYs[[All,All,-1]]+LOListYs[[All,All,-2]]-1;
+LOListYs[[All,-1]]=LOListYs[[All,-1]]+2;
+LOListYs=Thread[Ys->LOListYs];
+LOListAll=Union[LOListAll,LOListYs];
+
+LOListAll[[All,2]]=Map[Min,LOListAll[[All,2]],{2}];
+
+LOListAll
 ];
 
 
@@ -5667,13 +5707,13 @@ TCan
 (*6.1 Combined functions*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*6.1.1 PFCanonicalize*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFCanonicalize]:=DeleteDuplicates[DeleteCases[Join[{},Options[PFdecoupleA0],Options[PFTransform],Options[PFSolveDFactors],Options[BFunctionsFromPF],Options[RemoveRestA0],Options[RemoveSubLeading]],("SquareRoots"->_)|("DerivativeRules"->_)|("Functions"->_)]];
-PFCanonicalize[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,Atstx0,T0dec,A0dec,T0Norm,fromSqrts,nonPolInfo,Adec,dervRls,BFunctions,singsAll,ii1,ii2,LOListAll,Adec0,ARem,TRem,TRest,Tcan,verb,temp,tempP,LOListAlltst,LOListYs,canGs,psis,Ys,functions},
+PFCanonicalize[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,Atstx0,T0dec,A0dec,T0Norm,fromSqrts,nonPolInfo,Adec,dervRls,BFunctions,singsAll,ii1,ii2,LOListAll,Adec0,ARem,TRem,TRest,Tcan,verb,canGs},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCanonicalize];
 Clear[PFSeriesStorage];
 verb=OptionValue["Verbose"];
@@ -5695,26 +5735,7 @@ singsAll=Append[singsAll,\[Infinity]];
 (*singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;*)
 
 (*merge singular points*)
-LOListAll=Table[
-tempP=Position[singsAll,#,1][[1,1]]&/@nonPolInfo[[ii1,2]];
-temp=ConstantArray[0,Length[singsAll]];
-(*temp[[tempP]]=nonPolInfo[[ii1,3]];*)
-temp[[tempP]]=nonPolInfo[[ii1,3,2]];
-temp=nonPolInfo[[ii1,3,1]]->temp;
-temp
-,{ii1,Length[nonPolInfo]}];
-
-functions=PFFindFunctionsAndDerivatives[dervRls,x,Sequence@@FilterRules[opt,Options[PFFindFunctionsAndDerivatives]]];
-psis=Cases[functions,psi[_][_][__]];
-Ys=Cases[functions,Y[_][_][__]];
-
-LOListYs=Ys/.Y->psi/.LOListAll;
-LOListYs=LOListYs[[All,All,-1]]+LOListYs[[All,All,-2]]-1;
-LOListYs[[All,-1]]=LOListYs[[All,-1]]+2;
-LOListYs=Thread[Ys->LOListYs];
-LOListAll=Union[LOListAll,LOListYs];
-
-LOListAll[[All,2]]=Map[Min,LOListAll[[All,2]],{2}];
+LOListAll=MergeNonPolSingularities[singsAll,nonPolInfo,x,Sequence@@FilterRules[opt,Options[MergeNonPolSingularities]]];
 
 BFunctions=BFunctionsFromPF[x,{singsAll,LOListAll},"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[BFunctionsFromPF]]];
 
