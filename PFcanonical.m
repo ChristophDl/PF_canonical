@@ -2914,7 +2914,7 @@ Return[out];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.1.4 PFFuchsify0*)
 
 
@@ -2975,7 +2975,7 @@ out=out//Factor;
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.1.5 RemoveRestA0*)
 
 
@@ -3015,7 +3015,10 @@ If[TFuchs===$Failed,MessagePrint[verb>0,"Error: cannot Fuchsify"];Throw[Return[{
 elimVars=Join[{x},ansatzFunctions,canGs,fromSqrts[[All,1]]];
 extraVars=Union[extraVars,Complement[Variables[Atemp0],elimVars]];
 
-fT=PFWeightAlign[Atemp0,elimVars,1,"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFWeightAlign]],("ExtraVariables"->_)]];
+fT=PFWeightAlign[Atemp0,elimVars,ep,"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFWeightAlign]],("ExtraVariables"->_)]];
+If[fT===$Failed,Throw[Return[{out,$Failed}]]];
+
+(*fT=PFWeightAlign[Atemp0,elimVars,1,"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFWeightAlign]],("ExtraVariables"->_)]];
 If[fT===$Failed,Throw[Return[{out,$Failed}]]];
 Atemp0=Inverse[fT] . Atemp0 . fT//Factor;
 fTT=PFWeightAlign[Atemp0//Transpose,elimVars,1,"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFWeightAlign]],("ExtraVariables"->_)]];
@@ -3026,7 +3029,7 @@ Atemp0=Inverse[fTT] . Atemp0 . fTT//Factor;
 tep=(And@@@PossibleZeroQ/@Transpose[Atemp0])/.{False->ep,True->1}//DiagonalMatrix;
 tep2=PFWeightAlign[Atemp0,elimVars,ep,"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFWeightAlign]],("ExtraVariables"->_)]];
 If[tep=!=tep2,Print["error tep ",tep,tep2]];
-fT=fT . fTT . tep;
+fT=fT . fTT . tep;*)
 Ttemp=TFuchs . fT//Together;
 Atemp=PFTransform[Atemp,Ttemp,x,"DerivativeRules"->dervRls,Sequence@@DeleteCases[FilterRules[opt,Options[PFTransform]],("DerivativeRules"->_)]];
 If[Atemp===$Failed,Throw[Return[{out,$Failed}]]];
