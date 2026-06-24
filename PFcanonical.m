@@ -937,7 +937,7 @@ inFS=inF//Factor;
 inFRl=Thread[inF->inFS];
 inFS=SortBy[Union[inFS],LeafCount]//Reverse;
 
-Catch[monitorF[inFSI=Table[temp=FindPrimitive[inFS[[ii1]],x,BFunctionsIn,opt];
+Catch[monitorF[inFSI=Table[temp=FindPrimitive[inFS[[ii1]],x,opt];
 If[temp===$Failed,Throw[Return[$Failed]]];
 temp,{ii1,Length[inFS]}];
 ,ProgressBar[ii1,Length[inFS]]
@@ -2914,7 +2914,7 @@ Return[out];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.1.4 PFFuchsify0*)
 
 
@@ -2949,7 +2949,7 @@ ind2=inds0[[ii2]];
 Ttemp=IdentityMatrix[nn];
 tempI=FindPrimitive[Atemp[[ind1,ind2]],x,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"Verbose"->-1,"CanonicalGs"->canGs,Sequence@@DeleteCases[FilterRules[opt,Options[FindPrimitive]],("Functions"->_)|("DerivativeRules"->_)|("Verbose"->_)|("LOInfo"->_)]];
 If[tempI===$Failed,
-MessagePrint[True,"      Defining G["<>ToString[Gcounter]<>"] at ",{ii1,ii2,inds0,ind1,ind2}];
+MessagePrint[True,"      Defining G["<>ToString[Gcounter]<>"] from element ",{ind1,ind2}];
 (*Global`tstout=Atemp[[ind1,ind2]];*)
 (*{dervRlG,tempI,sqrtsFac}=DefinePoleFreeG[Atemp[[ind1,ind2]],x,{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeG]]]/.{G[0]->G[Gcounter]};*)
 tempI=DefinePoleFreeG[Atemp[[ind1,ind2]],x,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeG]]]/.{G[0]->G[Gcounter]};
@@ -3014,7 +3014,7 @@ If[TFuchs===$Failed,MessagePrint[verb>0,"Error: cannot Fuchsify"];Throw[Return[{
 
 elimVars=Join[{x},ansatzFunctions,canGs,fromSqrts[[All,1]]];
 extraVars=Union[extraVars,Complement[Variables[Atemp0],elimVars]];
-(*Global`tstout=Append[Global`tstout,Atemp0];*)
+
 fT=PFWeightAlign[Atemp0,elimVars,1,"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFWeightAlign]],("ExtraVariables"->_)]];
 If[fT===$Failed,Throw[Return[{out,$Failed}]]];
 Atemp0=Inverse[fT] . Atemp0 . fT//Factor;
@@ -3022,7 +3022,7 @@ fTT=PFWeightAlign[Atemp0//Transpose,elimVars,1,"ExtraVariables"->extraVars,Seque
 If[fTT===$Failed,Throw[Return[{out,$Failed}]]];
 fTT=fTT//Transpose//Inverse;
 Atemp0=Inverse[fTT] . Atemp0 . fTT//Factor;
-(*MessagePrint[True,{BlockIndices[Atemp0],Position[(Union[#]==={0})&/@Atemp0,True][[All,1]],Position[(Union[#]==={0})&/@Transpose[Atemp0],True][[All,1]],MatrixRank[Atemp0]}];*)
+
 tep=(And@@@PossibleZeroQ/@Transpose[Atemp0])/.{False->ep,True->1}//DiagonalMatrix;
 tep2=PFWeightAlign[Atemp0,elimVars,ep,"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFWeightAlign]],("ExtraVariables"->_)]];
 If[tep=!=tep2,Print["error tep ",tep,tep2]];
