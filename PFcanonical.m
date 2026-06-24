@@ -2720,7 +2720,7 @@ basisJT
 
 
 (* ::Input::Initialization:: *)
-Options[PFdecoupleA0]:=DeleteDuplicates[Join[{"FiniteFlow"->True},DeleteCases[Join[Options[PFDFactor],Options[PFpsiCalc],Options[PFdecoupleFromPFFactor]],("FiniteFlow"->_)]]];
+Options[PFdecoupleA0]:=DeleteDuplicates[Join[{"FiniteFlow"->True,"PFDFactor"->True},DeleteCases[Join[Options[PFDFactor],Options[PFpsiCalc],Options[PFdecoupleFromPFFactor]],("FiniteFlow"->_)]]];
 
 
 (* ::Input::Initialization:: *)
@@ -2736,8 +2736,9 @@ T0dec
 
 
 (* ::Input::Initialization:: *)
-PFdecoupleA0[A0_,x_Symbol,OptionsPattern[]]:=Module[{opt,out,inds,psiM,psiMDecoupleFull,ii1,r,indPos,psiMDecouple,A0psiDec,bs0,dfac,T0dec,A0dec},
+PFdecoupleA0[A0_,x_Symbol,OptionsPattern[]]:=Module[{opt,out,inds,psiM,psiMDecoupleFull,ii1,r,indPos,psiMDecouple,A0psiDec,bs0,dfac,T0dec,A0dec,dfactorQ},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFdecoupleA0];
+dfactorQ=OptionValue["PFDFactor"];
 inds=BlockIndices[A0];
 If[Length[inds]>1,
 out=IdentityMatrix[Length[A0]];
@@ -2765,8 +2766,11 @@ Return[psiMDecouple];
 ];
 
 bs0=Append[-A0[[-1]],1];
+If[dfactorQ,
 dfac=PFDFactor[bs0,x,Sequence@@FilterRules[opt,Options[PFDFactor]]];
 If[dfac==={},Print["Factorization failed. Not factorizing!"];dfac={bs0}];
+,
+dfac={bs0}];
 T0dec=PFdecoupleFromPFFactor[dfac,x,Sequence@@FilterRules[opt,Options[PFdecoupleFromPFFactor]]];
 Return[T0dec];
 ];
@@ -2777,7 +2781,7 @@ Return[T0dec];
 
 
 (* ::Input::Initialization:: *)
-Options[PFSolveDFactors]:=DeleteDuplicates[Join[{"IterateBlocks"->True},Options[PFFindLO],Options[PFSemiSimple]]];
+Options[PFSolveDFactors]:=DeleteDuplicates[Join[{"IterateBlocks"->True,"NormalizePsis"->True},Options[PFFindLO],Options[PFSemiSimple]]];
 
 
 (* ::Input::Initialization:: *)
@@ -2798,8 +2802,9 @@ allpsisUnion=Join[allpsisUnion,temp[[3]]];
 
 (* ::Input::Initialization:: *)
 PFSolveDFactors[AIn_,x_Symbol,OptionsPattern[]]:=Module[{opt,A0,inds,out,nn,sqrts,fromSqrts,toSqrts,temp,bs,dervRl1,singsPF,LOList,Wss,GTsol1,ii1,allsqrts,allpsis,allsqrtsUnion,allWs,allpsisUnion,diffPower,bsNorm,triv,maxDerv,allpsiUnionPos,
-pos2,fromY1,dervPwr,toY1,y1dervRl,a},
+pos2,fromY1,dervPwr,toY1,y1dervRl,a,psiNormQ,checkNew,scaleFactor,TScale,A0new,T0decScale},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSolveDFactors];
+psiNormQ=OptionValue["NormalizePsis"];
 A0=AIn;
 inds=A0//BlockIndices;
 (*If[Length[inds]>1,*)
@@ -2844,6 +2849,8 @@ toSqrts=RuleDelayed@@@Table[sqrts[[ii1]]^a_Rational->sqrt[ii1][x]sqrts[[ii1]]^(a
 out=out/.toSqrts;
 Return[{out,fromSqrts,{}}];
 ];
+checkNew=False;
+Label["New Scale"];
 
 If[A0[[1;;-2]]=!=IdentityMatrix[nn][[2;;-1]],
 Print["Error: not in derivative basis"];
@@ -2859,7 +2866,21 @@ singsPF=Append[singsPF,DirectedInfinity[1]];
 LOList=PFFindLO[bs,{x,singsPF},Sequence@@FilterRules[opt,Options[PFFindLO]]];
 If[LOList===$Failed,Return[$Failed]];
 
-(*removing log-solutions from LOList*)
+(*normalizing*)
+If[psiNormQ,
+scaleFactor=Floor[Min/@LOList[[1;;-2]]];
+scaleFactor=Times@@(singsPF[[1;;-2]]^scaleFactor);
+If[scaleFactor=!=1,
+If[checkNew,Print["error in scaling"];Return[$Failed]];
+TScale=IdentityMatrix[nn];
+TScale[[1,1]]=scaleFactor;
+A0new=PFTransform[A0,TScale,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
+T0decScale=PFdecoupleA0[A0new,x,"PFDFactor"->False,Sequence@@FilterRules[opt,Options[PFdecoupleA0]]];
+A0=PFTransform[A0new,T0decScale,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
+checkNew=True;
+Goto["New Scale"];
+];
+];
 
 dervRl1={\!\(\*SuperscriptBox[\(psi[1]\), 
 TagBox[
@@ -2871,6 +2892,10 @@ Global`tstout={bs,singsPF,LOList};*)
 Wss=PFSemiSimple[bs,x,{singsPF,LOList},Sequence@@FilterRules[opt,Options[PFSemiSimple]]];
 If[Wss===$Failed,Return[$Failed]];
 {Wss,GTsol1}=Wss;
+
+If[checkNew,
+Wss=TScale . T0decScale . Wss//Factor;
+];
 
 (*GTsol1=Cases[GTsol1,HoldPattern[(psi[1]^(_))[x]->_]];*)
 dervRl1=Join[dervRl1,GTsol1];
@@ -2975,7 +3000,7 @@ out=out//Factor;
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.1.5 RemoveRestA0*)
 
 
