@@ -2510,11 +2510,12 @@ outA/.Dreps];
 
 (* ::Input::Initialization:: *)
 Options[PFpsiCalc]:=Join[{"Verbose"->1,"FiniteFlow"->False,"MaxDerivatives"->Automatic,"TakeRow"->1,"SquareRoots"->{}},Options[PFFFpsiStep]];
-PFpsiCalc[Am_,xv_,OptionsPattern[]]:=Module[{Aco,sz,psi1,time,graphvars,i,opt,FFQ,nthreads,tr,sqrRtRls,sqrRts,dervRls,sqrRtDRls,a,verb},
+PFpsiCalc[Am_,xv_,OptionsPattern[]]:=Module[{Aco,sz,psi1,time,graphvars,i,opt,FFQ,nthreads,tr,sqrRtRls,sqrRts,dervRls,sqrRtDRls,a,verb,monitorF},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFpsiCalc];
 
 tr=OptionValue["TakeRow"];
 verb=OptionValue["Verbose"];
+If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
 If[Head[tr]===List,
 psi1=Join@@Table[
 PFpsiCalc[Am,xv,Sequence@@DeleteCases[opt,("TakeRow"->_)|("MaxDerivatives"->_)],"TakeRow"->tr[[i,1]],"MaxDerivatives"->tr[[i,2]]]
@@ -2556,8 +2557,7 @@ FFQ=True,FFQ=False];
 MessagePrintTime[verb>1,"   Computing psi-Matrix"];
 Aco[1]=Am[[tr]]//Together;
 Catch[
-If[verb>0,
-Monitor[
+monitorF[
 Do[
 If[FFQ,
 Aco[i]=PFFFpsiStep[Am,Aco[i-1],xv,Sequence@@Join[DeleteCases[FilterRules[opt,Options[PFFFpsiStep]],"DerivativeRules"->_],{"DerivativeRules"->dervRls}]],
@@ -2566,17 +2566,7 @@ Aco[i]=PFpsiStep[Am,Aco[i-1],xv,Sequence@@Join[DeleteCases[FilterRules[opt,Optio
 If[Aco[i]===$Failed,Throw[Return[$Failed]]];
 Aco[i]=Aco[i]/.sqrRtRls;
 ,{i,2,sz}];
-,{i,sz}];
-,
-Do[
-If[FFQ,
-Aco[i]=PFFFpsiStep[Am,Aco[i-1],xv,Sequence@@Join[DeleteCases[FilterRules[opt,Options[PFFFpsiStep]],"DerivativeRules"->_],{"DerivativeRules"->dervRls}]],
-Aco[i]=PFpsiStep[Am,Aco[i-1],xv,Sequence@@Join[DeleteCases[FilterRules[opt,Options[PFpsiStep]],"DerivativeRules"->_],{"DerivativeRules"->dervRls}]];
-];
-If[Aco[i]===$Failed,Throw[Return[$Failed]]];
-Aco[i]=Aco[i]/.sqrRtRls;
-,{i,2,sz}];
-];
+,ProgressBar[i,sz]];
 ];
 (*Assembling the result*)
 psi1=Table[Aco[i],{i,sz}];
