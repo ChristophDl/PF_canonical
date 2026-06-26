@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitiveOld","FindPrimitive","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeGOld","DefinePoleFreeG","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII","PFIntegrateOutDerivativesG","PFSolveCoeffDEsAnalytically","PFFindFunctionsAndDerivatives","MergeNonPolSingularities","MonitorDump","ProgressBar"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitiveOld","FindPrimitive","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeGOld","DefinePoleFreeG","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII","PFIntegrateOutDerivativesG","PFSolveCoeffDEsAnalytically","PFFindFunctionsAndDerivatives","MergeNonPolSingularities","MonitorDump","ProgressBar","PFRescalePoles"};
 
 
 (* ::Input::Initialization:: *)
@@ -329,6 +329,11 @@ PFFindFunctionsAndDerivatives[derivativeRules,x] finds all special functions and
 (* ::Input::Initialization:: *)
 MergeNonPolSingularities::usage="\
 MergeNonPolSingularities[singsAll,nonPolInfo,x] combines the information about the singularities of the non-polylogarithmic functions with the information on all singularities of the DEs."
+
+
+(* ::Input::Initialization:: *)
+PFRescalePoles::usage="\
+PFRescalePoles[AMatrix,eps] tries to remove poles in eps by rescaling the integrals."
 
 
 (* ::Input::Initialization:: *)
@@ -2687,11 +2692,40 @@ out];
 
 
 (* ::Section:: *)
-(*3.1 Removing A0*)
+(*3.1 Removing poles in eps*)
 
 
 (* ::Subsection::Closed:: *)
-(*3.1.1 PFdecoupleFromPFFactor*)
+(*3.1.1 PFRescalePoles*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFRescalePoles]:={};
+PFRescalePoles[Atstx_,ep_,OptionsPattern[]]:=Module[{opt,nn,los,e,es,es1,Tdiag,losSc,sol},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFRescalePoles];
+nn=Length[Atstx];
+los=PFSeriesLO[Atstx,{ep,ep}];
+If[AllTrue[Flatten[los],NonNegative],Return[IdentityMatrix[nn]]];
+
+es=Array[e,nn]/.{e[1]->0};
+es1=es[[2;;-1]];
+
+losSc=Table[los[[ii1,ii2]]-es[[ii1]]+es[[ii2]],{ii1,Length[los]},{ii2,Length[los[[ii1]]]}];
+
+sol=FindInstance[Thread[Flatten[losSc]>=0],es1,Integers];
+If[sol==={},Print["no solution for eps-rescaling"];Return[$Failed]];
+
+Tdiag=DiagonalMatrix[ep^es]/.sol[[1]];
+Tdiag
+];
+
+
+(* ::Section:: *)
+(*3.2 Removing A0*)
+
+
+(* ::Subsection::Closed:: *)
+(*3.2.1 PFdecoupleFromPFFactor*)
 
 
 (* ::Input::Initialization:: *)
@@ -2717,7 +2751,7 @@ basisJT
 
 
 (* ::Subsection::Closed:: *)
-(*3.1.2 PFdecoupleA0*)
+(*3.2.2 PFdecoupleA0*)
 
 
 (* ::Input::Initialization:: *)
@@ -2778,7 +2812,7 @@ Return[T0dec];
 
 
 (* ::Subsection::Closed:: *)
-(*3.1.3 PFSolveDFactors*)
+(*3.2.3 PFSolveDFactors*)
 
 
 (* ::Input::Initialization:: *)
@@ -2941,7 +2975,7 @@ Return[out];
 
 
 (* ::Subsection::Closed:: *)
-(*3.1.4 PFFuchsify0*)
+(*3.2.4 PFFuchsify0*)
 
 
 (* ::Input::Initialization:: *)
@@ -3002,7 +3036,7 @@ out=out//Factor;
 
 
 (* ::Subsection::Closed:: *)
-(*3.1.5 RemoveRestA0*)
+(*3.2.5 RemoveRestA0*)
 
 
 (* ::Input::Initialization:: *)
@@ -3072,7 +3106,7 @@ If[!tst,Print["Warning: maximum iterations reached"]];
 
 
 (* ::Subsection::Closed:: *)
-(*3.1.6 PFWeightAlign*)
+(*3.2.6 PFWeightAlign*)
 
 
 (* ::Input::Initialization:: *)
@@ -3093,11 +3127,11 @@ fT
 
 
 (* ::Section:: *)
-(*4.1 Non-polylog functions*)
+(*3.3 Non-polylog functions*)
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.1 PFFindLO*)
+(*3.3.1 PFFindLO*)
 
 
 (* ::Input::Initialization:: *)
@@ -3156,7 +3190,7 @@ LOList
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.2 PFSemiSimple*)
+(*3.3.2 PFSemiSimple*)
 
 
 (* ::Input::Initialization:: *)
@@ -3181,7 +3215,7 @@ Wss=WssF/.GTsol1//Simplify;
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.3 FindGTSolution*)
+(*3.3.3 FindGTSolution*)
 
 
 (* ::Input::Initialization:: *)
@@ -3281,7 +3315,7 @@ GTsol1
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.4 BFunctionsFromPF*)
+(*3.3.4 BFunctionsFromPF*)
 
 
 (* ::Input::Initialization:: *)
@@ -3351,7 +3385,7 @@ BFunctionsF
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.5 DefinePoleFreeGOld (partially integrating derivatives)*)
+(*3.3.5 DefinePoleFreeGOld (partially integrating derivatives)*)
 
 
 (* ::Input::Initialization:: *)
@@ -3618,7 +3652,7 @@ If[skipQ,sqrtsFac=False];
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.6 DefinePoleFreeG (series expansion)*)
+(*3.3.6 DefinePoleFreeG (series expansion)*)
 
 
 (* ::Input::Initialization:: *)
@@ -3897,7 +3931,7 @@ If[skipQ,sqrtsFac=False];
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.6b DefinePoleFreeGNewLOA (subtract based on PFSeriesLO)*)
+(*3.3.6b DefinePoleFreeGNewLOA (subtract based on PFSeriesLO)*)
 
 
 (* ::Input::Initialization:: *)
@@ -4039,7 +4073,7 @@ If[skipQ,sqrtsFac=False];
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.7 PFFrobeniusSolve*)
+(*3.3.7 PFFrobeniusSolve*)
 
 
 (* ::Input::Initialization:: *)
@@ -4173,7 +4207,7 @@ out
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.8 PFPolyFrobeniusSolve*)
+(*3.3.8 PFPolyFrobeniusSolve*)
 
 
 (* ::Input::Initialization:: *)
@@ -4303,7 +4337,7 @@ out
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.9 EllipticScaling*)
+(*3.3.9 EllipticScaling*)
 
 
 (* ::Input::Initialization:: *)
@@ -4348,7 +4382,7 @@ out
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.10 PFSeriesLO*)
+(*3.3.10 PFSeriesLO*)
 
 
 (* ::Input::Initialization:: *)
@@ -4517,7 +4551,7 @@ numfsLOs
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.11 PFNeededOrder*)
+(*3.3.11 PFNeededOrder*)
 
 
 (* ::Input::Initialization:: *)
@@ -4646,8 +4680,8 @@ functionOrders
 ];
 
 
-(* ::Subsection:: *)
-(*4.1.12 PFcMatrices*)
+(* ::Subsection::Closed:: *)
+(*3.3.12 PFcMatrices*)
 
 
 (* ::Input::Initialization:: *)
@@ -4956,7 +4990,7 @@ allcMs
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.13 PFSeries*)
+(*3.3.13 PFSeries*)
 
 
 (* ::Input::Initialization:: *)
@@ -5223,7 +5257,7 @@ out
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.14 PFCollectFunctions & PFCoefficientRules*)
+(*3.3.14 PFCollectFunctions & PFCoefficientRules*)
 
 
 (* ::Input::Initialization:: *)
@@ -5305,7 +5339,7 @@ out
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.15 PFbsFromRule*)
+(*3.3.15 PFbsFromRule*)
 
 
 (* ::Input::Initialization:: *)
@@ -5343,7 +5377,7 @@ bs
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.16 PFFunctionAnsatz*)
+(*3.3.16 PFFunctionAnsatz*)
 
 
 (* ::Input::Initialization:: *)
@@ -5426,7 +5460,7 @@ ansatzF
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.17 PFHomogeneousG*)
+(*3.3.17 PFHomogeneousG*)
 
 
 (* ::Input::Initialization:: *)
@@ -5458,7 +5492,7 @@ dervRls[[Gpos,2]]=out[[All,2,2]]sqrtFacs;
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.18 PFIntegrateOutDerivativesG*)
+(*3.3.18 PFIntegrateOutDerivativesG*)
 
 
 (* ::Input::Initialization:: *)
@@ -5579,7 +5613,7 @@ If[useDerivativesQ,Print["Derivatives needed!"]];
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.19 PFFindFunctionsAndDerivatives*)
+(*3.3.19 PFFindFunctionsAndDerivatives*)
 
 
 (* ::Input::Initialization:: *)
@@ -5601,7 +5635,7 @@ functions
 
 
 (* ::Subsection::Closed:: *)
-(*4.1.20 MergeNonPolSingularities*)
+(*3.3.20 MergeNonPolSingularities*)
 
 
 (* ::Input::Initialization:: *)
@@ -5636,11 +5670,11 @@ LOListAll
 
 
 (* ::Section:: *)
-(*5.1 Higher-order terms*)
+(*3.4 Higher-order terms*)
 
 
 (* ::Subsection::Closed:: *)
-(*5.1.1 RemoveSubLeading*)
+(*3.4.1 RemoveSubLeading*)
 
 
 (* ::Input::Initialization:: *)
@@ -5772,20 +5806,22 @@ TCan
 
 
 (* ::Section:: *)
-(*6.1 Combined functions*)
+(*3.5 Combined functions*)
 
 
-(* ::Subsection::Closed:: *)
-(*6.1.1 PFCanonicalize*)
+(* ::Subsection:: *)
+(*3.5.1 PFCanonicalize*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFCanonicalize]:=DeleteDuplicates[DeleteCases[Join[{},Options[PFdecoupleA0],Options[PFTransform],Options[PFSolveDFactors],Options[BFunctionsFromPF],Options[RemoveRestA0],Options[RemoveSubLeading]],("SquareRoots"->_)|("DerivativeRules"->_)|("Functions"->_)]];
-PFCanonicalize[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,Atstx0,T0dec,A0dec,T0Norm,fromSqrts,nonPolInfo,Adec,dervRls,singsAll,ii1,ii2,LOListAll,Adec0,ARem,TRem,TRest,Tcan,verb,canGs},
+PFCanonicalize[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,Atstx0,T0dec,A0dec,T0Norm,fromSqrts,nonPolInfo,Adec,dervRls,singsAll,ii1,ii2,LOListAll,Adec0,ARem,TRem,TRest,Tcan,verb,canGs,TepScale,rem},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCanonicalize];
 Clear[PFSeriesStorage];
 verb=OptionValue["Verbose"];
 Atstx=Ain;
+TepScale=PFRescalePoles[Atstx,ep,Sequence@@FilterRules[opt,Options[PFRescalePoles]]];
+Atstx=Inverse[TepScale] . Atstx . TepScale;
 MessagePrintTime[verb>0,"Decoupling"];
 Atstx0=Atstx/.ep->0//Factor;
 T0dec=PFdecoupleA0[Atstx0,x,Sequence@@FilterRules[opt,Options[PFdecoupleA0]]];
@@ -5810,18 +5846,22 @@ TimePrint[verb>0];
 MessagePrint[verb>0,"Removing leading orders"];
 TRem=RemoveRestA0[Adec,x,ep,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[RemoveRestA0]]];
 If[TRem[[2]]===$Failed,
-Return[{T0Norm,fromSqrts,dervRls,BFunctions,{singsAll,LOListAll},canGs}]];(*Return[{T0Norm.TRem[[1]]//Together,fromSqrts,dervRls}]];*)
+Return[{T0Norm,fromSqrts,dervRls,{singsAll,LOListAll},canGs}]];(*Return[{T0Norm.TRem[[1]]//Together,fromSqrts,dervRls}]];*)
 {TRem,ARem,dervRls,canGs}=TRem;
 
 If[FreeQ[ARem/ep//Cancel,ep,Infinity],
+If[(rem=Complement[DeleteCases[Variables[ARem],psi[_][_][__]|Y[_][_][__]],canGs])=!={},
+Print["Eps-factorized, but ",rem," remain"];
+,
 MessagePrint[verb>0,"Done at ",1];
+];
 TRest=IdentityMatrix[Length[ARem]];
 ,
 TRest=RemoveSubLeading[ARem,x,ep,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[RemoveSubLeading]]];
 If[TRest===$Failed,Return[{T0Norm  . TRem //Together,fromSqrts,dervRls,BFunctions,canGs,{singsAll,LOListAll}}]];
 ];
 
-Tcan=T0Norm . TRem . TRest//Together;
+Tcan=TepScale . T0Norm . TRem . TRest//Together;
 Do[Tcan=SquareRootToNumerator[Tcan,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]],{ii1,Length[fromSqrts]}];
 
 (*{Adec0,ARem,TRest,BFunctions,functions,dervRls,fromSqrts,{singsAll,LOListAll}}*)
