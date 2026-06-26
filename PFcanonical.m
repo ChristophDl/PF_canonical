@@ -2203,6 +2203,7 @@ iisRl=Thread[iis->iisRl];
 out=out/.iisRl;
 iis=Union[Cases[{out},PFII[__],Infinity]];
 eqs=Table[Coefficient[out,ii1,ii2],{ii1,iis},{ii2,Exponent[out,ii1]}];
+eqs=Factor[eqs]//Numerator;
 eqs=CoefficientList[eqs,Join[fromSqrts[[All,2]],{x}]];
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}]//Flatten;
 out=out/.asol;
@@ -3689,7 +3690,6 @@ rem=Cases[rem,Derivative[_][_][__]];
 ];
 psis=Cases[functions,psi[_][_][__]];
 Ys=Cases[functions,Y[_][_][__]];
-
 Gs=Cases[Integrate[dervRls[[All,1]],x],G[_][__]];
 
 inExps=Table[PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},
@@ -4284,6 +4284,7 @@ bsReduced=Table[PFApartSeries[bsReduced[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii
 {v2,rsv2}=PFPolyFrobeniusSolve[bsReduced,{x,poly,orderShift},"bsNormalized"->True,"Verbose"->verb,"NrOfSolutions"->sNr-1,"ReturnIndicials"->True];
 (*rsv2=Reverse[rsv2];*)
 v2=Table[PFApartSeriesIntegrate[v2[[ii1]],{x,poly,rsv2[[ii1]]+orderShift+1}],{ii1,Length[v2]}];
+
 v2=v2 out;
 (*v2=PFPolySeries[v2,{x,poly,orderShift}];*)
 (*v2=PFApartSeries[v2,{x,poly,order}];*)
@@ -4645,7 +4646,7 @@ functionOrders
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1.12 PFcMatrices*)
 
 
@@ -4937,8 +4938,12 @@ If[Head[cfix]===Minimize,Pause[3]];
 cfix[[2,All,2]]=-cfix[[2,All,2]];
 cfix=cfix[[2]];
 ,
-1,
+1,Quiet[Check[
 cfix=FindInstance[nzcondComb,cfixVars,Integers];
+,
+cfix=FindInstance[nzcondComb,cfixVars,Rationals];
+,{FindInstance::nsmet}],{FindInstance::nsmet}];
+If[(cfix===$Failed)||(Head[cfix]===FindInstance),Print["FindInstance failed"]];
 cfix=cfix[[1]];
 ];
 (*cM=cM/.cfix;
