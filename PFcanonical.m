@@ -5850,7 +5850,29 @@ Return[{T0Norm,fromSqrts,dervRls,{singsAll,LOListAll},canGs}]];(*Return[{T0Norm.
 {TRem,ARem,dervRls,canGs}=TRem;
 
 If[FreeQ[ARem/ep//Cancel,ep,Infinity],
-If[(rem=Complement[DeleteCases[Variables[ARem],psi[_][_][__]|Y[_][_][__]],canGs])=!={},
+If[(rem=Complement[Union[Cases[ARem,\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)|\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"Y", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)|G[_][__],Infinity]],canGs])=!={},
 Print["Eps-factorized, but ",rem," remain"];
 ,
 MessagePrint[verb>0,"Done at ",1];
