@@ -1625,7 +1625,7 @@ distributeParallel[funs___]:=DistributeDefinitions[FindPrimitive,PFpolyAnsatz,PF
 
 (* ::Input::Initialization:: *)
 Options[PFInvMatMul] := DeleteDuplicates[Join[{"Sparse"->False,"InvertInput"->0,"LaurentExpand"->False,
-"MaxSingularPoints"->Automatic,"MaxPrimes"->Automatic,"MaxDegree"->Automatic,"NThreads"->Automatic}]];
+"MaxSingularPoints"->Automatic,"MaxPrimes"->Automatic,"MaxDegree"->Automatic,"NThreads"->Automatic,"Parameters"->Automatic}]];
 PFInvMatMul[matricesIn__, OptionsPattern[]]:=Module[
     {eqs, len,leninv, varx, vary, varsx, varsy, sol, params,res,graph,in,learn,sparse,opt,dim,m,matmul,inv,matrices,i,test,minv,eps,epsOrder,LaurentGraph,outgraph,LEQ,expandvars,laurent,laurentlearn,outvars},
     opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFInvMatMul];
@@ -1750,7 +1750,7 @@ If[LEQ,FFDeleteGraph[LaurentGraph]];
 
 
 (* ::Input::Initialization:: *)
-Options[PFSumMatMul] := DeleteDuplicates[Join[{"LaurentExpand"->False,"MaxSingularPoints"->Automatic,"MaxPrimes"->Automatic,"MaxDegree"->Automatic,"NThreads"->Automatic}]];
+Options[PFSumMatMul] := DeleteDuplicates[Join[{"LaurentExpand"->False,"MaxSingularPoints"->Automatic,"MaxPrimes"->Automatic,"MaxDegree"->Automatic,"NThreads"->Automatic,"Parameters"->Automatic}]];
 PFSumMatMul[matricesIn__, OptionsPattern[]]:=Module[
     {eqs, len, params,res,graph,in,opt,dim,m,matmul,matrices,i,test,eps,epsOrder,LaurentGraph,outgraph,LEQ,expandvars,laurent,laurentlearn,outvars,addnode},
     opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSumMatMul];
