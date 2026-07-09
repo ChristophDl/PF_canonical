@@ -436,6 +436,9 @@ sectorsSorted
 
 (* ::Input::Initialization:: *)
 Options[PFmakePsiInvGraph]={"Variables"->Automatic};
+
+
+(* ::Input::Initialization:: *)
 PFmakePsiInvGraph[psi1_,psiInvGraph_,OptionsPattern[]]:=Module[{graphvars,t1,xt,yt,m,t,id,sz,solverlearn,singularTest},
 If[!SquareMatrixQ[psi1],Message[PFc::badmatrix1];Return[$Failed]];
 sz=Length[psi1];
@@ -471,7 +474,7 @@ solverlearn
 
 
 (* ::Input::Initialization:: *)
-Options[PFTransform]:=Join[{"DerivativeRules"->{},"SquareRoots"->{},"MaxDegree"->1000,"MaxPrimes"->150},Options[PFmakePsiInvGraph],DeleteCases[Options[FFReconstructFunction],("MaxDegree"->_)|("MaxPrimes"->_)]];
+Options[PFTransform]:=Join[{"DerivativeRules"->{},"SquareRoots"->{},"MaxDegree"->1000,"MaxPrimes"->150,"MaxSingularPoints"->Automatic,"NThreads"->Automatic},Options[PFmakePsiInvGraph]];
 
 
 (* ::Input::Initialization:: *)
@@ -552,7 +555,7 @@ atest];
 
 
 (* ::Input::Initialization:: *)
-Options[PFfindLinearDependence]:=DeleteDuplicates[Join[{},Options[FFSparseSolve]]];
+Options[PFfindLinearDependence]:=DeleteDuplicates[Join[{"MaxSingularPoints"->Automatic,"MaxPrimes"->Automatic,"MaxDegree"->Automatic,"NThreads"->Automatic}]];
 PFfindLinearDependence[ain_,w_:Global`r,OptionsPattern[]]:=Module[{opt,cs,ceqs,c,csol,ws,weqs,wsol,wind},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFfindLinearDependence];
 cs=Array[c,Length[ain]];
@@ -621,7 +624,7 @@ funsSort[[indepPosn]]
 
 
 (* ::Input::Initialization:: *)
-Options[PFSampleSolve]:=Join[{"Samples"->20,"FiniteFlow"->True,"MaxDegree"->Automatic,"MaxPrimes"->Automatic,"Verbose"->1,"TakePolynomialCoefficients"->True,"ExtraVariables"->{}},DeleteCases[Options[FFSparseSolve],("MaxDegree"->_)|("MaxPrimes"->_)]];
+Options[PFSampleSolve]:=DeleteDuplicates[Join[{"Samples"->20,"FiniteFlow"->True,"Verbose"->1,"TakePolynomialCoefficients"->True,"ExtraVariables"->{},"MaxDegree"->Automatic,"MaxPrimes"->Automatic,"MaxSingularPoints"->Automatic,"NThreads"->Automatic}]];
 PFSampleSolve[eqs_,varsIn_,elimvarsIn_,OptionsPattern[]]:=Module[{opt,eq,vars,elimvars,out,solvars,sol,elimvarsString,eqN,setTemp,tempout,i,ii1,ii2,ii3,ffQ,sampleSize,verb,takePCQ,variableRemainTest,extraVars,polyTest,solVarPattern},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSampleSolve];
 verb=OptionValue["Verbose"];
@@ -1621,7 +1624,8 @@ distributeParallel[funs___]:=DistributeDefinitions[FindPrimitive,PFpolyAnsatz,PF
 
 
 (* ::Input::Initialization:: *)
-Options[PFInvMatMul] := FilterRules[Join[{"Sparse"->False,"InvertInput"->0,"LaurentExpand"->False},Union[Options[FFDenseSolve],Options[FFAlgLaurent]]], Except["NeededVars"|"IndepVarsOnly"]];
+Options[PFInvMatMul] := DeleteDuplicates[Join[{"Sparse"->False,"InvertInput"->0,"LaurentExpand"->False,
+"MaxSingularPoints"->Automatic,"MaxPrimes"->Automatic,"MaxDegree"->Automatic,"NThreads"->Automatic}]];
 PFInvMatMul[matricesIn__, OptionsPattern[]]:=Module[
     {eqs, len,leninv, varx, vary, varsx, varsy, sol, params,res,graph,in,learn,sparse,opt,dim,m,matmul,inv,matrices,i,test,minv,eps,epsOrder,LaurentGraph,outgraph,LEQ,expandvars,laurent,laurentlearn,outvars},
     opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFInvMatMul];
@@ -1746,7 +1750,7 @@ If[LEQ,FFDeleteGraph[LaurentGraph]];
 
 
 (* ::Input::Initialization:: *)
-Options[PFSumMatMul] := FilterRules[Join[{"LaurentExpand"->False},Union[Options[FFDenseSolve],Options[FFAlgLaurent]]], Except["NeededVars"|"IndepVarsOnly"]];
+Options[PFSumMatMul] := DeleteDuplicates[Join[{"LaurentExpand"->False,"MaxSingularPoints"->Automatic,"MaxPrimes"->Automatic,"MaxDegree"->Automatic,"NThreads"->Automatic}]];
 PFSumMatMul[matricesIn__, OptionsPattern[]]:=Module[
     {eqs, len, params,res,graph,in,opt,dim,m,matmul,matrices,i,test,eps,epsOrder,LaurentGraph,outgraph,LEQ,expandvars,laurent,laurentlearn,outvars,addnode},
     opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSumMatMul];
@@ -2452,7 +2456,7 @@ outA];
 
 
 (* ::Input::Initialization:: *)
-Options[PFFFpsiStep]:=Join[{"Variables"->Automatic,"MaxDegree"->1000,"MaxPrimes"->150,"DerivativeRules"->{}},DeleteCases[Options[FFReconstructFunction],("MaxDegree"->_)|("MaxPrimes"->_)]];
+Options[PFFFpsiStep]:=Join[{"Variables"->Automatic,"DerivativeRules"->{},"MaxSingularPoints"->Automatic,"MaxDegree"->1000,"MaxPrimes"->150,"NThreads"->Automatic}];
 PFFFpsiStep[startAIn_,stepAIn_,xv_,OptionsPattern[]]:=Module[{outA,pA,qA,psiGraph,input,starANode,stepANode,derNode1,derNode2,graphvars,mulNode,addNode,sz,startA,stepA,
 der1,der2,time,derNode21,derNode22,derNode23,opt,Dreps},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFFpsiStep];
@@ -5678,7 +5682,7 @@ LOListAll
 
 
 (* ::Input::Initialization:: *)
-Options[RemoveSubLeading]:=DeleteDuplicates[DeleteCases[Join[{"Verbose"->1,"MaxEpsOrder"->20,"Parallel"->False},Options[FindPrimitive]],("ReturnRemainder"->_)]];
+Options[RemoveSubLeading]:=DeleteDuplicates[DeleteCases[Join[{"Verbose"->1,"MaxEpsOrder"->20},Options[FindPrimitive]],("ReturnRemainder"->_)]];
 RemoveSubLeading[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,ACs,TCs,Ac,nn,An,cs,termCheck,termCheck2,eqcs,eqlcs,csol,TCan,Anp1,maxEpsOrder,TCsCheck,ii1,ii2,kernels,dervRls,ansatzFunctions,fromSqrts,sqrtDervRl,Ancs,Anpcs,TCscs,TCsCheckcs,extraVars,A0tst,monitorF},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[RemoveSubLeading];
 verb=OptionValue["Verbose"];
@@ -5809,7 +5813,7 @@ TCan
 (*3.5 Combined functions*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.5.1 PFCanonicalize*)
 
 
