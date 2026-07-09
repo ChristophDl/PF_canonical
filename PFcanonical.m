@@ -2820,7 +2820,7 @@ Return[T0dec];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.2.3 PFSolveDFactors*)
 
 
@@ -2860,6 +2860,9 @@ allWs=Append[allWs,temp[[1]]];
 allsqrts=Append[allsqrts,temp[[2]]];
 allpsis=Append[allpsis,temp[[3]]];
 ,{ii1,Length[inds]}]];
+Print[allWs];
+Print[allsqrts];
+Print[allpsis];
 allsqrtsUnion=allsqrts[[All,All,2]]//Flatten//Union;
 allsqrtsUnion=Thread[Array[sqrt[#][x]&,Length[allsqrtsUnion]]->allsqrtsUnion];
 allpsisUnion=Transpose[{Range[Length[allpsis]],allpsis}];
@@ -2877,14 +2880,19 @@ allpsis[[ii1]]=allpsis[[ii1]]/.{psi->psi[allpsisUnion[[ii1]]],Y->Y[allpsisUnion[
 ,{ii1,Length[inds]}];
 (*allpsisUnion=Flatten[allpsis[[Union[allpsisUnion]]],1];*)
 allpsisUnion=Flatten[allpsis[[allpsiUnionPos]],1];
+Print[out];
+Print[allsqrtsUnion];
+Print[allpsisUnion];
 Return[{out,allsqrtsUnion,allpsisUnion}];
 ];
 
 nn=Length[A0];
 If[nn==1,
 out=Integrate[A0,x]//Exp//FullSimplify;
+(*out=out/.{a_^b_Rational:>(temp=PFFactorList[a];
+temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@Select[temp,MemberQ[#,x,Infinity]&])};*)
 out=out/.{a_^b_Rational:>(temp=PFFactorList[a];
-temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@Select[temp,MemberQ[#,x,Infinity]&])};
+temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@temp)};
 
 sqrts=Union[Cases[out,_^_Rational,Infinity]][[All,1]];
 sqrts=Select[Flatten[PFFactorList/@sqrts],MemberQ[{#},x,Infinity]&]//Union;
@@ -2969,8 +2977,10 @@ Wss=Wss/.toY1//Factor;
 ];
 
 out={Wss,{},{{dervRl1,singsPF,psi[1][x]->LOList}}};
+(*out=out/.{a_^b_Rational:>(temp=PFFactorList[a];
+temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@Select[temp,MemberQ[#,x,Infinity]&])};*)
 out=out/.{a_^b_Rational:>(temp=PFFactorList[a];
-temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@Select[temp,MemberQ[#,x,Infinity]&])};
+temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@temp)};
 
 sqrts=Union[Cases[out,_^_Rational,Infinity]][[All,1]];
 sqrts=Select[Flatten[PFFactorList/@sqrts],MemberQ[{#},x,Infinity]&]//Union;
@@ -5819,12 +5829,12 @@ ACan=Ac ep;
 (*3.5 Combined functions*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.5.1 PFCanonicalize*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFCanonicalize]:=DeleteDuplicates[DeleteCases[Join[{"ClearPFSeriesStorage"->True},Options[PFdecoupleA0],Options[PFTransform],Options[PFSolveDFactors],Options[BFunctionsFromPF],Options[RemoveRestA0],Options[RemoveSubLeading]],("SquareRoots"->_)|("DerivativeRules"->_)|("Functions"->_)]];
+Options[PFCanonicalize]:=DeleteDuplicates[Join[{"ClearPFSeriesStorage"->True},Options[PFdecoupleA0],Options[PFTransform],Options[PFSolveDFactors],Options[BFunctionsFromPF],Options[RemoveRestA0],Options[RemoveSubLeading]]];
 PFCanonicalize[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,Atstx0,T0dec,A0dec,T0Norm,fromSqrts,nonPolInfo,Adec,dervRls,singsAll,ii1,ii2,LOListAll,Adec0,ARem,TRem,TRest,Tcan,verb,canGs,TepScale,rem,clearQ,Acan},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCanonicalize];
 clearQ=OptionValue["ClearPFSeriesStorage"];
