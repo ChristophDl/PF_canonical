@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitiveOld","FindPrimitive","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeGOld","DefinePoleFreeG","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII","PFIntegrateOutDerivativesG","PFSolveCoeffDEsAnalytically","PFFindFunctionsAndDerivatives","MergeNonPolSingularities","MonitorDump","ProgressBar","PFRescalePoles"};
+functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitiveOld","FindPrimitive","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeGOld","DefinePoleFreeG","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII","PFIntegrateOutDerivativesG","PFSolveCoeffDEsAnalytically","PFFindFunctionsAndDerivatives","MergeNonPolSingularities","MonitorDump","ProgressBar","PFRescalePoles","PFCanonicalizeDiagonalBlocks"};
 
 
 (* ::Input::Initialization:: *)
@@ -334,6 +334,11 @@ MergeNonPolSingularities[singsAll,nonPolInfo,x] combines the information about t
 (* ::Input::Initialization:: *)
 PFRescalePoles::usage="\
 PFRescalePoles[AMatrix,eps] tries to remove poles in eps by rescaling the integrals."
+
+
+(* ::Input::Initialization:: *)
+PFCanonicalizeDiagonalBlocks::usage="\
+PFCanonicalizeDiagonalBlocks[AMatrix,x,eps] attempts to transform the diagonal blocks of the differential-equations matrix \"AMatrix\" to canonical form."
 
 
 (* ::Input::Initialization:: *)
@@ -5683,7 +5688,7 @@ LOListAll
 
 (* ::Input::Initialization:: *)
 Options[RemoveSubLeading]:=DeleteDuplicates[DeleteCases[Join[{"Verbose"->1,"MaxEpsOrder"->20},Options[FindPrimitive]],("ReturnRemainder"->_)]];
-RemoveSubLeading[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,ACs,TCs,Ac,nn,An,cs,termCheck,termCheck2,eqcs,eqlcs,csol,TCan,Anp1,maxEpsOrder,TCsCheck,ii1,ii2,kernels,dervRls,ansatzFunctions,fromSqrts,sqrtDervRl,Ancs,Anpcs,TCscs,TCsCheckcs,extraVars,A0tst,monitorF},
+RemoveSubLeading[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,ACs,TCs,Ac,nn,An,cs,termCheck,termCheck2,eqcs,eqlcs,csol,TCan,maxEpsOrder,TCsCheck,ii1,ii2,kernels,dervRls,ansatzFunctions,fromSqrts,sqrtDervRl,Ancs,Anpcs,TCscs,TCsCheckcs,extraVars,A0tst,monitorF,ACan},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[RemoveSubLeading];
 verb=OptionValue["Verbose"];
 maxEpsOrder=OptionValue["MaxEpsOrder"];
@@ -5767,7 +5772,7 @@ If[fromSqrts=!={},
 Do[Anpcs=ReduceSquareRoot[Anpcs,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Options[ReduceSquareRoot]]],{ii1,Length[fromSqrts]}];
 ];
 Anpcs=Anpcs//Factor;
-Anp1=Append[cs,1] . Anpcs;
+(*Anp1=Append[cs,1] . Anpcs;*)
 
 (*termCheck2=Anp1//Flatten;*)
 termCheck2=Table[Anpcs[[All,ii1,ii2]](PolynomialLCM@@Denominator[Anpcs[[All,ii1,ii2]]]),{ii1,nn},{ii2,nn}];
@@ -5805,7 +5810,8 @@ If[k===maxEpsOrder,Print["MaxEpsOrder reached"];termCheck=termCheck2={{}};];
 TCan=Sum[ep^k TCs[[k+1]],{k,0,Length[TCs]-1}]/.termCheck[[1]]/.termCheck2[[1]];
 TCan=TCan/.{c[_,_,_]->0};
 TCan=TCan//Factor;
-TCan
+ACan=Ac ep;
+{TCan,ACan}
 ];
 
 
@@ -5813,15 +5819,16 @@ TCan
 (*3.5 Combined functions*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.5.1 PFCanonicalize*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFCanonicalize]:=DeleteDuplicates[DeleteCases[Join[{},Options[PFdecoupleA0],Options[PFTransform],Options[PFSolveDFactors],Options[BFunctionsFromPF],Options[RemoveRestA0],Options[RemoveSubLeading]],("SquareRoots"->_)|("DerivativeRules"->_)|("Functions"->_)]];
-PFCanonicalize[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,Atstx0,T0dec,A0dec,T0Norm,fromSqrts,nonPolInfo,Adec,dervRls,singsAll,ii1,ii2,LOListAll,Adec0,ARem,TRem,TRest,Tcan,verb,canGs,TepScale,rem},
+Options[PFCanonicalize]:=DeleteDuplicates[DeleteCases[Join[{"ClearPFSeriesStorage"->True},Options[PFdecoupleA0],Options[PFTransform],Options[PFSolveDFactors],Options[BFunctionsFromPF],Options[RemoveRestA0],Options[RemoveSubLeading]],("SquareRoots"->_)|("DerivativeRules"->_)|("Functions"->_)]];
+PFCanonicalize[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,Atstx0,T0dec,A0dec,T0Norm,fromSqrts,nonPolInfo,Adec,dervRls,singsAll,ii1,ii2,LOListAll,Adec0,ARem,TRem,TRest,Tcan,verb,canGs,TepScale,rem,clearQ,Acan},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCanonicalize];
-Clear[PFSeriesStorage];
+clearQ=OptionValue["ClearPFSeriesStorage"];
+If[clearQ,Clear[PFSeriesStorage]];
 verb=OptionValue["Verbose"];
 Atstx=Ain;
 TepScale=PFRescalePoles[Atstx,ep,Sequence@@FilterRules[opt,Options[PFRescalePoles]]];
@@ -5839,9 +5846,8 @@ dervRls=Join@@nonPolInfo[[All,1]];
 Adec=PFTransform[Atstx,T0Norm,x,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[PFTransform]]];
 (*singsAll=PFdenominators[PFdenominators[Adec,x,ep]^-1];*)
 singsAll=PFdenominators[Adec,x,ep|psi[_][_][__]|Y[_][_][__]];
-singsAll=Append[singsAll,\[Infinity]];
+If[Union[Flatten[Adec]]=!={0},singsAll=Append[singsAll,\[Infinity]]];
 (*singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;*)
-
 (*merge singular points*)
 LOListAll=MergeNonPolSingularities[singsAll,nonPolInfo,x,Sequence@@FilterRules[opt,Options[MergeNonPolSingularities]]];
 
@@ -5882,9 +5888,11 @@ Print["Eps-factorized, but ",rem," remain"];
 MessagePrint[verb>0,"Done at ",1];
 ];
 TRest=IdentityMatrix[Length[ARem]];
+Acan=ARem;
 ,
 TRest=RemoveSubLeading[ARem,x,ep,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[RemoveSubLeading]]];
-If[TRest===$Failed,Return[{T0Norm  . TRem //Together,fromSqrts,dervRls,BFunctions,canGs,{singsAll,LOListAll}}]];
+If[TRest===$Failed,Return[{T0Norm  . TRem //Together,fromSqrts,dervRls,canGs,{singsAll,LOListAll}}]];
+{TRest,Acan}=TRest;
 ];
 
 Tcan=TepScale . T0Norm . TRem . TRest//Together;
@@ -5892,7 +5900,36 @@ Do[Tcan=SquareRootToNumerator[Tcan,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Op
 
 (*{Adec0,ARem,TRest,BFunctions,functions,dervRls,fromSqrts,{singsAll,LOListAll}}*)
 
-{Tcan,fromSqrts,dervRls,{singsAll,LOListAll}}
+{Tcan,Acan,fromSqrts,dervRls,{singsAll,LOListAll}}
+];
+
+
+(* ::Subsection::Closed:: *)
+(*3.5.2 PFCanonicalizeDiagonalBlocks*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFCanonicalizeDiagonalBlocks]:=DeleteDuplicates[Join[{},Options[PFCanonicalize]]];
+PFCanonicalizeDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,clearQ,verb,indices,Tdiag,ii1,Atemp,Ttemp},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCanonicalizeDiagonalBlocks];
+clearQ=OptionValue["ClearPFSeriesStorage"];
+If[clearQ,Clear[PFSeriesStorage]];
+verb=OptionValue["Verbose"];
+If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
+
+Atstx=Ain;
+indices=BlockIndices[Atstx];
+Tdiag=ConstantArray[$Failed,Length[indices]];
+
+Catch[monitorF[Do[
+Atemp=Atstx[[indices[[ii1]],indices[[ii1]]]];
+Ttemp=PFCanonicalize[Atemp,x,ep,"Verbose"->(verb-1),"ClearPFSeriesStorage"->False,Sequence@@FilterRules[opt,Options[PFCanonicalize]]];
+If[Length[Ttemp]=!=5,Throw[Return[Tdiag]]];
+(*{Ttemp,Acan,fromSqrts,dervRls,{singsAll,LOListAll}}=Ttemp;*)
+Tdiag[[ii1]]=Ttemp;
+,{ii1,Length[indices]}],ProgressBar[ii1,Length[indices]]]];
+
+Tdiag
 ];
 
 
