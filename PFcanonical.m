@@ -2820,12 +2820,12 @@ Return[T0dec];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.2.3 PFSolveDFactors*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFSolveDFactors]:=DeleteDuplicates[Join[{"IterateBlocks"->True,"NormalizePsis"->True},Options[PFFindLO],Options[PFSemiSimple]]];
+Options[PFSolveDFactors]:=DeleteDuplicates[Join[{"IterateBlocks"->True,"NormalizePsis"->True,"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}}},Options[PFFindLO],Options[PFSemiSimple]]];
 
 
 (* ::Input::Initialization:: *)
@@ -2845,10 +2845,13 @@ allpsisUnion=Join[allpsisUnion,temp[[3]]];
 
 
 (* ::Input::Initialization:: *)
-PFSolveDFactors[AIn_,x_Symbol,OptionsPattern[]]:=Module[{opt,A0,inds,out,nn,sqrts,fromSqrts,toSqrts,temp,bs,dervRl1,singsPF,LOList,Wss,GTsol1,ii1,allsqrts,allpsis,allsqrtsUnion,allWs,allpsisUnion,diffPower,bsNorm,triv,maxDerv,allpsiUnionPos,
-pos2,fromY1,dervPwr,toY1,y1dervRl,a,psiNormQ,checkNew,scaleFactor,TScale,A0new,T0decScale},
+PFSolveDFactors[AIn_,x_Symbol,OptionsPattern[]]:=Module[{opt,A0,inds,out,nn,sqrts,fromSqrts,toSqrts,temp,bs,dervRl1,singsPF,LOList,Wss,GTsol1,ii1,allsqrts,allpsis,allsqrtsUnion,allWs,allpsisUnion,diffPower,bsNorm,maxDerv,
+pos2,fromY1,dervPwr,toY1,y1dervRl,a,psiNormQ,checkNew,scaleFactor,TScale,A0new,T0decScale,dervRls,singsAll,LOListAll,psiNumbers,nonTrivPos,allOldPsiNumbers,psiNumbersNew,newPos},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSolveDFactors];
 psiNormQ=OptionValue["NormalizePsis"];
+dervRls=OptionValue["DerivativeRules"];
+{singsAll,LOListAll}=OptionValue["LOInfo"];
+fromSqrts=OptionValue["SquareRoots"];
 A0=AIn;
 inds=A0//BlockIndices;
 (*If[Length[inds]>1,*)
@@ -2860,29 +2863,45 @@ allWs=Append[allWs,temp[[1]]];
 allsqrts=Append[allsqrts,temp[[2]]];
 allpsis=Append[allpsis,temp[[3]]];
 ,{ii1,Length[inds]}]];
-Print[allWs];
-Print[allsqrts];
-Print[allpsis];
 allsqrtsUnion=allsqrts[[All,All,2]]//Flatten//Union;
-allsqrtsUnion=Thread[Array[sqrt[#][x]&,Length[allsqrtsUnion]]->allsqrtsUnion];
-allpsisUnion=Transpose[{Range[Length[allpsis]],allpsis}];
-triv=Cases[allpsisUnion,{_Integer,{}}];
-allpsisUnion=Join[SortBy[Complement[allpsisUnion,triv],LeafCount],triv];
-allpsisUnion=GatherBy[allpsisUnion,#[[2]]&];
-allpsiUnionPos=allpsisUnion[[All,1,1]];
-allpsisUnion=allpsisUnion[[All,All,1]];
-allpsisUnion=Position[allpsisUnion,#][[1,1]]&/@Range[Length[inds]];
+allsqrtsUnion=Complement[allsqrtsUnion,fromSqrts[[All,2]]];
+allsqrtsUnion=Thread[
+Complement[Array[sqrt[#][x]&,Length[allsqrtsUnion]+Length[fromSqrts]],fromSqrts[[All,1]]][[1;;Length[allsqrtsUnion]]]->allsqrtsUnion];
+allsqrtsUnion=Join[fromSqrts,allsqrtsUnion];
+
+nonTrivPos=Position[(#=!={})&/@allpsis,True][[All,1]];
+allpsis=allpsis[[nonTrivPos]];
+
+psiNumbers=Table[temp=Select[dervRls,MemberQ[Flatten[allpsis[[ii1]]],(#/.{psi[_][a_]->psi[a]})]&];
+If[temp=!={},temp=temp[[1,1,0,1,0,1]]];
+temp
+,{ii1,Length[allpsis]}];
+newPos=Position[(#==={})&/@psiNumbers,True][[All,1]];
+
+allpsisUnion=allpsis[[newPos]]//Union;
+allOldPsiNumbers=Select[dervRls[[All,1]],MatchQ[#,\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
+TagBox[
+RowBox[{"(", "_", ")"}],
+Derivative],
+MultilineFunction->None]\)[x]]&][[All,0,1,0,1]];
+psiNumbersNew=Range[If[allOldPsiNumbers==={},0,Max[allOldPsiNumbers]]+Length[allpsisUnion]];
+psiNumbersNew=Complement[psiNumbersNew,allOldPsiNumbers][[1;;Length[allpsisUnion]]];
+psiNumbers[[newPos]]=Replace[allpsis[[newPos]],Thread[allpsisUnion->psiNumbersNew],1];
+
+temp=psiNumbers;
+psiNumbers=ConstantArray[0,Length[inds]];
+psiNumbers[[nonTrivPos]]=temp;
+
+Do[allpsisUnion[[ii1]]=allpsisUnion[[ii1]]/.{psi->psi[psiNumbersNew[[ii1]]],Y->Y[psiNumbersNew[[ii1]]]}
+,{ii1,Length[psiNumbersNew]}];
+
 out=IdentityMatrix[Length[A0]];
 Do[out[[inds[[ii1]],inds[[ii1]]]]=allWs[[ii1]]/.
 Thread[allsqrts[[ii1,All,1]]->(allsqrts[[ii1,All,2]]/.(Reverse/@allsqrtsUnion))]/.
-{psi->psi[allpsisUnion[[ii1]]],Y->Y[allpsisUnion[[ii1]]]};
-allpsis[[ii1]]=allpsis[[ii1]]/.{psi->psi[allpsisUnion[[ii1]]],Y->Y[allpsisUnion[[ii1]]]};
+{psi->psi[psiNumbers[[ii1]]],Y->Y[psiNumbers[[ii1]]]};
 ,{ii1,Length[inds]}];
 (*allpsisUnion=Flatten[allpsis[[Union[allpsisUnion]]],1];*)
-allpsisUnion=Flatten[allpsis[[allpsiUnionPos]],1];
-Print[out];
-Print[allsqrtsUnion];
-Print[allpsisUnion];
+allpsisUnion=Flatten[allpsisUnion,1];
 Return[{out,allsqrtsUnion,allpsisUnion}];
 ];
 
@@ -2976,7 +2995,7 @@ dervRl1[[All,2]]=dervRl1[[All,2]]//.dervRl1//Factor;
 Wss=Wss/.toY1//Factor;
 ];
 
-out={Wss,{},{{dervRl1,singsPF,psi[1][x]->LOList}}};
+out={Wss,{},{{dervRl1,singsPF,{psi[1][x]->LOList}}}};
 (*out=out/.{a_^b_Rational:>(temp=PFFactorList[a];
 temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@Select[temp,MemberQ[#,x,Infinity]&])};*)
 out=out/.{a_^b_Rational:>(temp=PFFactorList[a];
@@ -5653,13 +5672,16 @@ functions
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.20 MergeNonPolSingularities*)
 
 
 (* ::Input::Initialization:: *)
 Options[MergeNonPolSingularities]:=DeleteDuplicates[Join[{},Options[PFFindFunctionsAndDerivatives]]];
-MergeNonPolSingularities[singsAll_,nonPolInfo_,x_,OptionsPattern[]]:=Module[{opt,dervRls,LOListAll,temp,tempP,functions,psis,Ys,LOListYs},
+
+
+(* ::Input::Initialization:: *)
+MergeNonPolSingularities[singsAll_,nonPolInfo_,x_,OptionsPattern[]]:=Module[{opt,dervRls,LOListAll,temp,tempP,functions,psis,Ys,LOListYs,ii1,ii2},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[MergeNonPolSingularities];
 (*merge singular points*)
 dervRls=Join@@nonPolInfo[[All,1]];
@@ -5667,18 +5689,23 @@ LOListAll=Table[
 tempP=Position[singsAll,#,1][[1,1]]&/@nonPolInfo[[ii1,2]];
 temp=ConstantArray[0,Length[singsAll]];
 (*temp[[tempP]]=nonPolInfo[[ii1,3]];*)
-temp[[tempP]]=nonPolInfo[[ii1,3,2]];
-temp=nonPolInfo[[ii1,3,1]]->temp;
+temp[[tempP]]=nonPolInfo[[ii1,3,ii2,2]];
+temp=nonPolInfo[[ii1,3,ii2,1]]->temp;
 temp
-,{ii1,Length[nonPolInfo]}];
+,{ii1,Length[nonPolInfo]},{ii2,Length[nonPolInfo[[ii1,3]]]}];
+LOListAll=LOListAll//Flatten;
 
 functions=PFFindFunctionsAndDerivatives[dervRls,x,Sequence@@FilterRules[opt,Options[PFFindFunctionsAndDerivatives]]];
+functions=Complement[functions,LOListAll[[All,1]]];
 psis=Cases[functions,psi[_][_][__]];
 Ys=Cases[functions,Y[_][_][__]];
 
-LOListYs=Ys/.Y->psi/.LOListAll;
-LOListYs=LOListYs[[All,All,-1]]+LOListYs[[All,All,-2]]-1;
-LOListYs[[All,-1]]=LOListYs[[All,-1]]+2;
+LOListYs=Ys/.LOListAll/.Y->psi/.LOListAll;
+(*LOListYs=LOListYs[[All,All,-1]]+LOListYs[[All,All,-2]]-1;
+LOListYs[[All,-1]]=LOListYs[[All,-1]]+2;*)
+If[AnyTrue[LOListYs[[All,-1]],(Head[#]=!=List)&],Print["Y-List error"]];
+LOListYs[[All,1;;-2]]=Map[If[Head[#]===List,#[[-1]]+#[[-2]]-1,#]&,LOListYs[[All,1;;-2]],{2}];
+LOListYs[[All,-1]]=Map[If[Head[#]===List,#[[-1]]+#[[-2]]+1,#]&,LOListYs[[All,-1]],{1}];
 LOListYs=Thread[Ys->LOListYs];
 LOListAll=Union[LOListAll,LOListYs];
 
@@ -5835,11 +5862,13 @@ ACan=Ac ep;
 
 (* ::Input::Initialization:: *)
 Options[PFCanonicalize]:=DeleteDuplicates[Join[{"ClearPFSeriesStorage"->True},Options[PFdecoupleA0],Options[PFTransform],Options[PFSolveDFactors],Options[BFunctionsFromPF],Options[RemoveRestA0],Options[RemoveSubLeading]]];
-PFCanonicalize[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,Atstx0,T0dec,A0dec,T0Norm,fromSqrts,nonPolInfo,Adec,dervRls,singsAll,ii1,ii2,LOListAll,Adec0,ARem,TRem,TRest,Tcan,verb,canGs,TepScale,rem,clearQ,Acan},
+PFCanonicalize[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,Atstx0,T0dec,A0dec,T0Norm,fromSqrts,nonPolInfo,Adec,dervRls,singsAll,ii1,ii2,LOListAll,Adec0,ARem,TRem,TRest,Tcan,verb,canGs,TepScale,rem,clearQ,Acan,dervRlsOld,singsOld,LOListOld},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCanonicalize];
 clearQ=OptionValue["ClearPFSeriesStorage"];
 If[clearQ,Clear[PFSeriesStorage]];
 verb=OptionValue["Verbose"];
+dervRlsOld=OptionValue["DerivativeRules"];
+{singsOld,LOListOld}=OptionValue["LOInfo"];
 Atstx=Ain;
 TepScale=PFRescalePoles[Atstx,ep,Sequence@@FilterRules[opt,Options[PFRescalePoles]]];
 Atstx=Inverse[TepScale] . Atstx . TepScale;
@@ -5848,19 +5877,21 @@ Atstx0=Atstx/.ep->0//Factor;
 T0dec=PFdecoupleA0[Atstx0,x,Sequence@@FilterRules[opt,Options[PFdecoupleA0]]];
 A0dec=PFTransform[Atstx0,T0dec,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
 T0Norm=PFSolveDFactors[A0dec,x,Sequence@@FilterRules[opt,Options[PFSolveDFactors]]];
-
 If[T0Norm===$Failed,Return[T0dec]];
 {T0Norm,fromSqrts,nonPolInfo}=T0Norm;
 T0Norm=T0dec . T0Norm//Together;
-dervRls=Join@@nonPolInfo[[All,1]];
+dervRls=Flatten[{dervRlsOld,nonPolInfo[[All,1]]}];
 Adec=PFTransform[Atstx,T0Norm,x,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[PFTransform]]];
 (*singsAll=PFdenominators[PFdenominators[Adec,x,ep]^-1];*)
 singsAll=PFdenominators[Adec,x,ep|psi[_][_][__]|Y[_][_][__]];
-If[Union[Flatten[Adec]]=!={0},singsAll=Append[singsAll,\[Infinity]]];
+If[Union[Flatten[Adec]]=!={0},
+singsAll=Union[singsOld,singsAll];
+singsAll=DeleteCases[singsAll,\[Infinity]];
+singsAll=Append[singsAll,\[Infinity]]];
+nonPolInfo=Append[nonPolInfo,{dervRlsOld,singsOld,LOListOld}];
 (*singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;*)
 (*merge singular points*)
 LOListAll=MergeNonPolSingularities[singsAll,nonPolInfo,x,Sequence@@FilterRules[opt,Options[MergeNonPolSingularities]]];
-
 TimePrint[verb>0];
 (*Return[{T0Norm,fromSqrts,dervRls,BFunctions,{singsAll,LOListAll},functions}];*)
 MessagePrint[verb>0,"Removing leading orders"];
@@ -5910,7 +5941,7 @@ Do[Tcan=SquareRootToNumerator[Tcan,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Op
 
 (*{Adec0,ARem,TRest,BFunctions,functions,dervRls,fromSqrts,{singsAll,LOListAll}}*)
 
-{Tcan,Acan,fromSqrts,dervRls,{singsAll,LOListAll}}
+{Tcan,Acan,fromSqrts,dervRls,{singsAll,LOListAll},canGs}
 ];
 
 
