@@ -936,7 +936,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.8 FindPrimitive (only BFunctions based on PFSeriesLO)*)
 
 
@@ -992,7 +992,7 @@ canGs=OptionValue["CanonicalGs"];
 (*Remove G's that cannot appear because their derivative has G's that don't appear*)
 ansatzEK=PFRestrictFunctionsAndDerivatives[inFac,dervRls,x,Sequence@@FilterRules[opt,Options[PFRestrictFunctionsAndDerivatives]]];
 dervRls=Select[dervRls,MemberQ[ansatzEK,Integrate[#[[1]],x]]&];
-
+Print[ansatzEK,"\n",dervRls];
 extraVars=Union[extraVars,Complement[Variables[{inFac,BFunctions}],{x},ansatzEK,fromSqrts[[All,1]]]];
 extraas=OptionValue["ExtraUnknowns"];
 extraasQ=(extraas=!=False);
@@ -3016,7 +3016,7 @@ Return[out];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.2.4 PFFuchsify0*)
 
 
@@ -3048,8 +3048,9 @@ ind1=inds0[[ii1]];
 
 Do[
 ind2=inds0[[ii2]];
-Ttemp=IdentityMatrix[nn];
+Ttemp=IdentityMatrix[nn];Print[3];
 tempI=FindPrimitive[Atemp[[ind1,ind2]],x,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"Verbose"->-1,"CanonicalGs"->canGs,Sequence@@DeleteCases[FilterRules[opt,Options[FindPrimitive]],("Functions"->_)|("DerivativeRules"->_)|("Verbose"->_)|("LOInfo"->_)]];
+Global`tstout={Atemp[[ind1,ind2]],dervRls,canGs,{singsAll,LOListAll},fromSqrts};Print[4];
 If[tempI===$Failed,
 MessagePrint[True,"      Defining G["<>ToString[Gcounter]<>"] from element ",{ind1,ind2}];
 (*Global`tstout=Atemp[[ind1,ind2]];*)
