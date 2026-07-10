@@ -992,8 +992,8 @@ canGs=OptionValue["CanonicalGs"];
 (*Remove G's that cannot appear because their derivative has G's that don't appear*)
 ansatzEK=PFRestrictFunctionsAndDerivatives[inFac,dervRls,x,Sequence@@FilterRules[opt,Options[PFRestrictFunctionsAndDerivatives]]];
 dervRls=Select[dervRls,MemberQ[ansatzEK,Integrate[#[[1]],x]]&];
-Print[ansatzEK,"\n",dervRls];
-extraVars=Union[extraVars,Complement[Variables[{inFac,BFunctions}],{x},ansatzEK,fromSqrts[[All,1]]]];
+
+extraVars=Union[extraVars,Complement[Variables[{inFac}],{x},ansatzEK,fromSqrts[[All,1]]]];
 extraas=OptionValue["ExtraUnknowns"];
 extraasQ=(extraas=!=False);
 If[!extraasQ,extraas={}];
@@ -1066,16 +1066,10 @@ ansatzF=Select[ansatzF,Exponent[#/.scaleRlY,t]===expY&];*)
 If[ansatzEK==={},
 ansatzF={1};
 ,
-as=Array[a,Length[ansatzEK]];
-asn={(Exponent[ansatzEK/.scaleRlPsi,t] . as)==expPsi,(Exponent[ansatzEK/.scaleRlY,t] . as)==expY};
-asn=as/.Quiet[Solve[asn,as][[1]],{Solve::svars}];
-asn2=Union[Cases[{asn},a[_],Infinity]];
-asn3=Complement[as,asn2];
-iter=Sequence@@Table[{ii1,0,4},{ii1,asn2}];
-ansatzF=Table[asn,Evaluate[iter]];
-ansatzF=Flatten[ansatzF,Length[Dimensions[ansatzF]]-2];
-Do[ansatzF=Select[ansatzF,(0<=#[[ii1]]<=4)&],{ii1,asn3[[All,1]]}];
-ansatzF=Times@@(ansatzEK^#)&/@ansatzF;
+ansatzF=PFFunctionAnsatz[ansatzEK,{expPsi,expY},ConstantArray[0,Length[ansatzEK]],ConstantArray[0,Length[singsAll]],x,"ListOutput"->True,
+Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
+ansatzF=ansatzF[[All,1]];
+ansatzF=ansatzF/(ansatzF/.Thread[ansatzEK->1]);
 ];
 (*MessagePrint[True,Length[ansatzF]];*)
 
@@ -3016,7 +3010,7 @@ Return[out];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.2.4 PFFuchsify0*)
 
 
@@ -3048,9 +3042,8 @@ ind1=inds0[[ii1]];
 
 Do[
 ind2=inds0[[ii2]];
-Ttemp=IdentityMatrix[nn];Print[3];
+Ttemp=IdentityMatrix[nn];
 tempI=FindPrimitive[Atemp[[ind1,ind2]],x,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"Verbose"->-1,"CanonicalGs"->canGs,Sequence@@DeleteCases[FilterRules[opt,Options[FindPrimitive]],("Functions"->_)|("DerivativeRules"->_)|("Verbose"->_)|("LOInfo"->_)]];
-Global`tstout={Atemp[[ind1,ind2]],dervRls,canGs,{singsAll,LOListAll},fromSqrts};Print[4];
 If[tempI===$Failed,
 MessagePrint[True,"      Defining G["<>ToString[Gcounter]<>"] from element ",{ind1,ind2}];
 (*Global`tstout=Atemp[[ind1,ind2]];*)
@@ -5668,6 +5661,8 @@ dervRls=dervRlsIn;
 Gs=Union[Cases[{expr},G[_][__],Infinity]];
 Gs=FixedPoint[Union[#,Union[Cases[{D[#,x]//.dervRls},G[_][__],Infinity]]]&,Gs];
 dervRls=Select[dervRls,SubsetQ[Join[Gs,{Integrate[#[[1]],x]}],Union[Cases[{#[[2]]},G[_][__],Infinity]]]&];
+Gs=Cases[dervRls[[All,1]],G[_]'[__]];
+Gs=Integrate[Gs,x];
 
 functions=Union[Cases[{expr,Gs/.dervRls},psi[_][_][__]|\!\(\*
 TagBox[
@@ -5706,7 +5701,7 @@ rem=Complement[D[rem,x],dervRls[[All,1]]];
 functions=Join[functions,rem];
 ];
 
-functions=Join[functions,Gs];
+functions=Union[functions,Gs];
 
 functions
 ];
