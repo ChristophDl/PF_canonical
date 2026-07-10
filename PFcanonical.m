@@ -991,7 +991,7 @@ canGs=OptionValue["CanonicalGs"];
 
 (*Remove G's that cannot appear because their derivative has G's that don't appear*)
 ansatzEK=PFRestrictFunctionsAndDerivatives[inFac,dervRls,x,Sequence@@FilterRules[opt,Options[PFRestrictFunctionsAndDerivatives]]];
-dervRls=Select[dervRls,MemberQ[ansatzEK,Integrate[#[[1]],x]&]];
+dervRls=Select[dervRls,MemberQ[ansatzEK,Integrate[#[[1]],x]]&];
 
 extraVars=Union[extraVars,Complement[Variables[{inFac,BFunctions}],{x},ansatzEK,fromSqrts[[All,1]]]];
 extraas=OptionValue["ExtraUnknowns"];
@@ -3733,7 +3733,7 @@ sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]from
 singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;
 
 functions=PFRestrictFunctionsAndDerivatives[newGDerv,dervRls,x,Sequence@@FilterRules[opt,Options[PFRestrictFunctionsAndDerivatives]]];
-dervRls=Select[dervRls,MemberQ[functions,Integrate[#[[1]],x]&]];
+dervRls=Select[dervRls,MemberQ[functions,Integrate[#[[1]],x]]&];
 
 psis=Cases[functions,psi[_][_][__]];
 Ys=Cases[functions,Y[_][_][__]];
@@ -5528,7 +5528,7 @@ Ys=Cases[functionsAndDervs,Y[_][_][__]];
 Gs=Cases[functionsAndDervs,G[_][__]];
 functions=Join[psis,Ys,Gs];
 
-dervRls=Select[dervRls,MemberQ[functionsAndDervs,Integrate[#[[1]],x]&]];
+dervRls=Select[dervRls,MemberQ[functionsAndDervs,Integrate[#[[1]],x]]&];
 
 functionsDervs=Complement[functionsAndDervs,functions];
 
