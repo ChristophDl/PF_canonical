@@ -2908,10 +2908,11 @@ Return[{out,allsqrtsUnion,allpsisUnion}];
 nn=Length[A0];
 If[nn==1,
 out=Integrate[A0,x]//Exp//FullSimplify;
-(*out=out/.{a_^b_Rational:>(temp=PFFactorList[a];
-temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@Select[temp,MemberQ[#,x,Infinity]&])};*)
 out=out/.{a_^b_Rational:>(temp=PFFactorList[a];
-temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@temp)};
+temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@Select[temp,MemberQ[#,x,Infinity]&])};
+(*Need to get rid of overall constants like I. This works because the sqrts are just solutions to a DE, so they don't care about overall factors*);
+(*out=out/.{a_^b_Rational:>(temp=PFFactorList[a];
+temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@temp)};*)
 
 sqrts=Union[Cases[out,_^_Rational,Infinity]][[All,1]];
 sqrts=Select[Flatten[PFFactorList/@sqrts],MemberQ[{#},x,Infinity]&]//Union;
@@ -2996,10 +2997,10 @@ Wss=Wss/.toY1//Factor;
 ];
 
 out={Wss,{},{{dervRl1,singsPF,{psi[1][x]->LOList}}}};
-(*out=out/.{a_^b_Rational:>(temp=PFFactorList[a];
-temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@Select[temp,MemberQ[#,x,Infinity]&])};*)
 out=out/.{a_^b_Rational:>(temp=PFFactorList[a];
-temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@temp)};
+temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@Select[temp,MemberQ[#,x,Infinity]&])};
+(*out=out/.{a_^b_Rational:>(temp=PFFactorList[a];
+temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@temp)};*)
 
 sqrts=Union[Cases[out,_^_Rational,Infinity]][[All,1]];
 sqrts=Select[Flatten[PFFactorList/@sqrts],MemberQ[{#},x,Infinity]&]//Union;
@@ -5672,7 +5673,7 @@ functions
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.20 MergeNonPolSingularities*)
 
 
