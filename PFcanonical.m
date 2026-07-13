@@ -936,7 +936,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitive (only BFunctions based on PFSeriesLO)*)
 
 
@@ -1120,7 +1120,6 @@ as=Join[asm1//Reverse,as,extraas//Reverse];
 eqs={ansatzDerv,-ansatz denDerv,-denExtra den^2 inFac,-KAnsatz};
 (*Global`tstout=eqs;*)
 eqs=eqs//Total;
-
 sola=PFSampleSolve[eqs,as,Join[ansatzEK,fromSqrts[[All,1]],{x}],"Samples"->sampleOrder,"Verbose"->2,"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("Samples"->_)|("Verbose"->_)("ExtraVariables"->_)]];
 If[sola===$Failed,MessagePrint[True,"Solver failed: ",ToString[inFac,InputForm]];
 Return[$Failed]];
@@ -5652,21 +5651,20 @@ LOListAll
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.21 PFRestrictFunctionsAndDerivatives*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFRestrictFunctionsAndDerivatives]:=DeleteDuplicates[Join[{}]];
-PFRestrictFunctionsAndDerivatives[expr_,dervRlsIn_,x_,OptionsPattern[]]:=Module[{opt,functions,rem,Gs,psis,Ys,dervRls},
+PFRestrictFunctionsAndDerivatives[expr_,dervRls_,x_,OptionsPattern[]]:=Module[{opt,functions,rem,Gs,psis,Ys,allGs,GsNew},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFRestrictFunctionsAndDerivatives];
-dervRls=dervRlsIn;
+allGs=Cases[dervRls[[All,1]],G[_]'[__]];
+allGs=Integrate[Gs,x];
 
 Gs=Union[Cases[{expr},G[_][__],Infinity]];
+Label["again"];
 Gs=FixedPoint[Union[#,Union[Cases[{D[#,x]//.dervRls},G[_][__],Infinity]]]&,Gs];
-dervRls=Select[dervRls,SubsetQ[Join[Gs,{Integrate[#[[1]],x]}],Union[Cases[{#[[2]]},G[_][__],Infinity]]]&];
-Gs=Cases[dervRls[[All,1]],G[_]'[__]];
-Gs=Integrate[Gs,x];
 
 functions=Union[Cases[{expr,Gs/.dervRls},psi[_][_][__]|\!\(\*
 TagBox[
@@ -5704,6 +5702,32 @@ While[rem=!={},
 rem=Complement[D[rem,x],dervRls[[All,1]]];
 functions=Join[functions,rem];
 ];
+
+GsNew=Select[allGs,SubsetQ[Join[Gs,{Integrate[#[[1]],x]},functions],Union[Cases[{D[#,x]/.dervRls},psi[_][_][__]|\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)|\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"Y", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)|Y[_][_][__]|G[_][__],Infinity]]]&];
+GsNew=GsNew//Union;
+If[GsNew=!=Gs,Gs=GsNew;Goto["again"]];
 
 functions=Union[functions,Gs];
 
