@@ -936,7 +936,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.8 FindPrimitive (only BFunctions based on PFSeriesLO)*)
 
 
@@ -5651,7 +5651,7 @@ LOListAll
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.21 PFRestrictFunctionsAndDerivatives*)
 
 
@@ -5660,7 +5660,7 @@ Options[PFRestrictFunctionsAndDerivatives]:=DeleteDuplicates[Join[{}]];
 PFRestrictFunctionsAndDerivatives[expr_,dervRls_,x_,OptionsPattern[]]:=Module[{opt,functions,rem,Gs,psis,Ys,allGs,GsNew},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFRestrictFunctionsAndDerivatives];
 allGs=Cases[dervRls[[All,1]],G[_]'[__]];
-allGs=Integrate[Gs,x];
+allGs=Integrate[allGs,x];
 
 Gs=Union[Cases[{expr},G[_][__],Infinity]];
 Label["again"];
