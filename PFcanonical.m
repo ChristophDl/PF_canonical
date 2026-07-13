@@ -936,7 +936,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitive (only BFunctions based on PFSeriesLO)*)
 
 
@@ -5651,7 +5651,7 @@ LOListAll
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.21 PFRestrictFunctionsAndDerivatives*)
 
 
@@ -5703,7 +5703,7 @@ rem=Complement[D[rem,x],dervRls[[All,1]]];
 functions=Join[functions,rem];
 ];
 
-GsNew=Select[allGs,SubsetQ[Join[Gs,{Integrate[#[[1]],x]},functions],Union[Cases[{D[#,x]/.dervRls},psi[_][_][__]|\!\(\*
+GsNew=Select[allGs,SubsetQ[Join[Gs,{#},functions],Union[Cases[{D[#,x]/.dervRls},psi[_][_][__]|\!\(\*
 TagBox[
 StyleBox[
 RowBox[{
