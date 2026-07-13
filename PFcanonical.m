@@ -5413,7 +5413,7 @@ maxPowers[[sqrtpos]]=1;
 as=functionPowers=Array[a,Length[functions]];
 ellipticFunctionScalings=ellipticFunctionScalings . functionPowers-ellipticScalings;
 ellipticFunctionScalings=Quiet[Solve[ellipticFunctionScalings==0,functionPowers],{Solve::svars}];
-If[ellipticFunctionScalings==={},Print["no valid ansatz"];Return[If[listQ,{},0]]];
+If[ellipticFunctionScalings==={},MessagePrint[verb>=1,"no valid ansatz 1"];Return[If[listQ,{},0]]];
 ellipticFunctionScalings=ellipticFunctionScalings[[1]];
 
 functionPowers=functionPowers/.ellipticFunctionScalings;
@@ -5421,13 +5421,17 @@ as=Complement[as,ellipticFunctionScalings[[All,1]]];
 aPowers=minPowers<=functionPowers<=maxPowers;
 aPowers=Thread[aPowers];
 If[as==={},
-If[(Union[aPowers]=!={True})&&(aPowers=!={}),MessagePrint[verb>=1,"no valid ansatz"];
+If[(Union[aPowers]=!={True})&&(aPowers=!={}),MessagePrint[verb>=1,"no valid ansatz 2"];
 Return[If[listQ,{},0]]];
 functionPowers={functionPowers};
 ,
 (*aPowers=Table[Reduce[aPowers,{as[[ii1]]},DeleteCases[as,as[[ii1]]]],{ii1,Length[as]}];*)
 aPowers=RegionBounds[ImplicitRegion[aPowers,Evaluate[as]]];
 aPowers=Ceiling[aPowers];
+If[MemberQ[aPowers,{_,-\[Infinity]}|{\[Infinity],_}],
+MessagePrint[verb>=1,"no valid ansatz 3"];
+Return[If[listQ,{},0]];
+];
 
 iter={as,aPowers[[All,1]],aPowers[[All,2]]}//Transpose;
 aPowers=Table[functionPowers,Evaluate[Sequence@@iter]];
@@ -5440,7 +5444,7 @@ functionPowers=Select[aPowers,And@@Thread[minPowers<=#<=maxPowers]&];
 functionPowers=Position[(#===ellipticScalings)&/@ellipticFunctionScalings,True][[All,1]];
 functionPowers=aPowers[[functionPowers]];*)
 
-If[(functionPowers==={})&&(functions=!={}),MessagePrint[verb>=1,"no valid ansatz"];Return[If[listQ,{},0]]];
+If[(functionPowers==={})&&(functions=!={}),MessagePrint[verb>=1,"no valid ansatz 4"];Return[If[listQ,{},0]]];
 
 If[Max[Flatten[functionPowers]]>=Max[maxPowersIn],
 Print["Warning: boundary of ansatz set reached, full ansatz might be infinite"];
