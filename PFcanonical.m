@@ -484,7 +484,7 @@ solverlearn
 
 
 (* ::Input::Initialization:: *)
-Options[PFTransform]:=Join[{"DerivativeRules"->{},"SquareRoots"->{},"MaxDegree"->1000,"MaxPrimes"->150,"MaxSingularPoints"->Automatic,"NThreads"->Automatic}];
+Options[PFTransform]:=Join[{"DerivativeRules"->{},"SquareRoots"->{},"MaxDegree"->1000,"MaxPrimes"->150,"MaxSingularPoints"->Automatic,"NThreads"->Automatic,"TryOffDiagonal"->True}];
 
 
 (* ::Input::Initialization:: *)
@@ -499,7 +499,7 @@ out
 
 (* ::Input::Initialization:: *)
 PFTransform[amatrix_,Tmatrix_,xv_Symbol:None,OptionsPattern[]]:=Module[{graphvars,sz,Tgraph,Anode,TAnode,AddNode,outnode,opt,learn,
-pA,qA,der1,derNode,derNode1,derNode21,derNode22,derNode23,derNode2,atest,amatrixS,TmatrixS,der2,xdummy,dervRl,fromSqrts,sqrtDervRl,ii1},
+pA,qA,der1,derNode,derNode1,derNode21,derNode22,derNode23,derNode2,atest,amatrixS,TmatrixS,der2,xdummy,dervRl,fromSqrts,sqrtDervRl,ii1,tryODQ,tryOD2,TmatrixSInv,ii2,amatrixA,a,Adiff,Adiffnz,amatrixz,aout,Anew,tnode},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFTransform];
 (*testing input*)
 If[!SquareMatrixQ[amatrix],Message[PFc::badmatrix1];Return[$Failed]];
@@ -509,15 +509,36 @@ amatrixS=amatrix;
 TmatrixS=Tmatrix;
 dervRl=OptionValue["DerivativeRules"];
 fromSqrts=OptionValue["SquareRoots"];
+tryODQ=OptionValue["TryOffDiagonal"];
 (*graphvars=OptionValue["Variables"];*)
 (*sqrtRedRl=Table[With[{sq=fromSqrts[[ii1,1]],sq2=fromSqrts[[ii1,2,1]]},sq^a_:>sq^If[EvenQ[a],0,1] sq2^((a-If[EvenQ[a],0,1])/2)],{ii1,Length[fromSqrts]}];*)
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],xv]->(D[fromSqrts[[All,2,1]],xv]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])];
 dervRl=Join[dervRl,sqrtDervRl];
+tryOD2=Max[Length/@BlockIndices[TmatrixS]]<=1;
+tryODQ=tryODQ&&tryOD2;
+If[tryODQ,
+TimeConstrained[TmatrixSInv=Inverse[TmatrixS];
+amatrixA=Table[If[amatrixS[[ii1,ii2]]===0,
+0,a[ii1,ii2]],{ii1,Length[amatrixS]},{ii2,Length[amatrixS[[ii1]]]}];
+Anew=TmatrixSInv . (amatrixA . TmatrixS-D[TmatrixS,xv]);
+Adiff=Anew-amatrixA;
+,
+1,
+tryODQ=False];
+];
+If[tryODQ,
+Adiffnz=Position[Map[(#===0)&,Adiff,{2}],False];
+amatrixz=Anew[[Sequence@@#]]&/@Adiffnz;
+amatrixz=Cases[amatrixz,a[_,_],Infinity]//Union;
+amatrixz=Complement[Union[Cases[amatrixA,a[_,_],Infinity]],amatrixz];
+Do[amatrixS[[Sequence@@amatrixz[[ii1]]]]=0,{ii1,Length[amatrixz]}];
+];
+
 (*If[graphvars===Automatic,graphvars=Variables[{amatrixS,TmatrixS,dervRl[[All,2]]}]];*)
 graphvars=Variables[{amatrixS,TmatrixS,dervRl[[All,2]]}];
 (*graphvars=DeleteDuplicates[Join[DeleteCases[graphvars,Alternatives@@fromSqrts[[All,1]]],fromSqrts[[All,1]]]];*)
 If[graphvars==={},graphvars={xdummy}];
-sz=Length[amatrix];
+sz=Length[amatrixS];
 (*make graph for computing Tinv*)
 learn=PFmakePsiInvGraph[TmatrixS,Tgraph,Sequence@@Join[DeleteCases[FilterRules[opt,Options[PFmakePsiInvGraph]],"Variables"->_],{"Variables"->graphvars}]];
 If[learn===FFImpossible,Message[PFc::singmatrix];Return[$Failed]];
@@ -548,15 +569,30 @@ FFAlgAdd[Tgraph,AddNode,{TAnode,derNode}];
 (*Now do the matrix multiplication and add with the derivative*)
 FFAlgMatMul[Tgraph,outnode,{psiInvnode,AddNode},sz,sz,sz];
 
+If[tryODQ,
+FFAlgTake[Tgraph,tnode,{outnode},{Flatten[Array[a,{sz,sz}]]}->(a@@@Adiffnz)];
+FFGraphOutput[Tgraph,tnode];
+,
 FFGraphOutput[Tgraph,outnode];
+];
+
 atest=FFReconstructFunction[Tgraph,graphvars,Sequence@@FilterRules[opt,Options[FFReconstructFunction]]];
 If[atest===$Failed,Print["Reconstruction failed. Try increasing MaxDegree."];FFDeleteGraph[Tgraph];Return[$Failed]];
 If[atest===FFMissingPrimes,Print["Reconstruction failed. Try increasing MaxPrimes."];FFDeleteGraph[Tgraph];Return[$Failed]];
-atest=ArrayReshape[atest,{sz,sz}];
 
 FFDeleteGraph[Tgraph];
 
 Do[atest=SquareRootToNumerator[atest,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]],{ii1,Length[fromSqrts]}];
+
+If[!tryODQ,
+atest=ArrayReshape[atest,{sz,sz}];
+,
+aout=amatrix;
+Do[aout[[Sequence@@Adiffnz[[ii1]]]]=atest[[ii1]]
+,{ii1,Length[Adiffnz]}];
+atest=aout;
+(*AppendTo[Global`tstout,{amatrix,Tmatrix,atest,dervRl}];*)
+];
 
 atest];
 
