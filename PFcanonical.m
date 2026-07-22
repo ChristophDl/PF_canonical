@@ -484,7 +484,7 @@ solverlearn
 
 
 (* ::Input::Initialization:: *)
-Options[PFTransform]:=Join[{"DerivativeRules"->{},"SquareRoots"->{},"MaxDegree"->1000,"MaxPrimes"->150,"MaxSingularPoints"->Automatic,"NThreads"->Automatic},Options[PFmakePsiInvGraph]];
+Options[PFTransform]:=Join[{"DerivativeRules"->{},"SquareRoots"->{},"MaxDegree"->1000,"MaxPrimes"->150,"MaxSingularPoints"->Automatic,"NThreads"->Automatic}];
 
 
 (* ::Input::Initialization:: *)
@@ -509,11 +509,12 @@ amatrixS=amatrix;
 TmatrixS=Tmatrix;
 dervRl=OptionValue["DerivativeRules"];
 fromSqrts=OptionValue["SquareRoots"];
-graphvars=OptionValue["Variables"];
+(*graphvars=OptionValue["Variables"];*)
 (*sqrtRedRl=Table[With[{sq=fromSqrts[[ii1,1]],sq2=fromSqrts[[ii1,2,1]]},sq^a_:>sq^If[EvenQ[a],0,1] sq2^((a-If[EvenQ[a],0,1])/2)],{ii1,Length[fromSqrts]}];*)
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],xv]->(D[fromSqrts[[All,2,1]],xv]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])];
 dervRl=Join[dervRl,sqrtDervRl];
-If[graphvars===Automatic,graphvars=Variables[{amatrixS,TmatrixS,dervRl[[All,2]]}]];
+(*If[graphvars===Automatic,graphvars=Variables[{amatrixS,TmatrixS,dervRl[[All,2]]}]];*)
+graphvars=Variables[{amatrixS,TmatrixS,dervRl[[All,2]]}];
 (*graphvars=DeleteDuplicates[Join[DeleteCases[graphvars,Alternatives@@fromSqrts[[All,1]]],fromSqrts[[All,1]]]];*)
 If[graphvars==={},graphvars={xdummy}];
 sz=Length[amatrix];
@@ -2423,8 +2424,8 @@ ProgressBar[ii1_,n_]:=Overlay[{ProgressIndicator[ii1,{1,n}],Style[ToString[ii1]<
 
 
 (* ::Input::Initialization:: *)
-Options[PFpsiStep]:={"Variables"->Automatic,"DerivativeRules"->{},Method->Automatic};
-PFpsiStep[startA_,stepA_,xv_,OptionsPattern[]]:=Module[{opt,sz,graphvars,outA,Dreps},
+Options[PFpsiStep]:={"DerivativeRules"->{},Method->Automatic};
+PFpsiStep[startA_,stepA_,xv_,OptionsPattern[]]:=Module[{opt,sz,outA,Dreps},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFpsiStep];
 (*testing some things*)
 
@@ -2435,9 +2436,9 @@ sz=Length[startA];
 If[Dimensions[stepA]=!={sz},Message[PFc::badlist];Return[$Failed]];
 Dreps=Flatten[{OptionValue["DerivativeRules"]}];
 
-graphvars=OptionValue["Variables"];
+(*graphvars=OptionValue["Variables"];
 If[graphvars===Automatic,graphvars=Variables[startA]];
-If[Length[graphvars]<1,Message[PFc::badvars];Return[$Failed]];
+If[Length[graphvars]<1,Message[PFc::badvars];Return[$Failed]];*)
 (*xv=graphvars[[2]];*)
 
 outA=D[stepA,xv]/.Dreps;
@@ -2457,7 +2458,7 @@ outA];
 
 
 (* ::Input::Initialization:: *)
-Options[PFFFpsiStep]:=Join[{"Variables"->Automatic,"DerivativeRules"->{},"MaxSingularPoints"->Automatic,"MaxDegree"->1000,"MaxPrimes"->150,"NThreads"->Automatic}];
+Options[PFFFpsiStep]:=Join[{"DerivativeRules"->{},"MaxSingularPoints"->Automatic,"MaxDegree"->1000,"MaxPrimes"->150,"NThreads"->Automatic}];
 PFFFpsiStep[startAIn_,stepAIn_,xv_,OptionsPattern[]]:=Module[{outA,pA,qA,psiGraph,input,starANode,stepANode,derNode1,derNode2,graphvars,mulNode,addNode,sz,startA,stepA,
 der1,der2,time,derNode21,derNode22,derNode23,opt,Dreps},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFFpsiStep];
@@ -2471,8 +2472,9 @@ If[Dimensions[stepAIn]=!={sz},Message[PFc::badlist];Return[$Failed]];
 
 Dreps=Flatten[{OptionValue["DerivativeRules"]}];
 
-graphvars=OptionValue["Variables"];
-If[graphvars===Automatic,graphvars=Variables[startAIn]];
+(*graphvars=OptionValue["Variables"];
+If[graphvars===Automatic,graphvars=Variables[startAIn]];*)
+graphvars=Variables[startAIn];
 If[Length[graphvars]<1,Message[PFc::badvars];Return[$Failed]];
 (*xv=graphvars[[2]];*)
 graphvars=Union[graphvars,Dreps[[All,1]]];
@@ -2540,8 +2542,9 @@ If[!SquareMatrixQ[Am],Message[PFc::badmatrix1];Return[$Failed]];
 sz=OptionValue["MaxDerivatives"];
 If[sz===Automatic,
 sz=Length[Am]];
-graphvars=OptionValue["Variables"];
-If[graphvars===Automatic,graphvars=Variables[Am]];
+(*graphvars=OptionValue["Variables"];
+If[graphvars===Automatic,graphvars=Variables[Am]];*)
+graphvars=Variables[Am];
 If[Length[graphvars]<1,Message[PFc::badvars];Return[$Failed]];
 (*xv=graphvars[[2]];*)
 
@@ -5965,30 +5968,37 @@ Do[Tcan=SquareRootToNumerator[Tcan,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Op
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.5.2 PFCanonicalizeDiagonalBlocks*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFCanonicalizeDiagonalBlocks]:=DeleteDuplicates[Join[{},Options[PFCanonicalize]]];
-PFCanonicalizeDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,clearQ,verb,indices,Tdiag,ii1,Atemp,Ttemp},
+PFCanonicalizeDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,clearQ,verb,indices,Tdiag,TdiagL,ii1,Atemp,Ttemp,monitorF,canGs,fromSqrts,dervRls,LOListAll,singsAll,Acantemp},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCanonicalizeDiagonalBlocks];
 clearQ=OptionValue["ClearPFSeriesStorage"];
 If[clearQ,Clear[PFSeriesStorage]];
 verb=OptionValue["Verbose"];
 If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
+canGs=OptionValue["CanonicalGs"];
+fromSqrts=OptionValue["SquareRoots"];
+dervRls=OptionValue["DerivativeRules"];
+{singsAll,LOListAll}=OptionValue["LOInfo"];
 
 Atstx=Ain;
 indices=BlockIndices[Atstx];
-Tdiag=ConstantArray[$Failed,Length[indices]];
+TdiagL=ConstantArray[$Failed,Length[indices]];
 
 Catch[monitorF[Do[
 Atemp=Atstx[[indices[[ii1]],indices[[ii1]]]];
-Ttemp=PFCanonicalize[Atemp,x,ep,"Verbose"->(verb-1),"ClearPFSeriesStorage"->False,Sequence@@FilterRules[opt,Options[PFCanonicalize]]];
-If[Length[Ttemp]=!=5,Throw[Return[Tdiag]]];
-(*{Ttemp,Acan,fromSqrts,dervRls,{singsAll,LOListAll}}=Ttemp;*)
-Tdiag[[ii1]]=Ttemp;
+Ttemp=PFCanonicalize[Atemp,x,ep,"Verbose"->(verb-1),"ClearPFSeriesStorage"->False,"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[PFCanonicalize]]];
+If[Length[Ttemp]=!=6,Throw[Return[Tdiag]]];
+{Ttemp,Acantemp,fromSqrts,dervRls,{singsAll,LOListAll},canGs}=Ttemp;
+TdiagL[[ii1]]=Ttemp;
 ,{ii1,Length[indices]}],ProgressBar[ii1,Length[indices]]]];
+
+Tdiag=IdentityMatrix[Length[Atstx]];
+Do[Tdiag[[indices[[ii1]],indices[[ii1]]]]=TdiagL[[ii1]],{ii1,Length[indices]}];
 
 Tdiag
 ];
