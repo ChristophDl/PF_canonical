@@ -484,7 +484,7 @@ solverlearn
 
 
 (* ::Input::Initialization:: *)
-Options[PFTransform]:=Join[{"DerivativeRules"->{},"SquareRoots"->{},"MaxDegree"->1000,"MaxPrimes"->150,"MaxSingularPoints"->Automatic,"NThreads"->Automatic,"TryOffDiagonal"->True,"TransformUsingFiniteFlow"->True}];
+Options[PFTransform]:=Join[{"DerivativeRules"->{},"SquareRoots"->{},"MaxDegree"->1000,"MaxPrimes"->150,"MaxSingularPoints"->Automatic,"NThreads"->Automatic,"TryOffDiagonal"->True,"TransformUsingFiniteFlow"->Automatic}];
 
 
 (* ::Input::Initialization:: *)
@@ -511,6 +511,10 @@ dervRl=OptionValue["DerivativeRules"];
 fromSqrts=OptionValue["SquareRoots"];
 tryODQ=OptionValue["TryOffDiagonal"];
 ffQ=OptionValue["TransformUsingFiniteFlow"];
+If[ffQ===Automatic,
+ffQ=LeafCount[TmatrixS]>LeafCount[amatrixS];
+];
+
 If[ffQ=!=True,tryODQ=False];
 (*AppendTo[Global`tstout,{amatrix,Tmatrix,opt}];*)
 (*graphvars=OptionValue["Variables"];*)
@@ -601,7 +605,6 @@ aout=amatrix;
 Do[aout[[Sequence@@Adiffnz[[ii1]]]]=atest[[ii1]]
 ,{ii1,Length[Adiffnz]}];
 atest=aout;
-AppendTo[Global`tstout,{amatrix,Tmatrix,atest,dervRl}];
 ];
 ];
 
@@ -1834,7 +1837,7 @@ If[LEQ,FFDeleteGraph[LaurentGraph]];
 
 
 (* ::Input::Initialization:: *)
-Options[PFSumMatMul] := DeleteDuplicates[Join[{"LaurentExpand"->False,"MaxSingularPoints"->Automatic,"MaxPrimes"->Automatic,"MaxDegree"->Automatic,"NThreads"->Automatic,"Parameters"->Automatic,"TransformUsingFiniteFlow"->True}]];
+Options[PFSumMatMul] := DeleteDuplicates[Join[{"LaurentExpand"->False,"MaxSingularPoints"->Automatic,"MaxPrimes"->Automatic,"MaxDegree"->Automatic,"NThreads"->Automatic,"Parameters"->Automatic,"TransformUsingFiniteFlow"->False}]];
 PFSumMatMul[matricesIn__, OptionsPattern[]]:=Module[
     {eqs, len, params,res,graph,in,opt,dim,m,matmul,matrices,i,test,eps,epsOrder,LaurentGraph,outgraph,LEQ,expandvars,laurent,laurentlearn,outvars,addnode,ffQ},
     opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSumMatMul];
@@ -1842,7 +1845,7 @@ PFSumMatMul[matricesIn__, OptionsPattern[]]:=Module[
 matrices={matricesIn};
     len=Length[matrices];
 
-AppendTo[Global`tstout2,{matrices,opt}];
+(*AppendTo[Global`tstout2,{matrices,opt}];*)
 
 Do[dim[i]=Dimensions/@matrices[[i]],{i,len}];
 
@@ -1851,11 +1854,14 @@ test=Table[dim[i][[1,2]]===dim[i][[2,1]],{i,len}];
 test=Table[{dim[i][[1,1]],dim[i][[2,2]]},{i,len}]//Union;
 If[Length[test]>1, Print["Matrices have wrong dimensions for addition"]; Return[$Failed]];
 ffQ=OptionValue["TransformUsingFiniteFlow"];
+ffQ=ffQ===True;
 
 If[ffQ=!=True,
 res=Dot@@@matrices//Total//Together//Cancel;
 Return[res];
 ];
+
+matrices=matrices//Together//Cancel;
 
 FFNewGraph[graph];
 
@@ -1942,9 +1948,8 @@ If[LEQ,FFDeleteGraph[LaurentGraph]];
 Options[ReduceSquareRoot]:=DeleteDuplicates[Join[{},Options[PFSumMatMul]]];
 ReduceSquareRoot[in_List,fromSqrtIn_,opt:OptionsPattern[]]:=ReduceSquareRoot[#,fromSqrtIn,opt]&/@in;
 
-ReduceSquareRoot[in_,fromSqrtIn_,OptionsPattern[]]:=Module[{opt,out,sqrtRedRl,fromSqrt,sq,sq2,exp,cs,sqList,ffQ},
+ReduceSquareRoot[in_,fromSqrtIn_,OptionsPattern[]]:=Module[{opt,out,sqrtRedRl,fromSqrt,sq,sq2,exp,cs,sqList},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[ReduceSquareRoot];
-ffQ=OptionValue["TransformUsingFiniteFlow"];
 fromSqrt=fromSqrtIn;
 (*If[Head[fromSqrt]===List,fromSqrt=fromSqrt[[1]]];*)
 If[Head[fromSqrt]===List,
@@ -1961,9 +1966,6 @@ cs=CoefficientRules[in,sq];
 sqList=sq^cs[[All,1,1]]/.sqrtRedRl;
 cs=cs[[All,2]];
 (*out=PFInvMatMul[{sqList},Transpose[{cs}]];*)
-If[ffQ,
-cs=cs//Together;
-];
 out=PFSumMatMul[{{sqList},Transpose[{cs}]},Sequence@@FilterRules[opt,Options[PFSumMatMul]]];
 If[out===FFMissingPrimes,Print["Increase MaxPrimes"];
 Return[$Failed]];
@@ -2914,7 +2916,7 @@ Return[T0dec];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.2.3 PFSolveDFactors*)
 
 
@@ -3003,15 +3005,20 @@ nn=Length[A0];
 If[nn==1,
 (*out=Integrate[A0,x]//Exp;*)
 (*out={{DSolve[f'[x]==f[x]A0[[1,1]],f[x],x][[1,1,2]]/.{C[1]->1}}};*)
+If[A0[[1,1]]===0,
+out={{1}};
+,
 out=Integrate[A0[[1,1]],x];
+out=out//TrigToExp;
 out=Collect[out,{Log[_],RootSum[_,_]}];
 out=If[Head[out]===Plus,List@@out,{out}];
 out=out/.{a_. RootSum[b_,c_]:>{RootSum[b,c],a},a_. Log[b_]:>{b,a}};
-If[!AllTrue[out,Head[#]===List&],Print["error list"]];
+If[!AllTrue[out,Head[#]===List&],Print["error list: ",A0[[1,1]]]];
 out=out/.{RootSum[a_,Log[x-#1]&]:>a[x]};
 out=out/.{Log[a_]:>a};
 out=Times@@Power@@@out;
 out={{out}}//Together//Cancel;
+];
 out=out/.{a_^b_Rational:>(temp=PFFactorList[a];
 temp[[All,2]]=temp[[All,2]]b;Times@@Power@@@Select[temp,MemberQ[#,x,Infinity]&])};
 (*Need to get rid of overall constants like I. This works because the sqrts are just solutions to a DE, so they don't care about overall factors*);
@@ -5853,7 +5860,7 @@ functions
 
 
 (* ::Input::Initialization:: *)
-Options[RemoveSubLeading]:=DeleteDuplicates[DeleteCases[Join[{"Verbose"->1,"MaxEpsOrder"->20,"TransformUsingFiniteFlow"->True},Options[FindPrimitive]],("ReturnRemainder"->_)]];
+Options[RemoveSubLeading]:=DeleteDuplicates[DeleteCases[Join[{"Verbose"->1,"MaxEpsOrder"->20,"TransformUsingFiniteFlow"->Automatic},Options[FindPrimitive]],("ReturnRemainder"->_)]];
 RemoveSubLeading[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,ACs,TCs,Ac,nn,An,cs,termCheck,termCheck2,eqcs,eqlcs,csol,TCan,maxEpsOrder,TCsCheck,ii1,ii2,kernels,dervRls,ansatzFunctions,fromSqrts,sqrtDervRl,Ancs,Anpcs,TCscs,TCsCheckcs,extraVars,A0tst,monitorF,ACan},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[RemoveSubLeading];
 verb=OptionValue["Verbose"];
@@ -5985,7 +5992,7 @@ ACan=Ac ep;
 (*3.5 Combined functions*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.5.1 PFCanonicalize*)
 
 
@@ -6013,10 +6020,12 @@ dervRls=Flatten[{dervRlsOld,nonPolInfo[[All,1]]}];
 Adec=PFTransform[Atstx,T0Norm,x,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[PFTransform]]];
 (*singsAll=PFdenominators[PFdenominators[Adec,x,ep]^-1];*)
 singsAll=PFdenominators[Adec,x,ep|psi[_][_][__]|Y[_][_][__]];
-If[Union[Flatten[Adec]]=!={0},
+(*If[Union[Flatten[Adec]]=!={0},*)
 singsAll=Union[singsOld,singsAll];
+If[Union[Flatten[Adec]]=!={0},
 singsAll=DeleteCases[singsAll,\[Infinity]];
-singsAll=Append[singsAll,\[Infinity]]];
+singsAll=Append[singsAll,\[Infinity]];
+];
 nonPolInfo=Append[nonPolInfo,{dervRlsOld,singsOld,LOListOld}];
 (*singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;*)
 (*merge singular points*)
@@ -6075,13 +6084,13 @@ Do[Tcan=SquareRootToNumerator[Tcan,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Op
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.5.2 PFCanonicalizeDiagonalBlocks*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFCanonicalizeDiagonalBlocks]:=DeleteDuplicates[Join[{},Options[PFCanonicalize]]];
-PFCanonicalizeDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,clearQ,verb,indices,Tdiag,TdiagL,ii1,Atemp,Ttemp,monitorF,canGs,fromSqrts,dervRls,LOListAll,singsAll,Acantemp},
+PFCanonicalizeDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,clearQ,verb,indices,Tdiag,TdiagL,ii1,Atemp,Ttemp,monitorF,canGs,fromSqrts,dervRls,LOListAll,singsAll,Acantemp,AdiagL,Adiag},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCanonicalizeDiagonalBlocks];
 clearQ=OptionValue["ClearPFSeriesStorage"];
 If[clearQ,Clear[PFSeriesStorage]];
@@ -6094,7 +6103,7 @@ dervRls=OptionValue["DerivativeRules"];
 
 Atstx=Ain;
 indices=BlockIndices[Atstx];
-TdiagL=ConstantArray[$Failed,Length[indices]];
+AdiagL=TdiagL=ConstantArray[$Failed,Length[indices]];
 
 Catch[monitorF[Do[
 Atemp=Atstx[[indices[[ii1]],indices[[ii1]]]];
@@ -6102,12 +6111,15 @@ Ttemp=PFCanonicalize[Atemp,x,ep,"Verbose"->(verb-1),"ClearPFSeriesStorage"->Fals
 If[Length[Ttemp]=!=6,Throw[Return[Tdiag]]];
 {Ttemp,Acantemp,fromSqrts,dervRls,{singsAll,LOListAll},canGs}=Ttemp;
 TdiagL[[ii1]]=Ttemp;
+AdiagL[[ii1]]=Acantemp;
 ,{ii1,Length[indices]}],ProgressBar[ii1,Length[indices]]]];
 
-Tdiag=IdentityMatrix[Length[Atstx]];
-Do[Tdiag[[indices[[ii1]],indices[[ii1]]]]=TdiagL[[ii1]],{ii1,Length[indices]}];
+Adiag=Tdiag=IdentityMatrix[Length[Atstx]];
+Do[Tdiag[[indices[[ii1]],indices[[ii1]]]]=TdiagL[[ii1]];
+Adiag[[indices[[ii1]],indices[[ii1]]]]=AdiagL[[ii1]];
+,{ii1,Length[indices]}];
 
-Tdiag
+{Tdiag,Adiag,fromSqrts,dervRls,{singsAll,LOListAll},canGs}
 ];
 
 
