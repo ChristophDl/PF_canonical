@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-PFcanonical`Private`functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitiveOld","FindPrimitive","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeGOld","DefinePoleFreeG","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII","PFIntegrateOutDerivativesG","PFSolveCoeffDEsAnalytically","PFFindFunctionsAndDerivatives","MergeNonPolSingularities","MonitorDump","ProgressBar","PFRescalePoles","PFCanonicalizeDiagonalBlocks","PFRestrictFunctionsAndDerivatives"};
+PFcanonical`Private`functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitiveOld","FindPrimitive","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeGOld","DefinePoleFreeG","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII","PFIntegrateOutDerivativesG","PFSolveCoeffDEsAnalytically","PFFindFunctionsAndDerivatives","MergeNonPolSingularities","MonitorDump","ProgressBar","PFRescalePoles","PFCanonicalizeDiagonalBlocks","PFRestrictFunctionsAndDerivatives","PFFuchsianQ","PFFuchsifyOffDiagonalBlocks"};
 
 
 (* ::Input::Initialization:: *)
@@ -344,6 +344,17 @@ PFRescalePoles[AMatrix,eps] tries to remove poles in eps by rescaling the integr
 (* ::Input::Initialization:: *)
 PFCanonicalizeDiagonalBlocks::usage="\
 PFCanonicalizeDiagonalBlocks[AMatrix,x,eps] attempts to transform the diagonal blocks of the differential-equations matrix \"AMatrix\" to canonical form."
+
+
+(* ::Input::Initialization:: *)
+PFFuchsianQ::usage="\
+PFFuchsianQ[Expression, {x, x0}] checks if the expression is free of double poles at the singular point x0.
+PFFuchsianQ[Expression, x] checks if the expression is free of double poles all singular points."
+
+
+(* ::Input::Initialization:: *)
+PFFuchsifyOffDiagonalBlocks::usage="\
+PFFuchsifyOffDiagonalBlocks[AMatrix,x] attempts to remove double poles from the off-diagonal blocks of the differential-equations matrix \"AMatrix\"."
 
 
 (* ::Input::Initialization:: *)
@@ -987,7 +998,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.8 FindPrimitive (only BFunctions based on PFSeriesLO)*)
 
 
@@ -1066,10 +1077,8 @@ ShowSpecialCharacters->False,
 ShowStringCharacters->True,
 NumberMarks->True],
 FullForm]\),Infinity]&&SubsetQ[canGs,Union[Cases[{inFac},G[_][__],Infinity]]],
-poles=Table[PFSeriesLO[inFac,{x,singsAll[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAll]}];
-poles[[-1]]=poles[[-1]]-2;
-poles=poles//Flatten//Min;
-If[poles>=-1,
+
+If[PFFuchsianQ[inFac,x,Sequence@@FilterRules[opt,Options[PFFuchsianQ]]],
 Return[If[remQ,{0,in},0]];
 ];
 ];
@@ -5992,7 +6001,7 @@ ACan=Ac ep;
 (*3.5 Combined functions*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.5.1 PFCanonicalize*)
 
 
@@ -6084,7 +6093,7 @@ Do[Tcan=SquareRootToNumerator[Tcan,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Op
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.5.2 PFCanonicalizeDiagonalBlocks*)
 
 
@@ -6120,6 +6129,88 @@ Adiag[[indices[[ii1]],indices[[ii1]]]]=AdiagL[[ii1]];
 ,{ii1,Length[indices]}];
 
 {Tdiag,Adiag,fromSqrts,dervRls,{singsAll,LOListAll},canGs}
+];
+
+
+(* ::Chapter:: *)
+(*4 Off-Diagonal blocks*)
+
+
+(* ::Subsection::Closed:: *)
+(*4.1 PFFuchsianQ*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFFuchsianQ]:=DeleteDuplicates[Join[{},Options[PFSeriesLO]]];
+PFFuchsianQ[Ain_,{x_,x0_},OptionsPattern[]]:=Module[{opt,pole,singsAll,LOListAll},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsianQ];
+{singsAll,LOListAll}=OptionValue["LOInfo"];
+
+pole=PFSeriesLO[{Ain}//Flatten//Union,{x,x0},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];
+pole=pole//Flatten//Min;
+If[x0===\[Infinity],pole=pole-2];
+
+pole>=-1
+];
+
+
+(* ::Input::Initialization:: *)
+Options[PFFuchsianQ]:=DeleteDuplicates[Join[{},Options[PFSeriesLO]]];
+PFFuchsianQ[Ain_,x_?(Head[#]=!=List&),OptionsPattern[]]:=Module[{opt,poles,singsAll,LOListAll},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsianQ];
+{singsAll,LOListAll}=OptionValue["LOInfo"];
+
+poles=PFFuchsianQ[Ain,{x,#},Sequence@@FilterRules[opt,Options[PFFuchsianQ]]]&/@singsAll;
+
+And@@poles
+];
+
+
+(* ::Subsection:: *)
+(*4.2 PFFuchsifyOffDiagonalBlocks*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFFuchsifyOffDiagonalBlocks]:=DeleteDuplicates[Join[{},Options[FindPrimitive]]];
+PFFuchsifyOffDiagonalBlocks[Ain_,x_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,Atemp,ii1,ii2,ii3,AtempF,Ttemp,n,TF,Tout,ADiagTest},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsifyOffDiagonalBlocks];
+verb=OptionValue["Verbose"];
+If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
+canGs=OptionValue["CanonicalGs"];
+fromSqrts=OptionValue["SquareRoots"];
+dervRls=OptionValue["DerivativeRules"];
+{singsAll,LOListAll}=OptionValue["LOInfo"];
+
+Atstx=Ain;
+n=Length[Atstx];
+indices=Flatten/@BlockIndices[Atstx,"GatherIndependentSectors"->True];
+Tout=IdentityMatrix[n];
+
+ADiagTest=Atstx[[#,#]]&/@indices//Flatten//Union;
+If[!PFFuchsianQ[ADiagTest,x,Sequence@@FilterRules[opt,Options[PFFuchsianQ]]],
+Print["error: diagonal blocks not Fuchsian"];
+Return[$Failed];
+];
+
+Catch[monitorF[Do[
+monitorF[Do[
+Atemp=Atstx[[indices[[ii1]],indices[[ii2]]]];
+AtempF=Flatten[Atemp];
+
+monitorF[
+Ttemp=Table[FindPrimitive[AtempF[[ii3]],x,"Verbose"->(verb-1),"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[FindPrimitive]]]
+,{ii3,Length[AtempF]}],ProgressBar[ii3,Length[AtempF]]];
+
+Ttemp=ArrayReshape[Ttemp,Dimensions[Atemp]];
+TF=IdentityMatrix[n];
+TF[[indices[[ii1]],indices[[ii2]]]]=Ttemp;
+Atstx=PFTransform[Atstx,TF,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
+Tout=Tout . TF//Together//Cancel;
+Pause[1];
+,{ii2,ii1-1,1,-1}],ProgressBar[ii2,ii1-1]];
+,{ii1,Length[indices]}],ProgressBar[ii1,Length[indices]]]];
+
+{Tout,Atstx,fromSqrts,dervRls,{singsAll,LOListAll},canGs}
 ];
 
 
