@@ -354,7 +354,7 @@ PFFuchsianQ[Expression, x] checks if the expression is free of double poles all 
 
 (* ::Input::Initialization:: *)
 PFFuchsifyOffDiagonalBlocks::usage="\
-PFFuchsifyOffDiagonalBlocks[AMatrix,x] attempts to remove double poles from the off-diagonal blocks of the differential-equations matrix \"AMatrix\"."
+PFFuchsifyOffDiagonalBlocks[AMatrix, x, ep] attempts to remove double poles from the off-diagonal blocks of the differential-equations matrix \"AMatrix\"."
 
 
 (* ::Input::Initialization:: *)
@@ -998,7 +998,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitive (only BFunctions based on PFSeriesLO)*)
 
 
@@ -6166,13 +6166,13 @@ And@@poles
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.2 PFFuchsifyOffDiagonalBlocks*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFFuchsifyOffDiagonalBlocks]:=DeleteDuplicates[Join[{},Options[FindPrimitive]]];
-PFFuchsifyOffDiagonalBlocks[Ain_,x_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,Atemp,ii1,ii2,ii3,AtempF,Ttemp,n,TF,Tout,ADiagTest},
+PFFuchsifyOffDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,ii1,ii2,ii3,ii4,n,n1,n2,TF,Tout,ADiagTest,temp,A11,A22,A21,epFactor,epFactorNum,epFactorDen,A21cs,maxEpOrder,Atemp,AtempF,Ttemp,Ttemp2},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsifyOffDiagonalBlocks];
 verb=OptionValue["Verbose"];
 If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
@@ -6191,24 +6191,62 @@ If[!PFFuchsianQ[ADiagTest,x,Sequence@@FilterRules[opt,Options[PFFuchsianQ]]],
 Print["error: diagonal blocks not Fuchsian"];
 Return[$Failed];
 ];
+If[MemberQ[ADiagTest/ep//Cancel,ep,Infinity],
+Print["error: diagonal blocks ep-factorized"];
+Return[$Failed];
+];
 
 Catch[monitorF[Do[
 monitorF[Do[
-Atemp=Atstx[[indices[[ii1]],indices[[ii2]]]];
+A22=Atstx[[indices[[ii1]],indices[[ii1]]]]/ep;
+A11=Atstx[[indices[[ii2]],indices[[ii2]]]]/ep;
+A21=Atstx[[indices[[ii1]],indices[[ii2]]]];
+n1=Length[A11];
+n2=Length[A22];
+
+epFactor=(Times@@Power@@@Select[PFFactorList[#],FreeQ[{#},x,Infinity]&])&/@Union[Flatten[A21]];
+epFactorDen=PolynomialLCM@@Denominator[epFactor];
+epFactorNum=PolynomialGCD@@Numerator[epFactor];
+epFactor=epFactorNum/epFactorDen;
+A21=A21 epFactor^-1//Cancel;
+If[Min[Flatten[PFSeriesLO[A21,{ep,0}]]]<0,
+Print["epNorm wrong in off-diagonal computation ",{ii1,ii2}];
+Throw[Return[$Failed]]];
+If[MemberQ[A21//Denominator,ep,Infinity],
+Print["ep in denominator in off-diagonal computation ",{ii1,ii2}];
+Throw[Return[$Failed]]];
+
+maxEpOrder=Max[Flatten[Exponent[A21,ep]]];
+A21cs=Table[Coefficient[A21,ep,ii3],{ii3,0,maxEpOrder}];
+Ttemp={ConstantArray[0,{n2,n1}]};
+;
+monitorF[Do[
+Atemp=A21cs[[ii3]]+A22 . Ttemp[[ii3]]-Ttemp[[ii3]] . A11;
+Atemp=Atemp//Together//Cancel;
 AtempF=Flatten[Atemp];
 
-monitorF[
-Ttemp=Table[FindPrimitive[AtempF[[ii3]],x,"Verbose"->(verb-1),"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[FindPrimitive]]]
-,{ii3,Length[AtempF]}],ProgressBar[ii3,Length[AtempF]]];
+Ttemp2=ConstantArray[0,n1 n2];
 
-Ttemp=ArrayReshape[Ttemp,Dimensions[Atemp]];
+monitorF[Do[
+temp=FindPrimitive[AtempF[[ii4]],x,"Verbose"->(verb-1),"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
+Ttemp2[[ii4]]=temp;Pause[0.2];
+,{ii4,n1 n2}],ProgressBar[ii4,n1 n2]];
+
+Ttemp2=ArrayReshape[Ttemp2,{n2,n1}];
+AppendTo[Ttemp,Ttemp2];
+
+,{ii3,maxEpOrder+1}],ProgressBar[ii3,maxEpOrder+1]];
+
+Ttemp=Sum[Ttemp[[ii3+1]]ep^(ii3-1),{ii3,0,maxEpOrder+1}];
+Ttemp=Ttemp epFactor//Together//Cancel;
+
 TF=IdentityMatrix[n];
 TF[[indices[[ii1]],indices[[ii2]]]]=Ttemp;
 Atstx=PFTransform[Atstx,TF,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
 Tout=Tout . TF//Together//Cancel;
-Pause[1];
-,{ii2,ii1-1,1,-1}],ProgressBar[ii2,ii1-1]];
-,{ii1,Length[indices]}],ProgressBar[ii1,Length[indices]]]];
+
+,{ii2,ii1-1,1,-1}],ProgressBar[ii1-ii2,ii1-1]];
+,{ii1,2,Length[indices]}],ProgressBar[ii1-1,Length[indices]-1]]];
 
 {Tout,Atstx,fromSqrts,dervRls,{singsAll,LOListAll},canGs}
 ];
