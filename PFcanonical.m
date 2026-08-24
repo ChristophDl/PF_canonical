@@ -618,7 +618,8 @@ atest=FFInverse[TmatrixS] . (amatrixS . TmatrixS-(D[TmatrixS,xv]//.dervRl));
 atest=atest//Together//Cancel;
 ];
 
-Do[atest=SquareRootToNumerator[atest,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]],{ii1,Length[fromSqrts]}];
+(*Do[atest=SquareRootToNumerator[atest,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]],{ii1,Length[fromSqrts]}];*)
+atest=SquareRootToNumerator[atest,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
 If[ffQ,
 If[!tryODQ,
 atest=ArrayReshape[atest,{sz,sz}];
@@ -1979,9 +1980,10 @@ Return[out]
 ];
 sq=fromSqrt[[1]];
 sq2=fromSqrt[[2,1]];
-If[FreeQ[{in},sq,Infinity],Return[in]];
-sqrtRedRl={sq^a_:>sq^If[EvenQ[a],0,1] sq2^((a-If[EvenQ[a],0,1])/2)};
+(*If[FreeQ[{in},sq,Infinity],Return[in]];*)
 exp=Exponent[in,sq];
+If[exp<=1,Return[in]];
+sqrtRedRl={sq^a_:>sq^If[EvenQ[a],0,1] sq2^((a-If[EvenQ[a],0,1])/2)};
 cs=CoefficientRules[in,sq];
 sqList=sq^cs[[All,1,1]]/.sqrtRedRl;
 cs=cs[[All,2]];
@@ -1995,7 +1997,7 @@ out
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.14 SquareRootToNumerator*)
 
 
@@ -2014,9 +2016,11 @@ Return[out]
 ];
 sq=fromSqrt[[1]];
 sq2=fromSqrt[[2,1]];
-If[FreeQ[{in},sq,Infinity],Return[in]];
+(*If[FreeQ[{in},sq,Infinity],Return[in]];*)
 (*sqrtRedRl={sq^a_:>sq^If[EvenQ[a],0,1] sq2^((a-If[EvenQ[a],0,1])/2)};*)
 {num,den}=NumeratorDenominator[in];
+If[FreeQ[{den},sq,Infinity]&&(Exponent[num,sq]<=1),
+Return[in]];
 denFacs=PFFactorList[den];
 den=Times@@Power@@@denFacs;
 fac=Times@@Power@@@Select[denFacs,MemberQ[#,sq,Infinity]&];
@@ -2024,6 +2028,7 @@ fac=fac/.{sq->(-sq)};
 {num,den}={num,den}fac;
 {num,den}=ReduceSquareRoot[{num,den},fromSqrt,Sequence@@FilterRules[opt,Options[ReduceSquareRoot]]];
 out=num/den;
+out=out//Together//Cancel;
 out
 ];
 
@@ -3193,6 +3198,7 @@ Gcounter=Gcounter+1;
 
 Ttemp[[ind1,ind2]]=tempI;
 out=out . Ttemp;
+out=SquareRootToNumerator[out,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
 Atemp=PFTransform[Atemp,Ttemp,x,"DerivativeRules"->dervRls,Sequence@@DeleteCases[FilterRules[opt,Options[PFTransform]],("DerivativeRules"->_)]];
 ,{ii2,ii1-1,1,-1}];
 ,{ii1,nn}];
@@ -3267,6 +3273,7 @@ If[Atemp===$Failed,Throw[Return[{out,$Failed}]]];
 AppendTo[loopTest,Atemp];
 If[!DuplicateFreeQ[loopTest],Print["Infinite loop. Try changing the first integral."];Throw[Return[{out,$Failed}]]];
 out=out . Ttemp//Together//Cancel;
+out=SquareRootToNumerator[out,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
 TimePrint[verb>0,"   "];
 ,{ii3,nmax}]];
 (*TimePrint[verb>0];*)
@@ -6091,12 +6098,13 @@ TRest=IdentityMatrix[Length[ARem]];
 Acan=ARem;
 ,
 TRest=RemoveSubLeading[ARem,x,ep,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[RemoveSubLeading]]];
-If[TRest===$Failed,Return[{T0Norm  . TRem //Together,fromSqrts,dervRls,{singsAll,LOListAll},canGs}]];
+If[TRest===$Failed,Return[{T0Norm  . TRem //Together//Cancel,fromSqrts,dervRls,{singsAll,LOListAll},canGs}]];
 {TRest,Acan}=TRest;
 ];
 
-Tcan=TepScale . T0Norm . TRem . TRest//Together;
-Do[Tcan=SquareRootToNumerator[Tcan,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]],{ii1,Length[fromSqrts]}];
+Tcan=TepScale . T0Norm . TRem . TRest//Together//Cancel;
+Tcan=SquareRootToNumerator[Tcan,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
+(*Do[Tcan=SquareRootToNumerator[Tcan,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]],{ii1,Length[fromSqrts]}];*)
 
 (*{Adec0,ARem,TRest,BFunctions,functions,dervRls,fromSqrts,{singsAll,LOListAll}}*)
 
@@ -6240,7 +6248,12 @@ Ttemp2=ConstantArray[0,n1 n2];
 
 monitorF[Do[
 temp=FindPrimitive[AtempF[[ii4]],x,"Verbose"->(verb-1),"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
-Ttemp2[[ii4]]=temp;Pause[0.2];
+If[temp===$Failed,
+Print[{ii1,ii2,ii3,ii4,epFactor}];
+Global`tstout=AtempF[[ii4]];
+Throw[Return[$Failed]];
+];
+Ttemp2[[ii4]]=temp;
 ,{ii4,n1 n2}],ProgressBar[ii4,n1 n2]];
 
 Ttemp2=ArrayReshape[Ttemp2,{n2,n1}];
@@ -6255,6 +6268,7 @@ TF=IdentityMatrix[n];
 TF[[indices[[ii1]],indices[[ii2]]]]=Ttemp;
 Atstx=PFTransform[Atstx,TF,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
 Tout=Tout . TF//Together//Cancel;
+Tout=SquareRootToNumerator[Tout,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
 
 ,{ii2,ii1-1,1,-1}],ProgressBar[ii1-ii2,ii1-1]];
 ,{ii1,2,Length[indices]}],ProgressBar[ii1-1,Length[indices]-1]]];
@@ -6293,7 +6307,7 @@ allinds
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.4 PFFactorizeEpsilon*)
 
 
