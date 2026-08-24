@@ -6336,7 +6336,9 @@ tAnsatzf[[ii1,ii2]]=0;
 ];
 ,{ii1,n},{ii2,n}];
 ,
+If[masters=!=None,
 Print["error: masters list format not recognized"];
+];
 ];
 ];
 
