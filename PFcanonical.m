@@ -403,7 +403,7 @@ cpsi=Global`cpsi;
 (*1.1 New definitions*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.1 BlockIndices*)
 
 
@@ -6278,10 +6278,8 @@ If[(Head[allintsG]=!=List),
 Print["Expected a List as input"];
 Return[$Failed]];
 
-If[(allintsG=!={})&&(Length[allintsG[[1]]]>1),
-If[Head[allintsG[[1,2]]]===List,
+If[(allintsG=!={})&&(Length[allintsG[[1]]]>1)&&(Head[allintsG[[1,2]]]===List),
 allintsG=allintsG[[All,2]];
-];
 ];
 
 allinds=GatherBy[allintsG,Total[#/. {_?Negative->0,_?Positive->1}]&];
@@ -6300,11 +6298,11 @@ allinds
 
 
 (* ::Input::Initialization:: *)
-Options[PFFactorizeEpsilon]:=Join[{"Mu"->Automatic,"BlockIndices"->Automatic,"ts"->tc},Options[PFSampleSolve]];
-PFFactorizeEpsilon[AMatrix_,x_,ep_,OptionsPattern[]]:=Module[{opt,out,tAnsatzf,tas,eq,\[Mu],solf,tAnsatzf0,eqN,eqN2,eqN2F,ii1,ii2,allinds,ta,elimVars,allindsF,n,temp,levelInds,params},
+Options[PFFactorizeEpsilon]:=Join[{"Mu"->Automatic,"Masters"->Automatic,"ts"->tc},Options[PFSampleSolve]];
+PFFactorizeEpsilon[AMatrix_,x_,ep_,OptionsPattern[]]:=Module[{opt,out,tAnsatzf,tas,eq,\[Mu],solf,tAnsatzf0,eqN,eqN2,eqN2F,ii1,ii2,allinds,ta,elimVars,n,temp,levelInds,params,masters,allintsG},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFactorizeEpsilon];
 \[Mu]=OptionValue["Mu"];
-allinds=OptionValue["BlockIndices"];
+masters=OptionValue["Masters"];
 ta=OptionValue["ts"];
 
 If[FreeQ[AMatrix/ep//Cancel,ep,Infinity],
@@ -6314,22 +6312,32 @@ n=Length[AMatrix];
 
 (*tAnsatzf=Table[If[ekweights[[ii1,ii2]]===0,ta[ii1,ii2],0],{ii1,Length[ekweights]},{ii2,Length[ekweights[[ii1]]]}];*)
 
-If[allinds===Automatic,
-allinds=BlockIndices[AMatrix,"GatherIndependentSectors"->True];
-];
-allindsF=If[Depth[allinds]===4,Flatten[allinds,1],allinds];
-
 tAnsatzf=Array[ta,{n,n}];
 
+If[masters===Automatic,
+allinds=BlockIndices[AMatrix,"GatherIndependentSectors"->False];
 Do[
-tAnsatzf[[allindsF[[ii1]],allindsF[[ii2]]]]=0tAnsatzf[[allindsF[[ii1]],allindsF[[ii2]]]];
-,{ii1,Length[allindsF]},{ii2,ii1+1,Length[allindsF]}];
-
-If[Depth[allinds]===4,
-temp=tAnsatzf;
-levelInds=Flatten/@allinds;
-Do[tAnsatzf[[ii1,ii1]]=0tAnsatzf[[ii1,ii1]],{ii1,levelInds}];
-Do[tAnsatzf[[ii1,ii1]]=temp[[ii1,ii1]],{ii1,allindsF}];
+If[Union[Flatten[AMatrix[[allinds[[ii1]],allinds[[ii2]]]]]]==={0},
+tAnsatzf[[allinds[[ii1]],allinds[[ii2]]]]=0
+];
+,{ii1,Length[allinds]},{ii2,ii1+1,Length[allinds]}];
+,
+If[Head[masters]===List,
+allintsG=masters;
+If[(allintsG=!={})&&(Length[allintsG[[1]]]>1)&&(Head[allintsG[[1,2]]]===List),
+allintsG=allintsG[[All,2]];
+];
+allintsG=allintsG/. {_?Negative->0,_?Positive->1};
+Do[
+If[
+!AllTrue[allintsG[[ii1]]-allintsG[[ii2]],NonNegative]
+,
+tAnsatzf[[ii1,ii2]]=0;
+];
+,{ii1,n},{ii2,n}];
+,
+Print["error: masters list format not recognized"];
+];
 ];
 
 tas=Cases[tAnsatzf,ta[__],Infinity]//Union;
