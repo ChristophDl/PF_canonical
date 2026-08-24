@@ -2019,13 +2019,16 @@ sq2=fromSqrt[[2,1]];
 (*If[FreeQ[{in},sq,Infinity],Return[in]];*)
 (*sqrtRedRl={sq^a_:>sq^If[EvenQ[a],0,1] sq2^((a-If[EvenQ[a],0,1])/2)};*)
 {num,den}=NumeratorDenominator[in];
-If[FreeQ[{den},sq,Infinity]&&(Exponent[num,sq]<=1),
-Return[in]];
+
+If[FreeQ[{den},sq,Infinity]&&(Exponent[num,sq]<=1),Return[in]];
+
+If[MemberQ[{den},sq,Infinity],
 denFacs=PFFactorList[den];
 den=Times@@Power@@@denFacs;
 fac=Times@@Power@@@Select[denFacs,MemberQ[#,sq,Infinity]&];
 fac=fac/.{sq->(-sq)};
 {num,den}={num,den}fac;
+];
 {num,den}=ReduceSquareRoot[{num,den},fromSqrt,Sequence@@FilterRules[opt,Options[ReduceSquareRoot]]];
 out=num/den;
 out=out//Together//Cancel;
@@ -6242,6 +6245,7 @@ Ttemp={ConstantArray[0,{n2,n1}]};
 monitorF[Do[
 Atemp=A21cs[[ii3]]+A22 . Ttemp[[ii3]]-Ttemp[[ii3]] . A11;
 Atemp=Atemp//Together//Cancel;
+Atemp=SquareRootToNumerator[Atemp,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
 AtempF=Flatten[Atemp];
 
 Ttemp2=ConstantArray[0,n1 n2];
