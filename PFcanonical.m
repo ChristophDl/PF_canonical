@@ -403,7 +403,7 @@ cpsi=Global`cpsi;
 (*1.1 New definitions*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.1 BlockIndices*)
 
 
@@ -414,7 +414,8 @@ opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[BlockIndices];
 gatherQ=OptionValue["GatherIndependentSectors"];
 
 nn=Length[AMatrix];
-M01=Map[If[PossibleZeroQ[#],0,1]&,AMatrix,{2}];
+(*M01=Map[If[PossibleZeroQ[#],0,1]&,AMatrix,{2}];*)
+M01=Map[If[#===0,0,1]&,AMatrix,{2}];
 Do[M01[[ii1,ii1]]=0,{ii1,nn}];
 inds=Position[#,1][[All,1]]&/@M01;
 sectors={#}&/@Range[nn];
@@ -6262,12 +6263,11 @@ Tout=Tout . TF//Together//Cancel;
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.3 BlockIndicesFromMasters*)
 
 
 (* ::Input::Initialization:: *)
-Clear[BlockIndicesFromMasters];
 Options[BlockIndicesFromMasters]:={"GatherIndependentSectors"->False};
 BlockIndicesFromMasters[Masters_,OptionsPattern[]]:=Module[{opt,allintsG,allinds,gatherSecsQ},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[BlockIndicesFromMasters];
@@ -6295,65 +6295,69 @@ allinds
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.4 PFFactorizeEpsilon*)
 
 
 (* ::Input::Initialization:: *)
-Clear[PFFactorizeEpsilon];
-Options[PFFactorizeEpsilon]:=Join[{"ReturnMatrix"->False,"Mu"->Automatic,"Masters"->Automatic,"ts"->ta,"FixFreedom"->True},Options[SampleSolve]];
-PFFactorizeEpsilon[AMatrix_,x_,ep_,OptionsPattern[]]:=Module[{opt,out,tAnsatzf,tas,eq,\[Mu],solf,tAnsatzf0,Atilde,eqN,eqN2,eqN2F,ii1,ii2,allintsG,allinds,allsecs,ta,params},
+Options[PFFactorizeEpsilon]:=Join[{"Mu"->Automatic,"BlockIndices"->Automatic,"ts"->tc},Options[PFSampleSolve]];
+PFFactorizeEpsilon[AMatrix_,x_,ep_,OptionsPattern[]]:=Module[{opt,out,tAnsatzf,tas,eq,\[Mu],solf,tAnsatzf0,eqN,eqN2,eqN2F,ii1,ii2,allinds,ta,elimVars,allindsF,n,temp,levelInds,params},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFactorizeEpsilon];
 \[Mu]=OptionValue["Mu"];
-allintsG=OptionValue["Masters"];
+allinds=OptionValue["BlockIndices"];
 ta=OptionValue["ts"];
-params=OptionValue["Parameters"];
-(*If[FreeQ[AMatrix/ep//Cancel,ep,Infinity],
-Return[IdentityMatrix[Length[AMatrix]]]];*)
-tAnsatzf=Table[If[ekweights[[ii1,ii2]]===0,ta[ii1,ii2],0],{ii1,Length[ekweights]},{ii2,Length[ekweights[[ii1]]]}];
 
-allinds=BlockIndices[testmatrix];
-If[allintsG===Automatic,
-Do[If[(ii1=!=ii2)&&AllTrue[Flatten[testmatrix[[allinds[[ii1]],allinds[[ii2]]]]],PossibleZeroQ],
-tAnsatzf[[allinds[[ii1]],allinds[[ii2]]]]=0tAnsatzf[[allinds[[ii1]],allinds[[ii2]]]];
-]
-,{ii1,Length[allinds]},{ii2,Length[allinds]}];
+If[FreeQ[AMatrix/ep//Cancel,ep,Infinity],
+Return[IdentityMatrix[Length[AMatrix]]]];
+
+n=Length[AMatrix];
+
+(*tAnsatzf=Table[If[ekweights[[ii1,ii2]]===0,ta[ii1,ii2],0],{ii1,Length[ekweights]},{ii2,Length[ekweights[[ii1]]]}];*)
+
+If[allinds===Automatic,
+allinds=BlockIndices[AMatrix,"GatherIndependentSectors"->True];
 ];
-If[(Head[allintsG]===List)&&(allintsG=!={}),
-allsecs=Union[allintsG/. {_?Negative->0,_?Positive->1}];
-allsecs=SortBy[allsecs,Total[#[[2]]]&];
-allinds=Position[allintsG/. {_?Negative->0,_?Positive->1},#][[All,1]]&/@allsecs;
-Do[If[(ii1=!=ii2)&&(!AllTrue[allsecs[[ii1,2]]-allsecs[[ii2,2]],NonNegative]),
-tAnsatzf[[allinds[[ii1]],allinds[[ii2]]]]=0tAnsatzf[[allinds[[ii1]],allinds[[ii2]]]];
-]
-,{ii1,Length[allinds]},{ii2,Length[allinds]}];
-];
-If[diagCQ,
-Do[tAnsatzf[[allinds[[ii1]],allinds[[ii1]]]]=tAnsatzf[[allinds[[ii1,1]],allinds[[ii1,1]]]]IdentityMatrix[Length[allinds[[ii1]]]],{ii1,Length[allinds]}];
+allindsF=If[Depth[allinds]===4,Flatten[allinds,1],allinds];
+
+tAnsatzf=Array[ta,{n,n}];
+
+Do[
+tAnsatzf[[allindsF[[ii1]],allindsF[[ii2]]]]=0tAnsatzf[[allindsF[[ii1]],allindsF[[ii2]]]];
+,{ii1,Length[allindsF]},{ii2,ii1+1,Length[allindsF]}];
+
+If[Depth[allinds]===4,
+temp=tAnsatzf;
+levelInds=Flatten/@allinds;
+Do[tAnsatzf[[ii1,ii1]]=0tAnsatzf[[ii1,ii1]],{ii1,levelInds}];
+Do[tAnsatzf[[ii1,ii1]]=temp[[ii1,ii1]],{ii1,allindsF}];
 ];
 
 tas=Cases[tAnsatzf,ta[__],Infinity]//Union;
-eq=(AMatrix . tAnsatzf)/ep-((tAnsatzf . AMatrix)/\[Mu]/.{ep->\[Mu]})/.Ell2Sympi;
-eq=eq/.Ell2Sympi/.pi->1;
-If[OptionValue["Method"]==="Leinartas",
-solf=LeinartasSolve[eq,tas,{Kmx,x},Sequence@@FilterRules[opt,Options[LeinartasSolve]]];
-,
-solf=SampleSolve[eq,tas,{Kmx,x},Sequence@@FilterRules[opt,Options[SampleSolve]]];
-];
+
+eq=(AMatrix . tAnsatzf)/ep-((tAnsatzf . AMatrix)/\[Mu]/.{ep->\[Mu]});
+
+eq=eq//Flatten//Union;
+eq=Table[temp=If[Head[#]===Plus,List@@#,{#}]&@eq[[ii1]];
+temp=temp//Together//Cancel;
+temp=temp(PolynomialLCM@@Denominator[temp])//Cancel;
+temp=temp//Total;
+temp
+,{ii1,Length[eq]}];
+
+params=Variables[AMatrix];
+elimVars=Select[params,MemberQ[{#},x,Infinity]&];
+params=Complement[params,elimVars];
+
+solf=PFSampleSolve[eq,tas,elimVars,"ExtraVariables"->params,Sequence@@FilterRules[opt,Options[PFSampleSolve]]];
+
 If[solf==={},
-Print["Factorization has no solution"];
+Print["Factorization of ",ep," not possible"];
 solf={ta[__]->0}
 ,
 solf=solf[[1]]];
-tAnsatzf0=tAnsatzf/.solf;
-If[Union[Cases[tAnsatzf0,ta[__],Infinity]]=!={},Print["extra variables in factorization"]];
-tAnsatzf0=tAnsatzf0/.ta[b__]:>ta[0,b]//Together;
-out=tAnsatzf0;
+tAnsatzf0=tAnsatzf/.solf//Together//Cancel;
 
-If[OptionValue["ReturnMatrix"],
-Atilde=Inverse[tAnsatzf0] . AMatrix . tAnsatzf0//Together;
-out={out,Atilde};
-];
+out=tAnsatzf0;
 
 out
 ];
