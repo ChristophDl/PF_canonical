@@ -501,7 +501,7 @@ solverlearn
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.3 PFTransform*)
 
 
@@ -613,14 +613,7 @@ If[atest===$Failed,Print["Reconstruction failed. Try increasing MaxDegree."];FFD
 If[atest===FFMissingPrimes,Print["Reconstruction failed. Try increasing MaxPrimes."];FFDeleteGraph[Tgraph];Return[$Failed]];
 
 FFDeleteGraph[Tgraph];
-,
-atest=FFInverse[TmatrixS] . (amatrixS . TmatrixS-(D[TmatrixS,xv]//.dervRl));
-atest=atest//Together//Cancel;
-];
 
-(*Do[atest=SquareRootToNumerator[atest,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]],{ii1,Length[fromSqrts]}];*)
-atest=SquareRootToNumerator[atest,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
-If[ffQ,
 If[!tryODQ,
 atest=ArrayReshape[atest,{sz,sz}];
 ,
@@ -629,7 +622,23 @@ Do[aout[[Sequence@@Adiffnz[[ii1]]]]=atest[[ii1]]
 ,{ii1,Length[Adiffnz]}];
 atest=aout;
 ];
+
+,
+atest=FFInverse[TmatrixS] . (amatrixS . TmatrixS-(D[TmatrixS,xv]//.dervRl));
+Do[
+If[atest[[ii1,ii2]]=!=amatrix[[ii1,ii2]],
+atest[[ii1,ii2]]=atest[[ii1,ii2]]//Together//Cancel;
+]
+,{ii1,Length[atest]},{ii2,Length[atest[[ii1]]]}];
 ];
+
+(*Do[atest=SquareRootToNumerator[atest,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]],{ii1,Length[fromSqrts]}];*)
+
+Do[
+If[atest[[ii1,ii2]]=!=amatrix[[ii1,ii2]],
+atest[[ii1,ii2]]=SquareRootToNumerator[atest[[ii1,ii2]],fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
+]
+,{ii1,Length[atest]},{ii2,Length[atest[[ii1]]]}];
 
 atest];
 
@@ -6311,7 +6320,7 @@ allinds
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.4 PFFactorizeEpsilon*)
 
 
