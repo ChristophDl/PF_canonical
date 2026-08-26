@@ -6337,7 +6337,7 @@ n=Length[AMatrix];
 tAnsatzf=Array[ta,{n,n}];
 
 If[masters===Automatic,
-If[allinds=!=Automatic,
+If[allinds===Automatic,
 allinds=BlockIndices[AMatrix,"GatherIndependentSectors"->False];
 ];
 Do[
