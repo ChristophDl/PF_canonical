@@ -1997,7 +1997,7 @@ out
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.14 SquareRootToNumerator*)
 
 
@@ -6311,17 +6311,21 @@ allinds
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.4 PFFactorizeEpsilon*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFFactorizeEpsilon]:=Join[{"Mu"->Automatic,"Masters"->Automatic,"ts"->tc},Options[PFSampleSolve]];
+Options[PFFactorizeEpsilon]:=Join[{"Mu"->Automatic,"Masters"->Automatic,"BlockIndices"->Automatic,"ts"->tc},Options[PFSampleSolve]];
 PFFactorizeEpsilon[AMatrix_,x_,ep_,OptionsPattern[]]:=Module[{opt,out,tAnsatzf,tas,eq,\[Mu],solf,tAnsatzf0,eqN,eqN2,eqN2F,ii1,ii2,allinds,ta,elimVars,n,temp,levelInds,params,masters,allintsG},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFactorizeEpsilon];
 \[Mu]=OptionValue["Mu"];
 masters=OptionValue["Masters"];
+allinds=OptionValue["BlockIndices"];
 ta=OptionValue["ts"];
+If[(masters=!=Automatic)&&(allinds=!=Automatic),
+Print["Please choose between manual BlockIndices and Masters"];
+Return[$Failed]];
 
 If[FreeQ[AMatrix/ep//Cancel,ep,Infinity],
 Return[IdentityMatrix[Length[AMatrix]]]];
@@ -6333,7 +6337,9 @@ n=Length[AMatrix];
 tAnsatzf=Array[ta,{n,n}];
 
 If[masters===Automatic,
+If[allinds=!=Automatic,
 allinds=BlockIndices[AMatrix,"GatherIndependentSectors"->False];
+];
 Do[
 If[Union[Flatten[AMatrix[[allinds[[ii1]],allinds[[ii2]]]]]]==={0},
 tAnsatzf[[allinds[[ii1]],allinds[[ii2]]]]=0
@@ -6362,6 +6368,10 @@ Print["error: masters list format not recognized"];
 
 tas=Cases[tAnsatzf,ta[__],Infinity]//Union;
 
+If[\[Mu]===Automatic,\[Mu]=-2];
+Quiet[
+Label["Newmu"];
+Check[
 eq=(AMatrix . tAnsatzf)/ep-((tAnsatzf . AMatrix)/\[Mu]/.{ep->\[Mu]});
 
 eq=eq//Flatten//Union;
@@ -6371,6 +6381,10 @@ temp=temp(PolynomialLCM@@Denominator[temp])//Cancel;
 temp=temp//Total;
 temp
 ,{ii1,Length[eq]}];
+,
+\[Mu]=\[Mu]+Sign[\[Mu]];
+Print["Matrix singular, trying next mu"];Goto["Newmu"],{Power::infy,Infinity::indet}];
+,{Power::infy,Infinity::indet}];
 
 params=Variables[AMatrix];
 elimVars=Select[params,MemberQ[{#},x,Infinity]&];
