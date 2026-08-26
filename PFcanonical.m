@@ -501,7 +501,7 @@ solverlearn
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.3 PFTransform*)
 
 
@@ -1019,7 +1019,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.8 FindPrimitive (only BFunctions based on PFSeriesLO)*)
 
 
@@ -1109,7 +1109,7 @@ Return[If[remQ,{0,in},0]];
 ansatzEK=PFRestrictFunctionsAndDerivatives[inFac,dervRls,x,Sequence@@FilterRules[opt,Options[PFRestrictFunctionsAndDerivatives]]];
 dervRls=Select[dervRls,MemberQ[ansatzEK,Integrate[#[[1]],x]]&];
 
-extraVars=Union[extraVars,Complement[Variables[{inFac}],{x},ansatzEK,fromSqrts[[All,1]]]];
+extraVars=Union[extraVars,Complement[Variables[{inFac,fromSqrts[[All,2,1]],singsAll}],{x},ansatzEK,fromSqrts[[All,1]]]];
 (*fromSqrts=Select[fromSqrts,MemberQ[{tst,dervRls[[All,2]]},#[[1]],Infinity]&];*)
 fromSqrts=Select[fromSqrts,MemberQ[{inFac},#[[1]],Infinity]&];
 sqrtRedRl={sqrt[n_][xs__]^a_:>sqrt[n][xs]^If[EvenQ[a],0,1] (sqrt[n][xs]/.fromSqrts)^(a-If[EvenQ[a],0,1])};
