@@ -1019,7 +1019,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitive (only BFunctions based on PFSeriesLO)*)
 
 
@@ -6031,13 +6031,13 @@ ACan=Ac ep;
 (*3.5 Combined functions*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.5.1 PFCanonicalize*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFCanonicalize]:=DeleteDuplicates[Join[{"ClearPFSeriesStorage"->True},Options[PFdecoupleA0],Options[PFTransform],Options[PFSolveDFactors],Options[BFunctionsFromPF],Options[RemoveRestA0],Options[RemoveSubLeading]]];
-PFCanonicalize[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,Atstx0,T0dec,A0dec,T0Norm,fromSqrts,nonPolInfo,Adec,dervRls,singsAll,ii1,ii2,LOListAll,Adec0,ARem,TRem,TRest,Tcan,verb,canGs,TepScale,rem,clearQ,Acan,dervRlsOld,singsOld,LOListOld},
+PFCanonicalize[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,Atstx,Atstx0,T0dec,A0dec,T0Norm,fromSqrts,nonPolInfo,Adec,dervRls,singsAll,ii1,ii2,LOListAll,Adec0,ARem,TRem,TRest,Tcan,verb,canGs,TepScale,rem,clearQ,Acan,dervRlsOld,singsOld,LOListOld,singsDelete,singsKeep,los},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCanonicalize];
 clearQ=OptionValue["ClearPFSeriesStorage"];
 If[clearQ,Clear[PFSeriesStorage]];
@@ -6061,7 +6061,7 @@ Adec=PFTransform[Atstx,T0Norm,x,"DerivativeRules"->dervRls,"SquareRoots"->fromSq
 singsAll=PFdenominators[Adec,x,ep|psi[_][_][__]|Y[_][_][__]];
 (*If[Union[Flatten[Adec]]=!={0},*)
 singsAll=Union[singsOld,singsAll];
-If[Union[Flatten[Adec]]=!={0},
+If[singsAll=!={},
 singsAll=DeleteCases[singsAll,\[Infinity]];
 singsAll=Append[singsAll,\[Infinity]];
 ];
@@ -6118,7 +6118,17 @@ Tcan=TepScale . T0Norm . TRem . TRest//Together//Cancel;
 Tcan=SquareRootToNumerator[Tcan,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
 (*Do[Tcan=SquareRootToNumerator[Tcan,fromSqrts[[ii1]],Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]],{ii1,Length[fromSqrts]}];*)
 
-(*{Adec0,ARem,TRest,BFunctions,functions,dervRls,fromSqrts,{singsAll,LOListAll}}*)
+(*deleting spurious singularities that have not appeared previously*)
+singsDelete=Table[
+los=PFSeriesLO[Acan,{x,singsAll[[ii1]]},"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll}];
+los=los//Flatten//Union//Min;
+If[los<-1,Print["error, not Fuchsian"]];
+(los>=0)&&FreeQ[singsOld,singsAll[[ii1]],{1}]
+,{ii1,Length[singsAll]-1}];
+singsDelete=Position[singsDelete,True][[All,1]];
+singsKeep=Complement[Range[Length[singsAll]],singsDelete];
+singsAll=singsAll[[singsKeep]];
+LOListAll[[All,2]]=LOListAll[[All,2,singsKeep]];
 
 {Tcan,Acan,fromSqrts,dervRls,{singsAll,LOListAll},canGs}
 ];
