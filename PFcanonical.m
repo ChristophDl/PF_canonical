@@ -2779,6 +2779,7 @@ Options[PFmapleRead]:={};
 PFmapleRead[file_String,OptionsPattern[]]:=Module[{comp,spos,opt},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFmapleRead];
 comp=ReadString[file];
+Global`tstout2=comp;
 spos=StringPosition[comp,":="][[1,2]];
 (*comp=StringTake[comp,{spos+3,-4}];*)
 comp=StringTake[comp,{spos+1,-1}];
@@ -2815,6 +2816,7 @@ string="mplinput := "<>string<>":";
 string="with(DEtools):
 "<>string<>"
 mploutput := DFactor(mplinput,["<>ToString[DF]<>","<>ToString[x]<>"]);
+mploutput := convert(mploutput, radical);
 save mploutput, \""<>outfile<>"\":
 ";
 st=OpenWrite[infile];
@@ -3169,8 +3171,6 @@ Return[out];
 Options[PFFuchsify0]:=DeleteDuplicates[DeleteCases[Join[{},Options[DefinePoleFreeGNew],Options[FindPrimitive],Options[PFTransform]],("ReturnRemainder"->_)]];
 PFFuchsify0[A0_,x_,OptionsPattern[]]:=Module[{opt,singsAll,LOListAll,out,nn,Atemp,Ttemp,ii1,ii2,ind1,ind2,inds0,dervRls,fromSqrts,sqrtRedRl,Gcounter,tempI,dervRlG,sqrtsFac,expList,t,canGs,canGstemp,canGscurr,monitorF,verb},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsify0];
-singsAll=singsAllIn;
-LOListAll=LOListAllIn;
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 verb=OptionValue["Verbose"];
 (*ansatzEK=OptionValue["Functions"];*)
@@ -6031,7 +6031,7 @@ ACan=Ac ep;
 (*3.5 Combined functions*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.5.1 PFCanonicalize*)
 
 
@@ -6207,13 +6207,13 @@ And@@poles
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.2 PFFuchsifyOffDiagonalBlocks*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFFuchsifyOffDiagonalBlocks]:=DeleteDuplicates[Join[{},Options[FindPrimitive]]];
-PFFuchsifyOffDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,ii1,ii2,ii3,ii4,n,n1,n2,TF,Tout,ADiagTest,temp,A11,A22,A21,epFactor,epFactorNum,epFactorDen,A21cs,maxEpOrder,Atemp,AtempF,Ttemp,Ttemp2},
+PFFuchsifyOffDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,ii1,ii2,ii3,ii4,n,n1,n2,TF,Tout,ADiagTest,temp,A11,A22,A21,epFactor,epFactorNum,epFactorDen,A21cs,maxEpOrder,Atemp,AtempF,Ttemp,Ttemp2,Gcounter,dervRlG,sqrtsFac,canGstemp},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsifyOffDiagonalBlocks];
 verb=OptionValue["Verbose"];
 If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
@@ -6221,6 +6221,10 @@ canGs=OptionValue["CanonicalGs"];
 fromSqrts=OptionValue["SquareRoots"];
 dervRls=OptionValue["DerivativeRules"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
+
+Gcounter=Integrate[dervRls[[All,1]],x];
+Gcounter=Union[Cases[{canGs,Ain,Gcounter},G[_][__],Infinity]];
+If[Gcounter==={},Gcounter=1,Gcounter=Gcounter[[-1,0,1]]+1];
 
 Atstx=Ain;
 n=Length[Atstx];
@@ -6274,7 +6278,15 @@ temp=FindPrimitive[AtempF[[ii4]],x,"Verbose"->(verb-1),"SquareRoots"->fromSqrts,
 If[temp===$Failed,
 Print[{ii1,ii2,ii3,ii4,epFactor}];
 Global`tstout=AtempF[[ii4]];
-Throw[Return[$Failed]];
+(*Throw[Return[$Failed]];*)
+MessagePrint[True,"Defining G["<>ToString[Gcounter]<>"] from element ",{ii1,ii2,ii3,ii4}];
+temp=DefinePoleFreeG[AtempF[[ii4]],x,"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeG]]]/.{G[0]->G[Gcounter]};
+If[temp===$Failed,Throw[Return[$Failed]]];
+{dervRlG,temp,sqrtsFac,canGstemp}=temp;
+(*ansatzEK=Append[ansatzEK,G[Gcounter][x]];*)
+dervRls=Join[dervRls,dervRlG];
+canGs=Complement[Append[canGs,G[Gcounter][x]],canGstemp];
+Gcounter=Gcounter+1;
 ];
 Ttemp2[[ii4]]=temp;
 ,{ii4,n1 n2}],ProgressBar[ii4,n1 n2]];
@@ -6283,10 +6295,10 @@ Ttemp2=ArrayReshape[Ttemp2,{n2,n1}];
 AppendTo[Ttemp,Ttemp2];
 
 ,{ii3,maxEpOrder+1}],ProgressBar[ii3,maxEpOrder+1]];
-
+Print["t3"];
 Ttemp=Sum[Ttemp[[ii3+1]]ep^(ii3-1),{ii3,0,maxEpOrder+1}];
 Ttemp=Ttemp epFactor//Together//Cancel;
-
+Print["t4"];
 TF=IdentityMatrix[n];
 TF[[indices[[ii1]],indices[[ii2]]]]=Ttemp;
 Atstx=PFTransform[Atstx,TF,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
