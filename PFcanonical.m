@@ -2230,7 +2230,7 @@ PFApartSeriesCoefficient[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApar
 PFApartSeriesCoefficient[in_,{x_,polyIn_,order_},opt:OptionsPattern[]]:=PFApartSeries[in,{x,polyIn,order},"SeriesCoefficient"->True,opt]
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.17 PFApartSeriesIntegrate & logFactorRl & PFII*)
 
 
@@ -2373,7 +2373,7 @@ If[MemberQ[{c0},x,Infinity],Print["c0 error: ",c0]];
 out=out-c0;*)
 
 out=out/.{a[_][__]->0};
-If[FreeQ[{out},cII,Infinity],Print["error: no integration constant left"]];
+If[(order>=0)&&FreeQ[{out},cII,Infinity],Print["error: no integration constant left: ", {in,x,polyIn,order}]];
 out=out/.{cII->0};
 out
 ];
@@ -3852,7 +3852,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.6 DefinePoleFreeG (series expansion)*)
 
 
@@ -4022,7 +4022,7 @@ Integrate[cExps,x]/.logFactorRl
 logs[[ii1]]=Union[Cases[{cExps},Log[_]|ArcTan[_]|ArcTanh[_]|RootSum[_,_]|PFII[__],Infinity]];
 logs[[ii1]]=Select[logs[[ii1]],MemberQ[{#},x,Infinity]&];
 cFix=If[MemberQ[{p},x,Infinity],
-temp=PFSeriesLO[cExps,{x,p}];
+temp=PFSeriesLO[cExps,{x,p},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];
 temp=If[Head[cExps]===Plus,(p^-temp #)&/@cExps,p^-temp cExps];
 CoefficientList[temp,Join[{Sqrt[p],x},sqrtsFacL]]
 ,
@@ -4644,7 +4644,7 @@ LOListAll[[All,2]]=LOListAll[[All,2,singPos[[1,1]]]];
 ];
 sqrts=Cases[functions,sqrt[_][__]];
 sqrtsLO=(sqrts/.fromSqrts);
-If[MemberQ[sqrtsLO,sqrt[_][__]],Print["error: not all square-roots provided"]];
+If[MemberQ[sqrtsLO,sqrt[_][__]],Print["error: not all square-roots provided: ",{in,x,x0In,fromSqrts,dervRls}]];
 sqrtsLO=sqrtsLO[[All,1]];
 If[x0===Infinity,
 sqrtsLO=-Exponent[sqrtsLO,x]/2;
@@ -6222,7 +6222,7 @@ And@@poles
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.2 PFFuchsifyOffDiagonalBlocks*)
 
 
