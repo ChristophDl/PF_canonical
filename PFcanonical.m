@@ -2229,7 +2229,7 @@ PFApartSeriesCoefficient[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApar
 PFApartSeriesCoefficient[in_,{x_,polyIn_,order_},opt:OptionsPattern[]]:=PFApartSeries[in,{x,polyIn,order},"SeriesCoefficient"->True,opt]
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.17 PFApartSeriesIntegrate & logFactorRl & PFII*)
 
 
@@ -2298,7 +2298,7 @@ out=PFApartSeries[out,{x,poly,order-1},"SeriesCoefficient"->False,Sequence@@Filt
 If[PossibleZeroQ[out],Return[0]];
 
 (*LO=PFSeriesLO[out,{x,poly},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];*)
-LO=PFSeriesLO[out,{x,poly}];
+LO=PFSeriesLO[out/.{sqrt[_][__]->1},{x,poly}];
 iis=Union[Cases[{out},PFII[__],Infinity]];
 iisExp=Exponent[out,#]&/@iis;
 sqrtStepSize=If[MemberQ[{out},poly^_Rational,Infinity],1/2,1];
@@ -2334,7 +2334,7 @@ out=ansatz/.asol[[1]];
 
 (*eqs=Coefficient[out,Log[poly]];*)
 iis=Union[Cases[{out},PFII[__],Infinity]];
-If[MemberQ[iis,cpsi[_][__],Infinity],
+If[MemberQ[iis,cpsi[_][__]|G[_],Infinity],
 out=out/.{PFII[a_,b_]:>PFII[Expand[a],b]}/.{PFII[a_Plus,b_]:>(PFII[#,b]&/@a)};
 iis=Union[Cases[{out},PFII[__],Infinity]];
 ];
@@ -2779,7 +2779,6 @@ Options[PFmapleRead]:={};
 PFmapleRead[file_String,OptionsPattern[]]:=Module[{comp,spos,opt},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFmapleRead];
 comp=ReadString[file];
-Global`tstout2=comp;
 spos=StringPosition[comp,":="][[1,2]];
 (*comp=StringTake[comp,{spos+3,-4}];*)
 comp=StringTake[comp,{spos+1,-1}];
@@ -3965,7 +3964,7 @@ Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
 check=Table[PFSeriesLO[outExps[[ii1]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
 check[[-1]]=check[[-1]]-2;
 If[!AllTrue[check,#>=(-1)&],Print["error: not all poles subtracted! ",check]];
-
+Print[1];
 (*outExpsI=Integrate[outExps,x];*)
 outExpsI=Table[p=singsAllN[[ii1]];
 If[MemberQ[{p},x,Infinity],
@@ -3976,7 +3975,8 @@ Integrate[outExps[[ii1]],x]/.logFactorRl
 ,{ii1,Length[singsAllN]}];
 (*Print[outExps];
 Print[outExpsI];*)
-
+Global`tstout3={newGDerv,outExps,outExpsI};
+Print[2];
 logs=Union[Cases[{#},Log[_]|ArcTan[_]|ArcTanh[_]|RootSum[_,_]|PFII[__],Infinity]]&/@outExpsI;
 logs=Select[#,MemberQ[{#},x,Infinity]&]&/@logs;
 
@@ -3985,6 +3985,7 @@ Do[If[logs[[ii1]]==={},AppendTo[GfixL,{}];Continue[]];
 Gfix=Coefficient[Normal[outExpsI[[ii1]]],#]&/@logs[[ii1]];
 Gcs=Union[Cases[{Gfix},G[_],Infinity]];
 If[Gcs==={},Gfix={},
+Print["1: ",ii1," ",Gfix];
 Gfix=Quiet[Solve[Gfix==0,Gcs],{Solve::svars}];
 ];
 If[Gfix==={},
@@ -4630,7 +4631,9 @@ LOListAll[[All,2]]=0;
 LOListAll[[All,2]]=LOListAll[[All,2,singPos[[1,1]]]];
 ];
 sqrts=Cases[functions,sqrt[_][__]];
-sqrtsLO=(sqrts/.fromSqrts)[[All,1]];
+sqrtsLO=(sqrts/.fromSqrts);
+If[MemberQ[sqrtsLO,sqrt[_][__]],Print["error: not all square-roots provided"]];
+sqrtsLO=sqrtsLO[[All,1]];
 If[x0===Infinity,
 sqrtsLO=-Exponent[sqrtsLO,x]/2;
 ,
@@ -4846,7 +4849,7 @@ functionOrders
 
 
 (* ::Input::Initialization:: *)
-Options[PFcMatrices]:=DeleteDuplicates[Join[{"ReturnBcSolution"->False,"FixConstants"->True,"DerivativeRules"->{},"LOInfo"->{{},{}},"ReturnNewLO"->False},DeleteCases[Join[Options[PFFrobeniusSolve]],("NrOfSolutions"->_)]]];
+Options[PFcMatrices]:=DeleteDuplicates[Join[{"ReturnBcSolution"->False,"FixConstants"->True,"DerivativeRules"->{},"LOInfo"->{{},{}},"ReturnNewLO"->False,"SquareRoots"->{}},DeleteCases[Join[Options[PFFrobeniusSolve]],("NrOfSolutions"->_)]]];
 
 
 (* ::Input::Initialization:: *)
@@ -6277,7 +6280,7 @@ monitorF[Do[
 temp=FindPrimitive[AtempF[[ii4]],x,"Verbose"->(verb-1),"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 If[temp===$Failed,
 Print[{ii1,ii2,ii3,ii4,epFactor}];
-Global`tstout=AtempF[[ii4]];
+AppendTo[Global`tstout,{AtempF[[ii4]],fromSqrts,dervRls,{singsAll,LOListAll},canGs,DownValues[PFSeriesStorage]}];
 (*Throw[Return[$Failed]];*)
 MessagePrint[True,"Defining G["<>ToString[Gcounter]<>"] from element ",{ii1,ii2,ii3,ii4}];
 temp=DefinePoleFreeG[AtempF[[ii4]],x,"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeG]]]/.{G[0]->G[Gcounter]};
@@ -6295,10 +6298,10 @@ Ttemp2=ArrayReshape[Ttemp2,{n2,n1}];
 AppendTo[Ttemp,Ttemp2];
 
 ,{ii3,maxEpOrder+1}],ProgressBar[ii3,maxEpOrder+1]];
-Print["t3"];
+
 Ttemp=Sum[Ttemp[[ii3+1]]ep^(ii3-1),{ii3,0,maxEpOrder+1}];
 Ttemp=Ttemp epFactor//Together//Cancel;
-Print["t4"];
+
 TF=IdentityMatrix[n];
 TF[[indices[[ii1]],indices[[ii2]]]]=Ttemp;
 Atstx=PFTransform[Atstx,TF,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
