@@ -393,7 +393,6 @@ G=Global`G;
 sqrt=Global`sqrt;
 Y=Global`Y;
 cpsi=Global`cpsi;
-cII=Global`cII;
 
 
 (* ::Chapter:: *)
@@ -2267,7 +2266,7 @@ PFII[0,_]:=0;
 
 
 (* ::Input::Initialization:: *)
-Options[PFApartSeriesIntegrate]:=DeleteDuplicates[Join[{},Options[PFApartSeries]]];
+Options[PFApartSeriesIntegrate]:=DeleteDuplicates[Join[{"IntegrationConstant"->0},Options[PFApartSeries]]];
 
 
 (* ::Input::Initialization:: *)
@@ -2275,11 +2274,12 @@ PFApartSeriesIntegrate[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApartS
 
 
 (* ::Input::Initialization:: *)
-PFApartSeriesIntegrate[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,fromSqrts,distributeQ,coeffQ,a,as,rS,polySings,logs,asol,ii1,ii2,logtst,temp,c0,sqrtRedRl,sqrtDervRl,sqrtFac,toSqrts,LO,ordersShift,ansatz,ansatzDerv,eqs,log,iis,iisExp,consts,iisRl,sqrtStepSize,ansatzII,c0Vars},
+PFApartSeriesIntegrate[in_,{x_,polyIn_,order_},OptionsPattern[]]:=Module[{opt,out,poly,denPos,fromSqrts,distributeQ,coeffQ,a,as,rS,polySings,logs,asol,ii1,ii2,logtst,temp,c0,sqrtRedRl,sqrtDervRl,sqrtFac,toSqrts,LO,ordersShift,ansatz,ansatzDerv,eqs,log,iis,iisExp,consts,iisRl,sqrtStepSize,ansatzII,c0Vars,cII,cII0},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeriesIntegrate];
 fromSqrts=OptionValue["SquareRoots"];
 distributeQ=OptionValue["Distribute"];
 coeffQ=OptionValue["SeriesCoefficient"];
+cII0=OptionValue["IntegrationConstant"];
 poly=polyIn;
 out=in;
 fromSqrts=Select[fromSqrts,MemberQ[{out},#[[1]],Infinity]&];
@@ -2374,7 +2374,8 @@ out=out-c0;*)
 
 out=out/.{a[_][__]->0};
 If[(order>=0)&&FreeQ[{out},cII,Infinity],Print["error: no integration constant left: ", {in,x,polyIn,order}]];
-out=out/.{cII->0};
+(*out=out/.{cII->0};*)
+out=out/.{cII->cII0};
 out
 ];
 
@@ -4555,7 +4556,7 @@ out
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.10 PFSeriesLO*)
 
 
@@ -4643,6 +4644,7 @@ LOListAll[[All,2]]=0;
 LOListAll[[All,2]]=LOListAll[[All,2,singPos[[1,1]]]];
 ];
 sqrts=Cases[functions,sqrt[_][__]];
+sqrts=Select[sqrts,MemberQ[{#},x,Infinity]&];
 sqrtsLO=(sqrts/.fromSqrts);
 If[MemberQ[sqrtsLO,sqrt[_][__]],Print["error: not all square-roots provided: ",{in,x,x0In,fromSqrts,dervRls}]];
 sqrtsLO=sqrtsLO[[All,1]];
@@ -5174,7 +5176,7 @@ Options[PFSeries]:={"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}},"F
 
 
 (* ::Input::Initialization:: *)
-PFSeries[in_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,YTemp,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,psiExpTempL,allExps,Gtemp,GtempExp,x0,poly,polyQ,infextra,ii1,ii2,iipsi,cM,logTst,logTstlogs,YTempExp,fixcpsisQ,c0,helperF,Gconst,neededSolutions,helper0,temp,tempLO,nzPos,sqrts,order,fromSqrts,homGRule},
+PFSeries[in_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,YTemp,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,psiExpTempL,allExps,Gtemp,GtempExp,x0,poly,polyQ,infextra,ii1,ii2,iipsi,cM,logTst,logTstlogs,YTempExp,fixcpsisQ,c0,helperF,Gconst,neededSolutions,helper0,temp,tempLO,nzPos,sqrts,order,fromSqrts,homGRule,G0},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeries];
 dervRls=OptionValue["DerivativeRules"];
 fixcpsisQ=OptionValue["FixConstants"];
@@ -5382,11 +5384,14 @@ If[Head[Gconst]===PFSeriesStorage,
 Gconst=Gtemp[[1,0]]];
 
 If[polyQ,
-GtempExp=PFApartSeriesIntegrate[GtempExp,{x,poly,Gtemp[[2]]},Sequence@@FilterRules[opt,Options[PFApartSeriesIntegrate]]];
+GtempExp=PFApartSeriesIntegrate[GtempExp,{x,poly,Gtemp[[2]]},"IntegrationConstant"->G0,Sequence@@FilterRules[opt,Options[PFApartSeriesIntegrate]]];
 (*GtempExp=GtempExp//Normal//TrigToExp;
 c0=PFApartSeriesCoefficient[GtempExp,{x,poly,0},Sequence@@FilterRules[opt,Options[PFApartSeries]]]/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__]->0,x->0};
 GtempExp=GtempExp-c0;*)
-GtempExp=GtempExp+Gconst;
+
+GtempExp=GtempExp/.{G0->Gconst};
+(*GtempExp=GtempExp+Gconst;*)
+
 (*GtempExp=PFApartSeries[GtempExp,{x,poly,Gtemp[[2]]},Sequence@@FilterRules[opt,Options[PFApartSeries]]];*)
 ,
 GtempExp=Integrate[GtempExp,x]/.logFactorRl;
