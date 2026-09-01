@@ -393,6 +393,7 @@ G=Global`G;
 sqrt=Global`sqrt;
 Y=Global`Y;
 cpsi=Global`cpsi;
+cII=Global`cII;
 
 
 (* ::Chapter:: *)
@@ -2282,7 +2283,6 @@ coeffQ=OptionValue["SeriesCoefficient"];
 poly=polyIn;
 out=in;
 fromSqrts=Select[fromSqrts,MemberQ[{out},#[[1]],Infinity]&];
-sqrtFac=Times@@fromSqrts[[All,1]];
 sqrtRedRl={sqrt[n_][xs__]^a_:>sqrt[n][xs]^If[EvenQ[a],0,1] (sqrt[n][xs]/.fromSqrts)^(a-If[EvenQ[a],0,1])};
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
 toSqrts=RuleDelayed@@@Table[fromSqrts[[ii1,2,1]]^a_Rational->fromSqrts[[ii1,1]]fromSqrts[[ii1,2,1]]^(a-1/2),{ii1,Length[fromSqrts]}];
@@ -2293,17 +2293,21 @@ If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
 poly=Times@@Power@@@poly;
 
 out=out/.Select[fromSqrts,#[[2,1]]===poly&];
+(*sqrtFac=Times@@fromSqrts[[All,1]];*)
+sqrtFac=Times@@Select[fromSqrts,#[[2,1]]=!=poly&][[All,1]];
 
 out=PFApartSeries[out,{x,poly,order-1},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
-If[PossibleZeroQ[out],Return[0]];
+(*If[PossibleZeroQ[out],Return[0]];*)
 
 (*LO=PFSeriesLO[out,{x,poly},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];*)
 LO=PFSeriesLO[out/.{sqrt[_][__]->1},{x,poly}];
+If[LO===\[Infinity],LO=0];
 iis=Union[Cases[{out},PFII[__],Infinity]];
 iisExp=Exponent[out,#]&/@iis;
 sqrtStepSize=If[MemberQ[{out},poly^_Rational,Infinity],1/2,1];
 
 ansatz=Sum[sqrtFac PFpolyAnsatz[x,Exponent[poly,x]-1,a[ii1]]poly^ii1,{ii1,1+LO,order,sqrtStepSize}];
+If[LO>-1,ansatz=ansatz+sqrtFac a[0][0]];
 ansatzII=ansatz;
 
 If[(order>=0)&&(LO<0),
@@ -2313,9 +2317,10 @@ ansatzII=ansatzII+Sum[(ansatz/.{a[b_][c_]:>a[b][c,ii1,ii2]})iis[[ii1]]^ii2,{ii2,
 ,{ii1,Length[iis]}];
 ansatz=ansatzII;
 ,
-ansatz=ansatz+sqrtFac^0 PFII[PFpolyAnsatz[x,Exponent[poly,x]-1,a[log]]/poly,x];
+ansatz=ansatz+sqrtFac^0PFII[sqrtFac^1 PFpolyAnsatz[x,Exponent[poly,x]-1,a[log]]/poly,x];
 ];
 ];
+ansatz=ansatz/.{a[0][0]->cII};
 
 iis=Union[Cases[{ansatz,iis},PFII[__],Infinity]];
 as=Union[Cases[{ansatz,iis[[All,1]]},a[_][__],Infinity]];
@@ -2326,10 +2331,11 @@ eqs=If[Head[eqs]===Plus,(#(poly^(-LO+1)))&/@eqs,eqs(poly^(-LO+1))];
 eqs=PFApartSeries[eqs,{x,poly,order-LO},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 eqs=CoefficientList[eqs,Sqrt[poly]];
 eqs=CoefficientList[eqs,Join[iis,fromSqrts[[All,2]],{x}]];
+eqs=CoefficientList[eqs,fromSqrts[[All,1]]];
 (*Print[{ansatz,as,iis,eqs}/.{a->Global`a,log->Global`log}];*)
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}];
 If[asol==={},Print["PFApartSeriesIntegrate unsuccessful: ",{in,{x,poly,order}}];Return[$Failed]];
-(*Print[{ansatz,asol}/.{a->Global`a,log->Global`log}];*)
+(*Print[{eqs,ansatz,asol,LO}/.{a->Global`a,log->Global`log}];*)
 out=ansatz/.asol[[1]];
 
 (*eqs=Coefficient[out,Log[poly]];*)
@@ -2339,7 +2345,8 @@ out=out/.{PFII[a_,b_]:>PFII[Expand[a],b]}/.{PFII[a_Plus,b_]:>(PFII[#,b]&/@a)};
 iis=Union[Cases[{out},PFII[__],Infinity]];
 ];
 iisRl=Table[temp=PFFactorList[iis[[ii1,1]]];
-consts=Select[temp,Intersection[Variables[#],Variables[iis[[ii1,2]]]]==={}&];
+(*consts=Select[temp,Intersection[Variables[#],Variables[iis[[ii1,2]]]]==={}&];*)
+consts=Select[temp,FreeQ[{#},Alternatives@@Variables[{iis[[ii1,2]]}]]&];
 temp=Times@@Power@@@Complement[temp,consts];
 consts=Times@@Power@@@consts;
 consts PFII[temp,iis[[ii1,2]]]
@@ -2352,17 +2359,22 @@ eqs=eqs//Together//Cancel//Numerator;
 eqs=CoefficientList[eqs,Join[fromSqrts[[All,2]],{x}]];
 asol=Quiet[Solve[eqs==0,as],{Solve::svars}]//Flatten;
 out=out/.asol;
+
 c0=PFApartSeriesCoefficient[out,{x,poly,0},Sequence@@FilterRules[opt,Options[PFApartSeriesCoefficient]]];
 (*c0Vars=Complement[Variables[c0],as];*)
 c0Vars=Join[Union[Cases[{c0},PFII[__],Infinity]],{x}];
 c0Vars={CoefficientList[c0,c0Vars]}//Flatten//Union;
-Do[asol=Quiet[Solve[c0Vars[[ii1]]==0,as],{Solve::svars}]//Flatten;
+Do[asol=Quiet[Solve[c0Vars[[ii1]]==0,Append[as,dummy]],{Solve::svars}]//Flatten;
 {c0Vars,c0,out}={c0Vars,c0,out}/.asol;
 ,{ii1,Length[c0Vars]}];
-c0=c0/.{PFII[__]->0,Log[_]->0,sqrt[_][__]->0,x->0};
+
+(*c0=c0/.{PFII[__]->0,Log[_]->0,sqrt[_][__]->0,x->0};
 If[MemberQ[{c0},x,Infinity],Print["c0 error: ",c0]];
-out=out-c0;
+out=out-c0;*)
+
 out=out/.{a[_][__]->0};
+If[FreeQ[{out},cII,Infinity],Print["error: no integration constant left"]];
+out=out/.{cII->0};
 out
 ];
 
@@ -3840,7 +3852,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.6 DefinePoleFreeG (series expansion)*)
 
 
