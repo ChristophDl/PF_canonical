@@ -2266,7 +2266,7 @@ PFII[0,_]:=0;
 
 
 (* ::Input::Initialization:: *)
-Options[PFApartSeriesIntegrate]:=DeleteDuplicates[Join[{"IntegrationConstant"->0},Options[PFApartSeries]]];
+Options[PFApartSeriesIntegrate]:=DeleteDuplicates[Join[{"IntegrationConstant"->0,"ForceSquareRootFactor"->None},Options[PFApartSeries]]];
 
 
 (* ::Input::Initialization:: *)
@@ -2280,6 +2280,7 @@ fromSqrts=OptionValue["SquareRoots"];
 distributeQ=OptionValue["Distribute"];
 coeffQ=OptionValue["SeriesCoefficient"];
 cII0=OptionValue["IntegrationConstant"];
+sqrtFac=OptionValue["ForceSquareRootFactor"];
 poly=polyIn;
 out=in;
 fromSqrts=Select[fromSqrts,MemberQ[{out},#[[1]],Infinity]&];
@@ -2294,7 +2295,13 @@ poly=Times@@Power@@@poly;
 
 out=out/.Select[fromSqrts,#[[2,1]]===poly&];
 (*sqrtFac=Times@@fromSqrts[[All,1]];*)
+If[sqrtFac===None,
 sqrtFac=Times@@Select[fromSqrts,#[[2,1]]=!=poly&][[All,1]];
+,
+If[MemberQ[(Union[Cases[{sqrtFac},sqrt[_][__],Infinity]]/.fromSqrts)[[All,1]],poly,{1}],
+Print["error: poly in square-roots"];
+];
+];
 
 out=PFApartSeries[out,{x,poly,order-1},"SeriesCoefficient"->False,Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 (*If[PossibleZeroQ[out],Return[0]];*)
@@ -4556,7 +4563,7 @@ out
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.10 PFSeriesLO*)
 
 
@@ -5167,7 +5174,7 @@ allcMs
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.13 PFSeries*)
 
 
@@ -5176,7 +5183,7 @@ Options[PFSeries]:={"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}},"F
 
 
 (* ::Input::Initialization:: *)
-PFSeries[in_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,YTemp,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,psiExpTempL,allExps,Gtemp,GtempExp,x0,poly,polyQ,infextra,ii1,ii2,iipsi,cM,logTst,logTstlogs,YTempExp,fixcpsisQ,c0,helperF,Gconst,neededSolutions,helper0,temp,tempLO,nzPos,sqrts,order,fromSqrts,homGRule,G0},
+PFSeries[in_,{x_,x0In_,orderIn_},OptionsPattern[]]:=Module[{opt,verb,out,dervRls,neededOrders,psis,Ys,YTemp,Gs,psiTemp,psif,bspsi,dervOrderPsi,psiExpTemp,psiExpTempL,allExps,Gtemp,GtempExp,x0,poly,polyQ,infextra,ii1,ii2,iipsi,cM,logTst,logTstlogs,YTempExp,fixcpsisQ,c0,helperF,Gconst,neededSolutions,helper0,temp,tempLO,nzPos,sqrts,order,fromSqrts,homGRule,G0,sqrtFac},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeries];
 dervRls=OptionValue["DerivativeRules"];
 fixcpsisQ=OptionValue["FixConstants"];
@@ -5200,7 +5207,9 @@ poly=Times@@Power@@@poly;
 If[polyQ,
 x0=poly;
 helperF[ex_List,fs_,repl_,or_]:=helperF[#,fs,repl,or]&/@ex;
-helperF[ex_,fs_,repl_,or_]:=PFApartSeries[Total[PFApartSeries[#/.repl,{x,poly,or},Sequence@@FilterRules[opt,Options[PFApartSeries]]]&/@PFCollectFunctions[ex,fs,"ListOutput"->True]],{x,poly,or},Sequence@@FilterRules[opt,Options[PFApartSeries]]];
+helperF[ex_,fs_,repl_,or_]:=PFApartSeries[Total[PFApartSeries[
+SquareRootToNumerator[#/.repl,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]]
+,{x,poly,or},Sequence@@FilterRules[opt,Options[PFApartSeries]]]&/@PFCollectFunctions[ex,fs,"ListOutput"->True]],{x,poly,or},Sequence@@FilterRules[opt,Options[PFApartSeries]]];
 ];
 
 out=in//Normal;
@@ -5364,6 +5373,8 @@ GtempExp=PFSeriesStorage[Gtemp[[1]],{x,x0,Gtemp[[2]]}];
 
 If[Head[GtempExp]===PFSeriesStorage,
 GtempExp=D[Gtemp[[1]],x]//.dervRls;
+sqrtFac=Union[Cases[{GtempExp},sqrt[_][__],Infinity]];
+sqrtFac=Times@@Select[sqrtFac,(#/.fromSqrts)[[1]]=!=poly&];
 infextra=If[(x0===Infinity)||(poly===1/x),1,-1];
 (*/.allExps;
 GtempExp=PFCollectFunctions[GtempExp,allExps[[All,1]]];*)
@@ -5384,11 +5395,10 @@ If[Head[Gconst]===PFSeriesStorage,
 Gconst=Gtemp[[1,0]]];
 
 If[polyQ,
-GtempExp=PFApartSeriesIntegrate[GtempExp,{x,poly,Gtemp[[2]]},"IntegrationConstant"->G0,Sequence@@FilterRules[opt,Options[PFApartSeriesIntegrate]]];
+GtempExp=PFApartSeriesIntegrate[GtempExp,{x,poly,Gtemp[[2]]},"IntegrationConstant"->G0,"ForceSquareRootFactor"->sqrtFac,Sequence@@FilterRules[opt,Options[PFApartSeriesIntegrate]]];
 (*GtempExp=GtempExp//Normal//TrigToExp;
 c0=PFApartSeriesCoefficient[GtempExp,{x,poly,0},Sequence@@FilterRules[opt,Options[PFApartSeries]]]/.{Log[_]|ArcTanh[_]|ArcTan[_]|RootSum[_,_]|PFII[__]->0,x->0};
 GtempExp=GtempExp-c0;*)
-
 GtempExp=GtempExp/.{G0->Gconst};
 (*GtempExp=GtempExp+Gconst;*)
 
