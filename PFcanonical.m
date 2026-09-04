@@ -501,7 +501,7 @@ solverlearn
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.3 PFTransform*)
 
 
@@ -541,7 +541,8 @@ If[ffQ=!=True,tryODQ=False];
 (*AppendTo[Global`tstout,{amatrix,Tmatrix,opt}];*)
 (*graphvars=OptionValue["Variables"];*)
 (*sqrtRedRl=Table[With[{sq=fromSqrts[[ii1,1]],sq2=fromSqrts[[ii1,2,1]]},sq^a_:>sq^If[EvenQ[a],0,1] sq2^((a-If[EvenQ[a],0,1])/2)],{ii1,Length[fromSqrts]}];*)
-sqrtDervRl=Thread[D[fromSqrts[[All,1]],xv]->(D[fromSqrts[[All,2,1]],xv]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])];
+(*sqrtDervRl=Thread[D[fromSqrts[[All,1]],xv]->(D[fromSqrts[[All,2,1]],xv]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])];*)
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],xv]->(D[fromSqrts[[All,2]]^2,xv]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)];
 dervRl=Join[dervRl,sqrtDervRl];
 
 If[ffQ,
@@ -1970,7 +1971,7 @@ If[LEQ,FFDeleteGraph[LaurentGraph]];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.13 ReduceSquareRoot*)
 
 
@@ -1988,7 +1989,8 @@ Do[out=ReduceSquareRoot[out,fromSqrt[[ii1]],Sequence@@opt],{ii1,Length[fromSqrt]
 Return[out]
 ];
 sq=fromSqrt[[1]];
-sq2=fromSqrt[[2,1]];
+(*sq2=fromSqrt[[2,1]];*)
+sq2=fromSqrt[[2]]^2;
 (*If[FreeQ[{in},sq,Infinity],Return[in]];*)
 exp=Exponent[in,sq];
 If[exp<=1,Return[in]];
@@ -2024,7 +2026,8 @@ Do[out=SquareRootToNumerator[out,fromSqrt[[ii1]],Sequence@@opt],{ii1,Length[from
 Return[out]
 ];
 sq=fromSqrt[[1]];
-sq2=fromSqrt[[2,1]];
+(*sq2=fromSqrt[[2,1]];*)
+sq2=fromSqrt[[2]]^2;
 (*If[FreeQ[{in},sq,Infinity],Return[in]];*)
 (*sqrtRedRl={sq^a_:>sq^If[EvenQ[a],0,1] sq2^((a-If[EvenQ[a],0,1])/2)};*)
 {num,den}=NumeratorDenominator[in];
@@ -3187,7 +3190,7 @@ Return[out];
 
 
 (* ::Input::Initialization:: *)
-Options[PFFuchsify0]:=DeleteDuplicates[DeleteCases[Join[{},Options[DefinePoleFreeGNew],Options[FindPrimitive],Options[PFTransform]],("ReturnRemainder"->_)]];
+Options[PFFuchsify0]:=DeleteDuplicates[DeleteCases[Join[{},Options[DefinePoleFreeG],Options[FindPrimitive],Options[PFTransform]],("ReturnRemainder"->_)]];
 PFFuchsify0[A0_,x_,OptionsPattern[]]:=Module[{opt,singsAll,LOListAll,out,nn,Atemp,Ttemp,ii1,ii2,ind1,ind2,inds0,dervRls,fromSqrts,sqrtRedRl,Gcounter,tempI,dervRlG,sqrtsFac,expList,t,canGs,canGstemp,canGscurr,monitorF,verb},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsify0];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
@@ -3866,7 +3869,7 @@ If[skipQ,sqrtsFac=False];
 
 (* ::Input::Initialization:: *)
 Options[DefinePoleFreeG]:=DeleteDuplicates[Join[{"SquareRoots"->{},"SkipGPoleSubtraction"->False,"Verbose"->1,"DerivativeRules"->{},"LOInfo"->{{},{}},"FixConstants"->True,"IgnoreLogWarnings"->False,"TryIntegratingOutDerivatives"->False}]];
-DefinePoleFreeG[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs,functions,psis,Ys,ansatz,a,minPowers,ansatzExp,eqs,temp,as,asol,newGDervRl,addITotal,check,ansatzExpDerv,oldValues,cExps,cFix,cpsis,ctst,cFixOld,cM,lotemp,Gs,inFac,addITotalSub,newGDervSub,IOutG,d,f,tdOutQ},
+DefinePoleFreeG[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs,functions,psis,Ys,ansatz,a,minPowers,ansatzExp,eqs,temp,as,asol,newGDervRl,addITotal,check,ansatzExpDerv,oldValues,cExps,cFix,cpsis,ctst,cFixOld,cM,lotemp,Gs,inFac,addITotalSub,newGDervSub,IOutG,d,f,tdOutQ,oldValuesMod},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[DefinePoleFreeG];
 skipQ=OptionValue["SkipGPoleSubtraction"];
 verb=OptionValue["Verbose"];
@@ -3984,7 +3987,6 @@ Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
 check=Table[PFSeriesLO[outExps[[ii1]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
 check[[-1]]=check[[-1]]-2;
 If[!AllTrue[check,#>=(-1)&],Print["error: not all poles subtracted! ",check]];
-Print[1];
 (*outExpsI=Integrate[outExps,x];*)
 outExpsI=Table[p=singsAllN[[ii1]];
 If[MemberQ[{p},x,Infinity],
@@ -3995,17 +3997,20 @@ Integrate[outExps[[ii1]],x]/.logFactorRl
 ,{ii1,Length[singsAllN]}];
 (*Print[outExps];
 Print[outExpsI];*)
-Global`tstout3={newGDerv,outExps,outExpsI};
-Print[2];
+(*Global`tstout3={newGDerv,outExps,outExpsI};*)
+
 logs=Union[Cases[{#},Log[_]|ArcTan[_]|ArcTanh[_]|RootSum[_,_]|PFII[__],Infinity]]&/@outExpsI;
 logs=Select[#,MemberQ[{#},x,Infinity]&]&/@logs;
 
 GfixL={};
 Do[If[logs[[ii1]]==={},AppendTo[GfixL,{}];Continue[]];
-Gfix=Coefficient[Normal[outExpsI[[ii1]]],#]&/@logs[[ii1]];
+(*Gfix=Coefficient[Normal[outExpsI[[ii1]]],#]&/@logs[[ii1]];*)
+Gfix=Table[temp=Normal[outExpsI[[ii1]]];
+Table[Coefficient[temp,logs[[ii1,ii2]],ii3],{ii3,Exponent[temp,logs[[ii1,ii2]]]}]
+,{ii2,Length[logs[[ii1]]]}];
+Gfix=CoefficientList[Numerator[Cancel[Together[Gfix]]],Prepend[fromSqrts[[All,1]],x]]//Flatten//Union;
 Gcs=Union[Cases[{Gfix},G[_],Infinity]];
 If[Gcs==={},Gfix={},
-Print["1: ",ii1," ",Gfix];
 Gfix=Quiet[Solve[Gfix==0,Gcs],{Solve::svars}];
 ];
 If[Gfix==={},
@@ -4018,8 +4023,8 @@ If[(!OptionValue["IgnoreLogWarnings"])&&(OptionValue["FixConstants"]===True),
 Print["         proceeding with analytic bc's"];
 p=singsAllN[[ii1]];
 oldValues=DownValues[PFSeriesStorage];
-oldValues=Select[oldValues,(#[[1,1,2,2]]=!=p)||(#[[1,1,1,0]]===G)||(#[[1,1,1,0]]===cpsi)&];
-DownValues[PFSeriesStorage]=oldValues;
+oldValuesMod=Select[oldValues,(#[[1,1,2,2]]=!=p)||(#[[1,1,1,0]]===G)||(#[[1,1,1,0]]===cpsi)&];
+DownValues[PFSeriesStorage]=oldValuesMod;
 cExps=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},"FixConstants"->False,
 Sequence@@FilterRules[opt,Options[PFSeries]]];
 cExps=If[MemberQ[{p},x,Infinity],
@@ -4041,8 +4046,10 @@ cFix=DeleteCases[Numerator[cFix//Together//Cancel],0]//Union;
 cFix=(Times@@Power@@@Select[PFFactorList[#],MemberQ[{#},cpsi[_][__],Infinity]&])&/@cFix;
 cpsis=Union[Cases[{cFix},cpsi[_][__],Infinity]];
 ctst=Quiet[Solve[cFix==0,cpsis],{Solve::svars}];
-If[ctst==={},Print["Error: cannot remove log through c's either: ",cExps]];
+If[ctst==={},Print["         Warning: cannot remove log through c's either -- keeping it"];
 DownValues[PFSeriesStorage]=oldValues;
+,
+DownValues[PFSeriesStorage]=oldValuesMod;
 cFixOld=PFSeriesStorage[cpsis[[1,0]],{x,p}];
 If[Head[cFixOld]===PFSeriesStorage,cFixOld={}];
 PFSeriesStorage[cpsis[[1,0]],{x,p}]=Append[cFixOld,{cFix}];
@@ -4060,6 +4067,7 @@ Integrate[cExps,x]/.logFactorRl
 logs[[ii1]]=Union[Cases[{cExps},Log[_]|ArcTan[_]|ArcTanh[_]|RootSum[_,_]|PFII[__],Infinity]];
 logs[[ii1]]=Select[logs[[ii1]],MemberQ[{#},x,Infinity]&];
 If[logs[[ii1]]=!={},Print["         Warning: log still there in G"]];
+];
 ];
 ,
 Gfix=Gfix[[1]];
@@ -5152,7 +5160,7 @@ Print["error: no bc values"]
 (*Print["Relaxing zero condition for bc's"];*)
 Print["         Removing zero condition for bc's, log will likely remain"];
 relaxQ=True;Goto["relax"]
-],{Minimize::infeas}],{Minimize::infeas}];
+],{Minimize::infeas}],{Minimize::infeas,Minimize::consc}];
 If[Head[cfix]===Minimize,Pause[3]];
 cfix[[2,All,2]]=-cfix[[2,All,2]];
 cfix=cfix[[2]];
@@ -5161,8 +5169,12 @@ cfix=cfix[[2]];
 cfix=FindInstance[nzcondComb,cfixVars,Integers];
 ,
 cfix=FindInstance[nzcondComb,cfixVars,Rationals];
-,{FindInstance::nsmet}],{FindInstance::nsmet}];
-If[(cfix===$Failed)||(Head[cfix]===FindInstance),Print["FindInstance failed"]];
+]
+,{FindInstance::nsmet,FindInstance::nddc}];
+If[(cfix===$Failed)||(Head[cfix]===FindInstance),Print["         FindInstance failed -> Removing zero condition for bc's, log will likely remain"];
+relaxQ=True;
+Goto["relax"];
+];
 cfix=cfix[[1]];
 ];
 (*cM=cM/.cfix;
@@ -5174,7 +5186,7 @@ allcMs
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.13 PFSeries*)
 
 
@@ -6237,13 +6249,13 @@ And@@poles
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.2 PFFuchsifyOffDiagonalBlocks*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFFuchsifyOffDiagonalBlocks]:=DeleteDuplicates[Join[{},Options[FindPrimitive]]];
-PFFuchsifyOffDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,ii1,ii2,ii3,ii4,n,n1,n2,TF,Tout,ADiagTest,temp,A11,A22,A21,epFactor,epFactorNum,epFactorDen,A21cs,maxEpOrder,Atemp,AtempF,Ttemp,Ttemp2,Gcounter,dervRlG,sqrtsFac,canGstemp},
+PFFuchsifyOffDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,ii1,ii2,ii3,ii4,ii5,n,n1,n2,TF,Tout,ADiagTest,temp,A11,A22,A21,epFactor,epFactorNum,epFactorDen,A21cs,maxEpOrder,Atemp,Ttemp,Ttemp2,Gcounter,dervRlG,sqrtsFac,canGstemp},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsifyOffDiagonalBlocks];
 verb=OptionValue["Verbose"];
 If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
@@ -6299,18 +6311,19 @@ monitorF[Do[
 Atemp=A21cs[[ii3]]+A22 . Ttemp[[ii3]]-Ttemp[[ii3]] . A11;
 Atemp=Atemp//Together//Cancel;
 Atemp=SquareRootToNumerator[Atemp,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
-AtempF=Flatten[Atemp];
+(*AtempF=Flatten[Atemp];*)
 
-Ttemp2=ConstantArray[0,n1 n2];
+Ttemp2=ConstantArray[0,{n2,n1}];
 
 monitorF[Do[
-temp=FindPrimitive[AtempF[[ii4]],x,"Verbose"->(verb-1),"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
+monitorF[Do[
+temp=FindPrimitive[Atemp[[ii4,ii5]],x,"Verbose"->(verb-1),"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 If[temp===$Failed,
-Print[{ii1,ii2,ii3,ii4,epFactor}];
-AppendTo[Global`tstout,{AtempF[[ii4]],fromSqrts,dervRls,{singsAll,LOListAll},canGs,DownValues[PFSeriesStorage]}];
+Print[{ii1,ii2,ii3,ii4,ii5,epFactor}];
+AppendTo[Global`tstout,{Atemp[[ii4,ii5]],fromSqrts,dervRls,{singsAll,LOListAll},canGs,DownValues[PFSeriesStorage]}];
 (*Throw[Return[$Failed]];*)
-MessagePrint[True,"Defining G["<>ToString[Gcounter]<>"] from element ",{ii1,ii2,ii3,ii4}];
-temp=DefinePoleFreeG[AtempF[[ii4]],x,"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeG]]]/.{G[0]->G[Gcounter]};
+MessagePrint[True,"Defining G["<>ToString[Gcounter]<>"] from element ",{indices[[ii1,ii4]],indices[[ii2,ii5]]},{ii1,ii2,ii3,ii4,ii5}];
+temp=DefinePoleFreeG[Atemp[[ii4,ii5]],x,"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeG]]]/.{G[0]->G[Gcounter]};
 If[temp===$Failed,Throw[Return[$Failed]]];
 {dervRlG,temp,sqrtsFac,canGstemp}=temp;
 (*ansatzEK=Append[ansatzEK,G[Gcounter][x]];*)
@@ -6318,10 +6331,11 @@ dervRls=Join[dervRls,dervRlG];
 canGs=Complement[Append[canGs,G[Gcounter][x]],canGstemp];
 Gcounter=Gcounter+1;
 ];
-Ttemp2[[ii4]]=temp;
-,{ii4,n1 n2}],ProgressBar[ii4,n1 n2]];
+Ttemp2[[ii4,ii5]]=temp;
+,{ii5,n1}],ProgressBar[ii5,n1]];
+,{ii4,n2}],ProgressBar[ii4,n2]];
 
-Ttemp2=ArrayReshape[Ttemp2,{n2,n1}];
+(*Ttemp2=ArrayReshape[Ttemp2,{n2,n1}];*)
 AppendTo[Ttemp,Ttemp2];
 
 ,{ii3,maxEpOrder+1}],ProgressBar[ii3,maxEpOrder+1]];
