@@ -501,7 +501,7 @@ solverlearn
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.3 PFTransform*)
 
 
@@ -880,7 +880,7 @@ If[!extraasQ,extraas={}];
 (*fromSqrts=Select[fromSqrts,MemberQ[{tst,dervRls[[All,2]]},#[[1]],Infinity]&];*)
 fromSqrts=Select[fromSqrts,MemberQ[{inFac},#[[1]],Infinity]&];
 sqrtRedRl={sqrt[n_][xs__]^a_:>sqrt[n][xs]^If[EvenQ[a],0,1] (sqrt[n][xs]/.fromSqrts)^(a-If[EvenQ[a],0,1])};
-sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
 (*Remove G's that cannot appear because their derivative has G's that don't appear*)
 GsIn=Union[Cases[{inFac},G[_][__],Infinity]];
 GsIn=FixedPoint[Union[#,Union[Cases[{D[#,x]//.dervRls},G[_][__],Infinity]]]&,GsIn];
@@ -1110,11 +1110,11 @@ Return[If[remQ,{0,in},0]];
 ansatzEK=PFRestrictFunctionsAndDerivatives[inFac,dervRls,x,Sequence@@FilterRules[opt,Options[PFRestrictFunctionsAndDerivatives]]];
 dervRls=Select[dervRls,MemberQ[ansatzEK,Integrate[#[[1]],x]]&];
 
-extraVars=Union[extraVars,Complement[Variables[{inFac,fromSqrts[[All,2,1]],singsAll}],{x},ansatzEK,fromSqrts[[All,1]]]];
+extraVars=Union[extraVars,Complement[Variables[{inFac,fromSqrts[[All,2]]^2,singsAll}],{x},ansatzEK,fromSqrts[[All,1]]]];
 (*fromSqrts=Select[fromSqrts,MemberQ[{tst,dervRls[[All,2]]},#[[1]],Infinity]&];*)
 fromSqrts=Select[fromSqrts,MemberQ[{inFac},#[[1]],Infinity]&];
 sqrtRedRl={sqrt[n_][xs__]^a_:>sqrt[n][xs]^If[EvenQ[a],0,1] (sqrt[n][xs]/.fromSqrts)^(a-If[EvenQ[a],0,1])};
-sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
 
 dervRls=Join[dervRls,sqrtDervRl];
 
@@ -1316,7 +1316,7 @@ extraVars=Union[extraVars,Complement[Variables[{inFac,BFunctions}],{x},ansatzEK,
 (*fromSqrts=Select[fromSqrts,MemberQ[{tst,dervRls[[All,2]]},#[[1]],Infinity]&];*)
 fromSqrts=Select[fromSqrts,MemberQ[{inFac},#[[1]],Infinity]&];
 sqrtRedRl={sqrt[n_][xs__]^a_:>sqrt[n][xs]^If[EvenQ[a],0,1] (sqrt[n][xs]/.fromSqrts)^(a-If[EvenQ[a],0,1])};
-sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
 (*Remove G's that cannot appear because their derivative has G's that don't appear*)
 GsIn=Union[Cases[{inFac},G[_][__],Infinity]];
 GsIn=FixedPoint[Union[#,Union[Cases[{D[#,x]//.dervRls},G[_][__],Infinity]]]&,GsIn];
@@ -1971,7 +1971,7 @@ If[LEQ,FFDeleteGraph[LaurentGraph]];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.13 ReduceSquareRoot*)
 
 
@@ -2098,7 +2098,7 @@ coeffQ=OptionValue["SeriesCoefficient"];
 poly=polyIn;
 out=in;
 out=out/.{HoldPattern[Complex[a_,b_]]:>a+i b};
-out=out/.Select[fromSqrts,#[[2,1]]===poly&];
+out=out/.Select[fromSqrts,(#[[2]])^2===poly&];
 
 If[distributeQ&&MemberQ[{Power,Times},Head[out]],
 out=If[Head[out]===Times,List@@out,{out}];
@@ -2192,7 +2192,7 @@ fromSqrts=OptionValue["SquareRoots"];
 poly=polyIn;
 out=in;
 out=out/.{HoldPattern[Complex[a_,b_]]:>a+i b};
-out=out/.Select[fromSqrts,#[[2,1]]===poly&];
+out=out/.Select[fromSqrts,(#[[2]]^2)===poly&];
 
 If[(polyIn===Infinity)||(polyIn===1/x),
 out=out/.{x->1/x,x^a_:>x^-a};
@@ -2288,20 +2288,20 @@ poly=polyIn;
 out=in;
 fromSqrts=Select[fromSqrts,MemberQ[{out},#[[1]],Infinity]&];
 sqrtRedRl={sqrt[n_][xs__]^a_:>sqrt[n][xs]^If[EvenQ[a],0,1] (sqrt[n][xs]/.fromSqrts)^(a-If[EvenQ[a],0,1])};
-sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
-toSqrts=RuleDelayed@@@Table[fromSqrts[[ii1,2,1]]^a_Rational->fromSqrts[[ii1,1]]fromSqrts[[ii1,2,1]]^(a-1/2),{ii1,Length[fromSqrts]}];
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
+toSqrts=RuleDelayed@@@Table[(fromSqrts[[ii1,2]]^2)^a_Rational->fromSqrts[[ii1,1]](fromSqrts[[ii1,2]]^2)^(a-1/2),{ii1,Length[fromSqrts]}];
 
 poly=PFFactorList[poly];
 poly=Select[poly,MemberQ[#,x,Infinity]&];
 If[Length[poly]=!=1,Print["polynomial factorizable"];Return[$Failed]];
 poly=Times@@Power@@@poly;
 
-out=out/.Select[fromSqrts,#[[2,1]]===poly&];
+out=out/.Select[fromSqrts,(#[[2]]^2)===poly&];
 (*sqrtFac=Times@@fromSqrts[[All,1]];*)
 If[sqrtFac===None,
-sqrtFac=Times@@Select[fromSqrts,#[[2,1]]=!=poly&][[All,1]];
+sqrtFac=Times@@Select[fromSqrts,(#[[2]]^2)=!=poly&][[All,1]];
 ,
-If[MemberQ[(Union[Cases[{sqrtFac},sqrt[_][__],Infinity]]/.fromSqrts)[[All,1]],poly,{1}],
+If[MemberQ[(Union[Cases[{sqrtFac},sqrt[_][__],Infinity]]/.fromSqrts)^2,poly,{1}],
 Print["error: poly in square-roots"];
 ];
 ];
@@ -2408,8 +2408,8 @@ poly=polyIn;
 out=in;
 fromSqrts=Select[fromSqrts,MemberQ[{out},#[[1]],Infinity]&];
 sqrtRedRl={sqrt[n_][xs__]^a_:>sqrt[n][xs]^If[EvenQ[a],0,1] (sqrt[n][xs]/.fromSqrts)^(a-If[EvenQ[a],0,1])};
-sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
-toSqrts=RuleDelayed@@@Table[fromSqrts[[ii1,2,1]]^a_Rational->fromSqrts[[ii1,1]]fromSqrts[[ii1,2,1]]^(a-1/2),{ii1,Length[fromSqrts]}];
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
+toSqrts=RuleDelayed@@@Table[(fromSqrts[[ii1,2]]^2)^a_Rational->fromSqrts[[ii1,1]](fromSqrts[[ii1,2]]^2)^(a-1/2),{ii1,Length[fromSqrts]}];
 
 poly=PFFactorList[poly];
 poly=Select[poly,MemberQ[#,x,Infinity]&];
@@ -3548,13 +3548,13 @@ LOinf=Max/@LOinf;
 (*LOList=Map[Min,LOList,{2}];
 LOinf=Min/@LOinf;*)
 
-sqrtsPos=Position[singsPF,#][[1,1]]&/@fromSqrts[[All,2,1]];
+sqrtsPos=(Position[singsPF,#][[1,1]]&/@((fromSqrts[[All,2]])^2));
 LOListSqrts=Table[temp=ConstantArray[0,Length[singsPF]];
 temp[[sqrtsPos[[ii1]]]]=-1/2;
 temp,
 {ii1,Length[fromSqrts]}];
 
-LOinfSqrts=Exponent[#,x]&/@fromSqrts[[All,2,1]]/2;
+LOinfSqrts=Exponent[#,x]&/@(fromSqrts[[All,2]]^2)/2;
 allFunctionCombos=Table[psi[1][x]^ii3,{ii3,-2,2}];
 allFunctionCombos=Table[allFunctionCombos/.{psi->psi[ii1]},{ii1,Length[LOListAll]}];
 allFunctionCombos=Join[allFunctionCombos,
@@ -3703,7 +3703,7 @@ singsPF=Drop[singsPF,{infPos}];
 LOList=Max/@LOList;
 LOinf=Max[LOinf];
 fromSqrts=OptionValue["SquareRoots"];
-sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
 
 addITotal=0;
 If[skipQ===True,Goto["skip"]];
@@ -3899,7 +3899,7 @@ newGDerv=newGDervSub;
 sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][__],Infinity]];
 sqrtsFac=Times@@sqrtsFacL;
 (*newGDerv=newGDerv/.{sqrt[_][__]->1};*)
-sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
 singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;
 
 functions=PFRestrictFunctionsAndDerivatives[newGDerv,dervRls,x,Sequence@@FilterRules[opt,Options[PFRestrictFunctionsAndDerivatives]]];
@@ -4139,7 +4139,7 @@ sqrtsFac=Times@@sqrtsFacL;
 (*newGDerv=newGDerv/.{sqrt[_][__]->1};*)
 inFac=newGDerv//Together//Cancel;
 fromSqrts=OptionValue["SquareRoots"];
-sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
 singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;
 singsAll[[-1]]=1/x;
 
@@ -5386,7 +5386,7 @@ GtempExp=PFSeriesStorage[Gtemp[[1]],{x,x0,Gtemp[[2]]}];
 If[Head[GtempExp]===PFSeriesStorage,
 GtempExp=D[Gtemp[[1]],x]//.dervRls;
 sqrtFac=Union[Cases[{GtempExp},sqrt[_][__],Infinity]];
-sqrtFac=Times@@Select[sqrtFac,(#/.fromSqrts)[[1]]=!=poly&];
+sqrtFac=Times@@Select[sqrtFac,(#^2/.fromSqrts)=!=poly&];
 infextra=If[(x0===Infinity)||(poly===1/x),1,-1];
 (*/.allExps;
 GtempExp=PFCollectFunctions[GtempExp,allExps[[All,1]]];*)
@@ -5678,7 +5678,7 @@ Options[PFHomogeneousG]:={};
 PFHomogeneousG[dervRlsIn_,fromSqrts_,x_,OptionsPattern[]]:=Module[{opt,dervRls,Gs,Gpos,a,sqrtFacs,sqrtDervRl,ii1,temprhs,eqs,out},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFHomogeneousG];
 dervRls=dervRlsIn;
-sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
 If[Head[dervRls]=!=List,dervRls={dervRls}];
 Gs=Integrate[dervRls[[All,1]],x];
 Gpos=Position[Gs,G[_][__]][[All,1]];
@@ -5712,7 +5712,7 @@ dervRls=OptionValue["DerivativeRules"];
 newGDerv=in//Together//Cancel;
 sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][__],Infinity]];
 fromSqrts=OptionValue["SquareRoots"];
-sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
 singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;
 (*singsAll[[-1]]=1/x;*)
 
@@ -5951,7 +5951,7 @@ fromSqrts={OptionValue["SquareRoots"]}//Flatten;
 (*ansatzFunctions=OptionValue["Functions"];*)
 extraVars=OptionValue["ExtraVariables"];
 
-sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2,1]],x]fromSqrts[[All,1]])/(2fromSqrts[[All,2,1]])]];
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
 If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
 
 ansatzFunctions=PFFindFunctionsAndDerivatives[dervRls,x,Sequence@@FilterRules[opt,Options[PFFindFunctionsAndDerivatives]]];
@@ -6249,7 +6249,7 @@ And@@poles
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.2 PFFuchsifyOffDiagonalBlocks*)
 
 
