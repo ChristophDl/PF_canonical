@@ -4090,7 +4090,8 @@ outExps=inExps;
 LOs=Table[PFSeriesLO[inExps[[ii1]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
 LOs=If[#===Infinity,0,#]&/@LOs;
 LOs[[1;;-2]]=If[#<=(-1),#+1,0]&/@LOs[[1;;-2]];
-LOs[[-1]]=If[#<2,#-1,2]&@LOs[[-1]];
+(*LOs[[-1]]=If[#<2,#-1,2]&@LOs[[-1]];*)
+LOs[[-1]]=If[#<=1,#-1,0]&@LOs[[-1]];
 minPowers=-Exponent[Denominator[newGDerv],#]&/@functions;
 (*minPowers=If[#<0,#+1,#]&/@minPowers;*)
 functions=Join[functions,sqrtsFacL];
@@ -4207,7 +4208,6 @@ DownValues[PFSeriesStorage]=oldValuesMod;
 cFixOld=PFSeriesStorage[cpsis[[1,0]],{x,p}];
 If[Head[cFixOld]===PFSeriesStorage,cFixOld={}];
 PFSeriesStorage[cpsis[[1,0]],{x,p}]=Append[cFixOld,{cFix}];
-
 (*cM=Table[PFcMatrices[x,singsAllN[[ii1]],"ReturnNewLO"->True,Sequence@@FilterRules[opt,Options[PFcMatrices]]],{ii1,Length[singsAllN]}];
 Do[PFSeriesStorage[psis[[ii1,0]],{x,singsAllN[[ii2]]}]=psis[[ii1,0]]/.cM[[ii2]],{ii1,Length[psis]},{ii2,Length[singsAll]}];*)
 (*Print[{out,x,p,Sequence@@FilterRules[opt,Options[PFSeries]]}];*)
@@ -5340,7 +5340,7 @@ Print["error: no bc values"]
 (*Print["Relaxing zero condition for bc's"];*)
 Print["         Removing zero condition for bc's, log will likely remain"];
 relaxQ=True;Goto["relax"]
-],{Minimize::infeas}],{Minimize::infeas,Minimize::consc}];
+],{Minimize::infeas}],{Minimize::infeas,Minimize::consc,Infinity::indet}];
 If[Head[cfix]===Minimize,Pause[3]];
 cfix[[2,All,2]]=-cfix[[2,All,2]];
 cfix=cfix[[2]];
@@ -6467,12 +6467,12 @@ And@@poles
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.2 PFFuchsifyOffDiagonalBlocks*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFFuchsifyOffDiagonalBlocks]:=DeleteDuplicates[Join[{},Options[FindPrimitive]]];
+Options[PFFuchsifyOffDiagonalBlocks]:=DeleteDuplicates[Join[{},Options[FindPrimitive],Options[DefinePoleFreeG]]];
 PFFuchsifyOffDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,ii1,ii2,ii3,ii4,ii5,n,n1,n2,TF,Tout,ADiagTest,temp,A11,A22,A21,epFactor,epFactorNum,epFactorDen,A21cs,maxEpOrder,Atemp,Ttemp,Ttemp2,Gcounter,dervRlG,sqrtsFac,canGstemp},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsifyOffDiagonalBlocks];
 verb=OptionValue["Verbose"];
