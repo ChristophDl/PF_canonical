@@ -529,6 +529,7 @@ If[!SquareMatrixQ[Tmatrix],Message[PFc::badmatrix1];Return[$Failed]];
 If[Length[amatrix]=!=Length[Tmatrix],Print["Matrices have wrong dimensions"];Return[$Failed]];
 amatrixS=amatrix;
 TmatrixS=Tmatrix;
+If[Tmatrix===IdentityMatrix[Length[Tmatrix]],Return[amatrix]];
 dervRl=OptionValue["DerivativeRules"];
 fromSqrts=OptionValue["SquareRoots"];
 tryODQ=OptionValue["TryOffDiagonal"];
@@ -1977,8 +1978,32 @@ If[LEQ,FFDeleteGraph[LaurentGraph]];
 
 (* ::Input::Initialization:: *)
 Options[ReduceSquareRoot]:=DeleteDuplicates[Join[{},Options[PFSumMatMul]]];
-ReduceSquareRoot[in_List,fromSqrtIn_,opt:OptionsPattern[]]:=ReduceSquareRoot[#,fromSqrtIn,opt]&/@in;
 
+
+(* ::Input::Initialization:: *)
+ReduceSquareRoot[in_List,fromSqrtIn_,OptionsPattern[]]:=
+Module[{opt,inF,inFS,inFRl,inFSI,temp,tempMapF,out},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[ReduceSquareRoot];
+inF=in//Flatten//Union;
+inFS=inF//Together//Cancel;
+inFRl=Thread[inF->inFS];
+inFS=SortBy[Union[inFS],LeafCount]//Reverse;
+
+Catch[inFSI=Table[temp=ReduceSquareRoot[inFS[[ii1]],fromSqrtIn,opt];
+If[temp===$Failed,Throw[Return[$Failed]]];
+temp,{ii1,Length[inFS]}];
+];
+
+inFRl[[All,2]]=Replace[inFRl[[All,2]],Thread[inFS->inFSI],{1}];
+
+tempMapF[intemp_List]:=tempMapF/@intemp;
+tempMapF[intemp_]:=Replace[intemp,inFRl];
+
+out=tempMapF[in];
+out];
+
+
+(* ::Input::Initialization:: *)
 ReduceSquareRoot[in_,fromSqrtIn_,OptionsPattern[]]:=Module[{opt,out,sqrtRedRl,fromSqrt,sq,sq2,exp,cs,sqList},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[ReduceSquareRoot];
 fromSqrt=fromSqrtIn;
@@ -2014,8 +2039,32 @@ out
 
 (* ::Input::Initialization:: *)
 Options[SquareRootToNumerator]:=Join[{},Options[ReduceSquareRoot]];
-SquareRootToNumerator[in_List,fromSqrtIn_,opt:OptionsPattern[]]:=SquareRootToNumerator[#,fromSqrtIn,opt]&/@in;
 
+
+(* ::Input::Initialization:: *)
+SquareRootToNumerator[in_List,fromSqrtIn_,OptionsPattern[]]:=
+Module[{opt,inF,inFS,inFRl,inFSI,temp,tempMapF,out},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSquareRootParity];
+inF=in//Flatten//Union;
+inFS=inF//Together//Cancel;
+inFRl=Thread[inF->inFS];
+inFS=SortBy[Union[inFS],LeafCount]//Reverse;
+
+Catch[inFSI=Table[temp=SquareRootToNumerator[inFS[[ii1]],fromSqrtIn,opt];
+If[temp===$Failed,Throw[Return[$Failed]]];
+temp,{ii1,Length[inFS]}];
+];
+
+inFRl[[All,2]]=Replace[inFRl[[All,2]],Thread[inFS->inFSI],{1}];
+
+tempMapF[intemp_List]:=tempMapF/@intemp;
+tempMapF[intemp_]:=Replace[intemp,inFRl];
+
+out=tempMapF[in];
+out];
+
+
+(* ::Input::Initialization:: *)
 SquareRootToNumerator[in_,fromSqrtIn_,OptionsPattern[]]:=Module[{opt,out,num,den,denFacs,fromSqrt,sq,sq2,fac},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[SquareRootToNumerator];
 fromSqrt=fromSqrtIn;
@@ -2027,13 +2076,12 @@ Return[out]
 ];
 sq=fromSqrt[[1]];
 (*sq2=fromSqrt[[2,1]];*)
-sq2=fromSqrt[[2]]^2;
 (*If[FreeQ[{in},sq,Infinity],Return[in]];*)
 (*sqrtRedRl={sq^a_:>sq^If[EvenQ[a],0,1] sq2^((a-If[EvenQ[a],0,1])/2)};*)
 {num,den}=NumeratorDenominator[in];
 
 If[FreeQ[{den},sq,Infinity]&&(Exponent[num,sq]<=1),Return[in]];
-
+sq2=fromSqrt[[2]]^2;
 If[MemberQ[{den},sq,Infinity],
 denFacs=PFFactorList[den];
 den=Times@@Power@@@denFacs;
@@ -2054,8 +2102,32 @@ out
 
 (* ::Input::Initialization:: *)
 Options[PFSquareRootParity]:=DeleteDuplicates[Join[{}]];
-PFSquareRootParity[in_List,dervRls_,opt:OptionsPattern[]]:=PFSquareRootParity[#,dervRls,opt]&/@in;
 
+
+(* ::Input::Initialization:: *)
+PFSquareRootParity[in_List,dervRls_,OptionsPattern[]]:=
+Module[{opt,inF,inFS,inFRl,inFSI,temp,tempMapF,out},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSquareRootParity];
+inF=in//Flatten//Union;
+inFS=inF//Together//Cancel;
+inFRl=Thread[inF->inFS];
+inFS=SortBy[Union[inFS],LeafCount]//Reverse;
+
+Catch[inFSI=Table[temp=PFSquareRootParity[inFS[[ii1]],dervRls,opt];
+If[temp===$Failed,Throw[Return[$Failed]]];
+temp,{ii1,Length[inFS]}];
+];
+
+inFRl[[All,2]]=Replace[inFRl[[All,2]],Thread[inFS->inFSI],{1}];
+
+tempMapF[intemp_List]:=tempMapF/@intemp;
+tempMapF[intemp_]:=Replace[intemp,inFRl];
+
+out=tempMapF[in];
+out];
+
+
+(* ::Input::Initialization:: *)
 PFSquareRootParity[in_,dervRlsIn_,OptionsPattern[]]:=Module[{opt,sqrtsTst,dervFunctions,temp,dervRls,nsqrtPos},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSquareRootParity];
 temp=in;
@@ -2085,8 +2157,49 @@ Options[PFApartSeries]:={"SquareRoots"->{},"Distribute"->True,"SeriesCoefficient
 
 
 (* ::Input::Initialization:: *)
-PFApartSeries[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApartSeries[#,{x,poly,order},opt]&/@in;
-PFApartSeries[in_List,x_->poly_,opt:OptionsPattern[]]:=PFApartSeries[#,x->poly,opt]&/@in;
+PFApartSeries[in_List,{x_,poly_,order_},OptionsPattern[]]:=
+Module[{opt,inF,inFS,inFRl,inFSI,temp,tempMapF,out},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeries];
+inF=in//Flatten//Union;
+inFS=inF//Together//Cancel;
+inFRl=Thread[inF->inFS];
+inFS=SortBy[Union[inFS],LeafCount]//Reverse;
+
+Catch[inFSI=Table[temp=PFApartSeries[inFS[[ii1]],{x,poly,order},opt];
+If[temp===$Failed,Throw[Return[$Failed]]];
+temp,{ii1,Length[inFS]}];
+];
+
+inFRl[[All,2]]=Replace[inFRl[[All,2]],Thread[inFS->inFSI],{1}];
+
+tempMapF[intemp_List]:=tempMapF/@intemp;
+tempMapF[intemp_]:=Replace[intemp,inFRl];
+
+out=tempMapF[in];
+out];
+
+
+(* ::Input::Initialization:: *)
+PFApartSeries[in_List,x_->poly_,OptionsPattern[]]:=
+Module[{opt,inF,inFS,inFRl,inFSI,temp,tempMapF,out},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeries];
+inF=in//Flatten//Union;
+inFS=inF//Together//Cancel;
+inFRl=Thread[inF->inFS];
+inFS=SortBy[Union[inFS],LeafCount]//Reverse;
+
+Catch[inFSI=Table[temp=PFApartSeries[inFS[[ii1]],x->poly,opt];
+If[temp===$Failed,Throw[Return[$Failed]]];
+temp,{ii1,Length[inFS]}];
+];
+
+inFRl[[All,2]]=Replace[inFRl[[All,2]],Thread[inFS->inFSI],{1}];
+
+tempMapF[intemp_List]:=tempMapF/@intemp;
+tempMapF[intemp_]:=Replace[intemp,inFRl];
+
+out=tempMapF[in];
+out];
 
 
 (* ::Input::Initialization:: *)
@@ -2225,7 +2338,26 @@ Options[PFApartSeriesCoefficient]:={"SquareRoots"->{},"Distribute"->True};
 
 
 (* ::Input::Initialization:: *)
-PFApartSeriesCoefficient[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApartSeriesCoefficient[#,{x,poly,order},opt]&/@in;
+PFApartSeriesCoefficient[in_List,{x_,poly_,order_},OptionsPattern[]]:=
+Module[{opt,inF,inFS,inFRl,inFSI,temp,tempMapF,out},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeriesCoefficient];
+inF=in//Flatten//Union;
+inFS=inF//Together//Cancel;
+inFRl=Thread[inF->inFS];
+inFS=SortBy[Union[inFS],LeafCount]//Reverse;
+
+Catch[inFSI=Table[temp=PFApartSeriesCoefficient[inFS[[ii1]],{x,poly,order},opt];
+If[temp===$Failed,Throw[Return[$Failed]]];
+temp,{ii1,Length[inFS]}];
+];
+
+inFRl[[All,2]]=Replace[inFRl[[All,2]],Thread[inFS->inFSI],{1}];
+
+tempMapF[intemp_List]:=tempMapF/@intemp;
+tempMapF[intemp_]:=Replace[intemp,inFRl];
+
+out=tempMapF[in];
+out];
 
 
 (* ::Input::Initialization:: *)
@@ -2273,7 +2405,26 @@ Options[PFApartSeriesIntegrate]:=DeleteDuplicates[Join[{"IntegrationConstant"->0
 
 
 (* ::Input::Initialization:: *)
-PFApartSeriesIntegrate[in_List,{x_,poly_,order_},opt:OptionsPattern[]]:=PFApartSeriesIntegrate[#,{x,poly,order},opt]&/@in;
+PFApartSeriesIntegrate[in_List,{x_,poly_,order_},OptionsPattern[]]:=
+Module[{opt,inF,inFS,inFRl,inFSI,temp,tempMapF,out},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFApartSeriesIntegrate];
+inF=in//Flatten//Union;
+inFS=inF//Together//Cancel;
+inFRl=Thread[inF->inFS];
+inFS=SortBy[Union[inFS],LeafCount]//Reverse;
+
+Catch[inFSI=Table[temp=PFApartSeriesIntegrate[inFS[[ii1]],{x,poly,order},opt];
+If[temp===$Failed,Throw[Return[$Failed]]];
+temp,{ii1,Length[inFS]}];
+];
+
+inFRl[[All,2]]=Replace[inFRl[[All,2]],Thread[inFS->inFSI],{1}];
+
+tempMapF[intemp_List]:=tempMapF/@intemp;
+tempMapF[intemp_]:=Replace[intemp,inFRl];
+
+out=tempMapF[in];
+out];
 
 
 (* ::Input::Initialization:: *)
@@ -3212,9 +3363,10 @@ Catch[
 monitorF[
 Do[
 ind1=inds0[[ii1]];
-
+monitorF[
 Do[
 ind2=inds0[[ii2]];
+If[Atemp[[ind1,ind2]]=!=0,
 Ttemp=IdentityMatrix[nn];
 tempI=FindPrimitive[Atemp[[ind1,ind2]],x,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"Verbose"->-1,"CanonicalGs"->canGs,Sequence@@DeleteCases[FilterRules[opt,Options[FindPrimitive]],("Functions"->_)|("DerivativeRules"->_)|("Verbose"->_)|("LOInfo"->_)]];
 If[tempI===$Failed,
@@ -3234,10 +3386,12 @@ Ttemp[[ind1,ind2]]=tempI;
 out=out . Ttemp;
 out=SquareRootToNumerator[out,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
 Atemp=PFTransform[Atemp,Ttemp,x,"DerivativeRules"->dervRls,Sequence@@DeleteCases[FilterRules[opt,Options[PFTransform]],("DerivativeRules"->_)]];
+];
 ,{ii2,ii1-1,1,-1}];
+,ProgressBar[ii1-ii2,ii1-1]]
 ,{ii1,nn}];
-,ProgressBar[ii1-ii2,nn (nn-1)/2]
-]
+(*,ProgressBar[ii1(ii1-1)/2+ii1-ii2,nn (nn-1)/2]]*)
+,ProgressBar[ii1,nn ]]
 ];
 out=out//Together//Cancel;
 
@@ -4531,9 +4685,10 @@ out
 
 
 (* ::Input::Initialization:: *)
-Options[EllipticScaling]:=DeleteDuplicates[Join[{}]];
-EllipticScaling[functions_,dervRls_,x_,OptionsPattern[]]:=Module[{opt,out,functionsRem,old,temp,nextFunctionsPos,nextFunctions,t,ii1,scalePsi,scaleY,tempPsi,tempY},
+Options[EllipticScaling]:=DeleteDuplicates[Join[{"CheckHomogeneity"->True}]];
+EllipticScaling[functions_,dervRls_,x_,OptionsPattern[]]:=Module[{opt,out,functionsRem,old,temp,nextFunctionsPos,nextFunctions,t,ii1,scalePsi,scaleY,tempPsi,tempY,hCheckQ,scalePsiOut,scaleYOut},
 functionsRem=Union[Cases[{functions},G[_][__],Infinity]];
+hCheckQ=OptionValue["CheckHomogeneity"];
 old={};
 While[old=!=functionsRem,
 old=functionsRem;
@@ -4563,10 +4718,16 @@ scalePsi=Join[scalePsi,Thread[nextFunctions->(t^tempPsi nextFunctions)]];
 scaleY=Join[scaleY,Thread[nextFunctions->(t^tempY nextFunctions)]];
 functionsRem=Complement[functionsRem,nextFunctions];
 ,Length[dervRls]];
-scalePsi=Exponent[Numerator[functions]/.scalePsi,t]-Exponent[Denominator[functions]/.scalePsi,t];
-scaleY=Exponent[Numerator[functions]/.scaleY,t]-Exponent[Denominator[functions]/.scaleY,t];
+scalePsiOut=Exponent[Numerator[functions]/.scalePsi,t]-Exponent[Denominator[functions]/.scalePsi,t];
+scaleYOut=Exponent[Numerator[functions]/.scaleY,t]-Exponent[Denominator[functions]/.scaleY,t];
 (*out=Transpose[{scalePsi,scaleY}];*)
-out={scalePsi,scaleY};
+If[hCheckQ,
+If[MemberQ[(functions/.scalePsi)/t^(scalePsiOut/.{-\[Infinity]->0})//Cancel,t,Infinity]||
+MemberQ[(functions/.scaleY)/t^(scaleYOut/.{-\[Infinity]->0})//Cancel,t,Infinity],
+Print["error: not homogeneously non-polylogarithmic"]
+];
+];
+out={scalePsiOut,scaleYOut};
 out
 ];
 
@@ -4580,7 +4741,26 @@ Options[PFSeriesLO]:=DeleteDuplicates[Join[{"SquareRoots"->{},"DerivativeRules"-
 
 
 (* ::Input::Initialization:: *)
-PFSeriesLO[in_List,{x_,x0In_},opt:OptionsPattern[]]:=PFSeriesLO[#,{x,x0In},opt]&/@in;
+PFSeriesLO[in_List,{x_,x0In_},OptionsPattern[]]:=
+Module[{opt,inF,inFS,inFRl,inFSI,temp,tempMapF,out},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSeriesLO];
+inF=in//Flatten//Union;
+inFS=inF//Together//Cancel;
+inFRl=Thread[inF->inFS];
+inFS=SortBy[Union[inFS],LeafCount]//Reverse;
+
+Catch[inFSI=Table[temp=PFSeriesLO[inFS[[ii1]],{x,x0In},opt];
+If[temp===$Failed,Throw[Return[$Failed]]];
+temp,{ii1,Length[inFS]}];
+];
+
+inFRl[[All,2]]=Replace[inFRl[[All,2]],Thread[inFS->inFSI],{1}];
+
+tempMapF[intemp_List]:=tempMapF/@intemp;
+tempMapF[intemp_]:=Replace[intemp,inFRl];
+
+out=tempMapF[in];
+out];
 
 
 (* ::Input::Initialization:: *)
@@ -5468,11 +5648,49 @@ Options[PFCollectFunctions]:={"ListOutput"->False};
 
 
 (* ::Input::Initialization:: *)
-PFCollectFunctions[in_List|in_Rule,opt:OptionsPattern[]]:=PFCollectFunctions[#,opt]&/@in
+PFCollectFunctions[in_List|in_Rule _,OptionsPattern[]]:=
+Module[{opt,inF,inFS,inFRl,inFSI,temp,tempMapF,out},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCollectFunctions];
+inF=in/.{Rule->List}//Flatten//Union;
+inFS=inF//Together//Cancel;
+inFRl=Thread[inF->inFS];
+inFS=SortBy[Union[inFS],LeafCount]//Reverse;
+
+Catch[inFSI=Table[temp=PFCollectFunctions[inFS[[ii1]],opt];
+If[temp===$Failed,Throw[Return[$Failed]]];
+temp,{ii1,Length[inFS]}];
+];
+
+inFRl[[All,2]]=Replace[inFRl[[All,2]],Thread[inFS->inFSI],{1}];
+
+tempMapF[intemp_List|intemp_Rule]:=tempMapF/@intemp;
+tempMapF[intemp_]:=Replace[intemp,inFRl];
+
+out=tempMapF[in];
+out];
 
 
 (* ::Input::Initialization:: *)
-PFCollectFunctions[in_List|in_Rule,functions_,opt:OptionsPattern[]]:=PFCollectFunctions[#,functions,opt]&/@in
+PFCollectFunctions[in_List|in_Rule,functions_,OptionsPattern[]]:=
+Module[{opt,inF,inFS,inFRl,inFSI,temp,tempMapF,out},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFCollectFunctions];
+inF=in/.{Rule->List}//Flatten//Union;
+inFS=inF//Together//Cancel;
+inFRl=Thread[inF->inFS];
+inFS=SortBy[Union[inFS],LeafCount]//Reverse;
+
+Catch[inFSI=Table[temp=PFCollectFunctions[inFS[[ii1]],functions,opt];
+If[temp===$Failed,Throw[Return[$Failed]]];
+temp,{ii1,Length[inFS]}];
+];
+
+inFRl[[All,2]]=Replace[inFRl[[All,2]],Thread[inFS->inFSI],{1}];
+
+tempMapF[intemp_List|intemp_Rule]:=tempMapF/@intemp;
+tempMapF[intemp_]:=Replace[intemp,inFRl];
+
+out=tempMapF[in];
+out];
 
 
 (* ::Input::Initialization:: *)
@@ -6319,8 +6537,8 @@ monitorF[Do[
 monitorF[Do[
 temp=FindPrimitive[Atemp[[ii4,ii5]],x,"Verbose"->(verb-1),"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 If[temp===$Failed,
-Print[{ii1,ii2,ii3,ii4,ii5,epFactor}];
-AppendTo[Global`tstout,{Atemp[[ii4,ii5]],fromSqrts,dervRls,{singsAll,LOListAll},canGs,DownValues[PFSeriesStorage]}];
+(*Print[{ii1,ii2,ii3,ii4,ii5,epFactor}];
+AppendTo[Global`tstout,{Atemp[[ii4,ii5]],fromSqrts,dervRls,{singsAll,LOListAll},canGs,DownValues[PFSeriesStorage]}];*)
 (*Throw[Return[$Failed]];*)
 MessagePrint[True,"Defining G["<>ToString[Gcounter]<>"] from element ",{indices[[ii1,ii4]],indices[[ii2,ii5]]},{ii1,ii2,ii3,ii4,ii5}];
 temp=DefinePoleFreeG[Atemp[[ii4,ii5]],x,"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeG]]]/.{G[0]->G[Gcounter]};
@@ -6345,7 +6563,7 @@ Ttemp=Ttemp epFactor//Together//Cancel;
 
 TF=IdentityMatrix[n];
 TF[[indices[[ii1]],indices[[ii2]]]]=Ttemp;
-Atstx=PFTransform[Atstx,TF,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
+Atstx=PFTransform[Atstx,TF,x,"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,Sequence@@FilterRules[opt,Options[PFTransform]]];
 Tout=Tout . TF//Together//Cancel;
 Tout=SquareRootToNumerator[Tout,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
 
@@ -6386,23 +6604,25 @@ allinds
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.4 PFFactorizeEpsilon*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFFactorizeEpsilon]:=Join[{"Mu"->Automatic,"Masters"->Automatic,"BlockIndices"->Automatic,"ts"->tc},Options[PFSampleSolve]];
-PFFactorizeEpsilon[AMatrix_,x_,ep_,OptionsPattern[]]:=Module[{opt,out,tAnsatzf,tas,eq,\[Mu],solf,tAnsatzf0,eqN,eqN2,eqN2F,ii1,ii2,allinds,ta,elimVars,n,temp,levelInds,params,masters,allintsG},
+Options[PFFactorizeEpsilon]:=Join[{"Mu"->Automatic,"Masters"->Automatic,"BlockIndices"->Automatic,"ts"->tc,"EllipticScaling"->Automatic,"ForceOnEpFactor"->False,"DerivativeRules"->{}},Options[PFSampleSolve]];
+PFFactorizeEpsilon[AMatrix_,x_,ep_,OptionsPattern[]]:=Module[{opt,out,tAnsatzf,tas,eq,\[Mu],solf,tAnsatzf0,eqN,eqN2,eqN2F,ii1,ii2,allinds,ta,elimVars,n,temp,levelInds,params,masters,allintsG,ellipticScaling,dervRls,ellipticBlockNrs,tempInds,tOld},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFactorizeEpsilon];
 \[Mu]=OptionValue["Mu"];
 masters=OptionValue["Masters"];
 allinds=OptionValue["BlockIndices"];
 ta=OptionValue["ts"];
+ellipticScaling=OptionValue["EllipticScaling"];
+dervRls=OptionValue["DerivativeRules"];
 If[(masters=!=Automatic)&&(allinds=!=Automatic),
 Print["Please choose between manual BlockIndices and Masters"];
 Return[$Failed]];
 
-If[FreeQ[AMatrix/ep//Cancel,ep,Infinity],
+If[(!OptionValue["ForceOnEpFactor"])&&FreeQ[AMatrix/ep//Cancel,ep,Infinity],
 Return[IdentityMatrix[Length[AMatrix]]]];
 
 n=Length[AMatrix];
@@ -6411,10 +6631,9 @@ n=Length[AMatrix];
 
 tAnsatzf=Array[ta,{n,n}];
 
-If[masters===Automatic,
-If[allinds===Automatic,
 allinds=BlockIndices[AMatrix,"GatherIndependentSectors"->False];
-];
+
+If[masters===Automatic,
 Do[
 If[Union[Flatten[AMatrix[[allinds[[ii1]],allinds[[ii2]]]]]]==={0},
 tAnsatzf[[allinds[[ii1]],allinds[[ii2]]]]=0
@@ -6427,6 +6646,7 @@ If[(allintsG=!={})&&(Length[allintsG[[1]]]>1)&&(Head[allintsG[[1,2]]]===List),
 allintsG=allintsG[[All,2]];
 ];
 allintsG=allintsG/. {_?Negative->0,_?Positive->1};
+allinds=BlockIndicesFromMasters[allintsG,"GatherIndependentSectors"->False];
 Do[
 If[
 !AllTrue[allintsG[[ii1]]-allintsG[[ii2]],NonNegative]
@@ -6440,6 +6660,31 @@ Print["error: masters list format not recognized"];
 ];
 ];
 ];
+
+If[ellipticScaling===Automatic,
+ellipticScaling=Map[EllipticScaling[#,dervRls,x]&,AMatrix,{2}];
+ellipticScaling=Transpose[ellipticScaling,{2,3,1}];
+];
+
+If[ellipticScaling=!=None,
+ellipticBlockNrs=Union[Flatten[ellipticScaling[[All,#,#]]]]&/@allinds;
+ellipticBlockNrs=(Complement[#,{-\[Infinity],0}]=!={})&/@ellipticBlockNrs;
+ellipticBlockNrs=Position[ellipticBlockNrs,True][[All,1]];
+tOld=tAnsatzf;
+Do[tempInds=allinds[[ii1]];
+ellipticScaling[[All,tempInds,tempInds]]=0;
+Do[(*rows*)
+If[Complement[Union[Flatten[ellipticScaling[[All,ii2]]]],{-\[Infinity],0}]=!={},
+tAnsatzf[[ii2,All]]=0];
+(*columns*)
+If[Complement[Union[Flatten[ellipticScaling[[All,All,ii2]]]],{-\[Infinity],0}]=!={},
+tAnsatzf[[All,ii2]]=0];
+,{ii2,tempInds}];
+(*diagonal Block*)
+tAnsatzf[[tempInds,tempInds]]=DiagonalMatrix[Diagonal[tOld[[tempInds,tempInds]]]];
+,{ii1,ellipticBlockNrs}];
+];
+Return[tAnsatzf];
 
 tas=Cases[tAnsatzf,ta[__],Infinity]//Union;
 
