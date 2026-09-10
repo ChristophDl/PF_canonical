@@ -720,9 +720,10 @@ funsSort[[indepPosn]]
 
 (* ::Input::Initialization:: *)
 Options[PFSampleSolve]:=DeleteDuplicates[Join[{"Samples"->20,"FiniteFlow"->True,"Verbose"->1,"TakePolynomialCoefficients"->True,"ExtraVariables"->{},"MaxDegree"->Automatic,"MaxPrimes"->Automatic,"MaxSingularPoints"->Automatic,"NThreads"->Automatic}]];
-PFSampleSolve[eqs_,varsIn_,elimvarsIn_,OptionsPattern[]]:=Module[{opt,eq,vars,elimvars,out,solvars,sol,elimvarsString,eqN,setTemp,tempout,i,ii1,ii2,ii3,ffQ,sampleSize,verb,takePCQ,variableRemainTest,extraVars,polyTest,solVarPattern},
+PFSampleSolve[eqs_,varsIn_,elimvarsIn_,OptionsPattern[]]:=Module[{opt,eq,vars,elimvars,out,solvars,sol,elimvarsString,eqN,setTemp,tempout,i,ii1,ii2,ii3,ffQ,sampleSize,verb,takePCQ,variableRemainTest,extraVars,polyTest,solVarPattern,monitorF},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSampleSolve];
 verb=OptionValue["Verbose"];
+If[verb>=2,monitorF=Monitor,monitorF=MonitorDump];
 sampleSize=OptionValue["Samples"];
 takePCQ=OptionValue["TakePolynomialCoefficients"];
 extraVars=OptionValue["ExtraVariables"];
@@ -735,17 +736,17 @@ If[ffQ,eq=eq/.{HoldPattern[Complex[a_,b_]]:>a+i b}];
 If[takePCQ,
 (*eq=If[PolynomialQ[#,elimvars],CoefficientRules[#,elimvars][[All,2]],#]&/@eq;*)
 eqN=eq;
+monitorF[
 eqN=Table[
 Catch[polyTest={eqN[[ii2]]};
 Do[
 polyTest=Table[
 Quiet[Check[CoefficientList[polyTest[[ii3]],elimvars[[ii1]]],takePCQ=False;Throw[polyTest=eqN[[ii2]]],{CoefficientList::poly}],{CoefficientList::poly}]
 ,{ii3,Length[polyTest]}]//Flatten//Union;
-(*Print[elimvars[[ii1]]];*)
 ,{ii1,Length[elimvars]}];
 ];
 polyTest
-,{ii2,Length[eqN]}];
+,{ii2,Length[eqN]}],ProgressBar[ii2,Length[eqN]]];
 eq=eqN;
 ];
 (*If[FreeQ[eq,Alternatives@@elimvars,Infinity]&&takePCQ,*)
@@ -6467,7 +6468,7 @@ And@@poles
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.2 PFFuchsifyOffDiagonalBlocks*)
 
 
@@ -6609,8 +6610,8 @@ allinds
 
 
 (* ::Input::Initialization:: *)
-Options[PFFactorizeEpsilon]:=Join[{"Mu"->Automatic,"Masters"->Automatic,"BlockIndices"->Automatic,"ts"->tc,"EllipticScaling"->Automatic,"ForceOnEpFactor"->False,"DerivativeRules"->{}},Options[PFSampleSolve]];
-PFFactorizeEpsilon[AMatrix_,x_,ep_,OptionsPattern[]]:=Module[{opt,out,tAnsatzf,tas,eq,\[Mu],solf,tAnsatzf0,eqN,eqN2,eqN2F,ii1,ii2,allinds,ta,elimVars,n,temp,levelInds,params,masters,allintsG,ellipticScaling,dervRls,ellipticBlockNrs,tempInds,tOld},
+Options[PFFactorizeEpsilon]:=DeleteDuplicates[Join[{"Mu"->Automatic,"Masters"->Automatic,"BlockIndices"->Automatic,"ts"->tc,"EllipticScaling"->Automatic,"ForceOnEpFactor"->False,"DerivativeRules"->{}},Options[PFSampleSolve]]];
+PFFactorizeEpsilon[AMatrix_,x_,ep_,OptionsPattern[]]:=Module[{opt,out,tAnsatzf,tas,eq,\[Mu],solf,tAnsatzf0,eqN,eqN2,eqN2F,ii1,ii2,allinds,ta,elimVars,n,temp,levelInds,params,masters,allintsG,ellipticScaling,dervRls,ellipticBlockNrs,tempInds,tOld,verb,monitorF,denFac,AT},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFactorizeEpsilon];
 \[Mu]=OptionValue["Mu"];
 masters=OptionValue["Masters"];
@@ -6618,8 +6619,10 @@ allinds=OptionValue["BlockIndices"];
 ta=OptionValue["ts"];
 ellipticScaling=OptionValue["EllipticScaling"];
 dervRls=OptionValue["DerivativeRules"];
+verb=OptionValue["Verbose"];
+If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
 If[(masters=!=Automatic)&&(allinds=!=Automatic),
-Print["Please choose between manual BlockIndices and Masters"];
+Print["Please choose between manual BlockIndices and manual Masters"];
 Return[$Failed]];
 
 If[(!OptionValue["ForceOnEpFactor"])&&FreeQ[AMatrix/ep//Cancel,ep,Infinity],
@@ -6631,7 +6634,12 @@ n=Length[AMatrix];
 
 tAnsatzf=Array[ta,{n,n}];
 
+If[allinds===Automatic,
 allinds=BlockIndices[AMatrix,"GatherIndependentSectors"->False];
+];
+If[allinds===None,
+allinds={Range[n]};
+];
 
 If[masters===Automatic,
 Do[
@@ -6684,23 +6692,34 @@ tAnsatzf[[All,ii2]]=0];
 tAnsatzf[[tempInds,tempInds]]=DiagonalMatrix[Diagonal[tOld[[tempInds,tempInds]]]];
 ,{ii1,ellipticBlockNrs}];
 ];
-Return[tAnsatzf];
+(*Return[tAnsatzf];*)
 
 tas=Cases[tAnsatzf,ta[__],Infinity]//Union;
+
+AT=AMatrix//Together//Cancel;
+denFac=AT//Denominator//Flatten//Union;
+denFac=Flatten[FactorList/@denFac,1]//Union;
+denFac=PolynomialLCM@@Power@@@Select[denFac,MemberQ[{#},x,Infinity]&];
+If[MemberQ[{denFac},ep,Infinity],Print["error: denominator mixing ",x," and ",ep];
+Return[$Failed]];
+AT=AT denFac//Cancel;
 
 If[\[Mu]===Automatic,\[Mu]=-2];
 Quiet[
 Label["Newmu"];
 Check[
-eq=(AMatrix . tAnsatzf)/ep-((tAnsatzf . AMatrix)/\[Mu]/.{ep->\[Mu]});
+eq=(AT . tAnsatzf)/ep-((tAnsatzf . AT)/\[Mu]/.{ep->\[Mu]});
 
 eq=eq//Flatten//Union;
-eq=Table[temp=If[Head[#]===Plus,List@@#,{#}]&@eq[[ii1]];
+(*monitorF[
+eq=Table[
+temp=If[Head[#]===Plus,List@@#,{#}]&@eq[[ii1]];
 temp=temp//Together//Cancel;
 temp=temp(PolynomialLCM@@Denominator[temp])//Cancel;
 temp=temp//Total;
 temp
 ,{ii1,Length[eq]}];
+,ProgressBar[ii1,Length[eq]]];*)
 ,
 \[Mu]=\[Mu]+Sign[\[Mu]];
 Print["Matrix singular, trying next mu"];Goto["Newmu"],{Power::infy,Infinity::indet}];
@@ -6709,9 +6728,7 @@ Print["Matrix singular, trying next mu"];Goto["Newmu"],{Power::infy,Infinity::in
 params=Variables[AMatrix];
 elimVars=Select[params,MemberQ[{#},x,Infinity]&];
 params=Complement[params,elimVars];
-
-solf=PFSampleSolve[eq,tas,elimVars,"ExtraVariables"->params,Sequence@@FilterRules[opt,Options[PFSampleSolve]]];
-
+solf=PFSampleSolve[eq,tas,elimVars,"Verbose"->(verb+1),"ExtraVariables"->params,Sequence@@FilterRules[opt,Options[PFSampleSolve]]];
 If[solf==={},
 Print["Factorization of ",ep," not possible"];
 solf={ta[__]->0}
