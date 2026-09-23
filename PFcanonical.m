@@ -17,12 +17,12 @@ Print["Author: Christoph Dlapa"];*)
 (*SetOptions[EvaluationNotebook[],ShowGroupOpener->True]*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*Descriptions*)
 
 
 (* ::Input::Initialization:: *)
-PFcanonical`Private`functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitiveOld","FindPrimitive","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeGOld","DefinePoleFreeG","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII","PFIntegrateOutDerivativesG","PFSolveCoeffDEsAnalytically","PFFindFunctionsAndDerivatives","MergeNonPolSingularities","MonitorDump","ProgressBar","PFRescalePoles","PFCanonicalizeDiagonalBlocks","PFRestrictFunctionsAndDerivatives","PFFuchsianQ","PFFuchsifyOffDiagonalBlocks","PFFactorizeEpsilon","BlockIndicesFromMasters","PFThiele","PFThieleAtFunction"};
+PFcanonical`Private`functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitiveOld","FindPrimitive","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeGOld","DefinePoleFreeG","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII","PFIntegrateOutDerivativesG","PFSolveCoeffDEsAnalytically","PFFindFunctionsAndDerivatives","MergeNonPolSingularities","MonitorDump","ProgressBar","PFRescalePoles","PFCanonicalizeDiagonalBlocks","PFRestrictFunctionsAndDerivatives","PFFuchsianQ","PFFuchsifyOffDiagonalBlocks","PFFactorizeEpsilon","BlockIndicesFromMasters","PFThiele","PFThieleAtFunction","PFThieleEvaluate"};
 
 
 (* ::Input::Initialization:: *)
@@ -374,7 +374,12 @@ PFThiele[points, evaluations, x] attempts to reconstruct a univariate rational f
 
 (* ::Input::Initialization:: *)
 PFThieleAtFunction::usage="\
-PFThieleAtFunction[keys,values,d] attempts to reconstruct the univariate rational function coefficients in a rational function f[x] with \"values\" at positions \"keys\" in the variable \"d\". Returns \"unstable\" if more \"values\" are needed.";
+PFThieleAtFunction[points,evaluations,d] attempts to reconstruct the univariate rational function coefficients in a rational function through the given evaluations at the given points.";
+
+
+(* ::Input::Initialization:: *)
+PFThieleEvaluate::usage="\
+PFThieleEvaluate[function, ratfun, vars] attempts to evaluate function[ratfun] by sampling the \"vars\" in \"ratfun\" numerically and reconstructing the resulting rational function.";
 
 
 (* ::Input::Initialization:: *)
@@ -3020,13 +3025,12 @@ out];
 
 
 (* ::Input::Initialization:: *)
-Options[PFThiele]:={"Verbose"->1};
+Options[PFThiele]:={};
 
 
 (* ::Input::Initialization:: *)
-PFThiele[points_, evaluations_, x_,OptionsPattern[]] := Module[{n,as,ii1,ii2,ii3,atemp,out,opt,verb}, 
+PFThiele[points_, evaluations_, x_,OptionsPattern[]] := Module[{opt,n,as,ii1,ii2,ii3,atemp,out}, 
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFThiele];
-verb=OptionValue["Verbose"];
 n = Length[points];
 as = ConstantArray[0,n];
 Catch[
@@ -3034,9 +3038,6 @@ Do[
 atemp = evaluations[[ii1]];
 Do[
 If[atemp == as[[ii2]],
-If[verb>=2,
-Print["Thiele reconstruction stable after " <> ToString[ii1-1] <> " steps"];
-];
 
  n = ii1 - 1;
 out = as[[n]];
@@ -3054,10 +3055,7 @@ atemp =(points[[ii1]] - points[[ii2]])/(atemp - as[[ii2]]);
 ,{ii1,n}];
 ];
 
-If[verb>=1,
- Print["Thiele reconstruction unstable"];
-];
-Return[$Failed];
+Return[PFMorePoints];
 ]
 
 
@@ -3070,7 +3068,7 @@ Options[PFFormatThieleEvaluations]:={};
 
 
 (* ::Input::Initialization:: *)
-PFFormatThieleEvaluations[pointsIn_, evaluationsIn_, x_,OptionsPattern[]]:=Module[{opt,vars,ordersD,ordersDU,keepPosD,ordersN,ordersNU,keepPosN,keepPos,points,evaluations,nums,den,csN,csD},
+PFFormatThieleEvaluations[pointsIn_, evaluationsIn_,OptionsPattern[]]:=Module[{opt,vars,ordersD,ordersDU,keepPosD,ordersN,ordersNU,keepPosN,keepPos,points,evaluations,nums,den,csN,csD},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFormatThieleEvaluations];
 points=pointsIn;
 evaluations=evaluationsIn//Together//Cancel;
@@ -3099,7 +3097,7 @@ csD=#/csD[[1]]&/@csD;
 ]
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*2.2.5 PFThieleAtFunction*)
 
 
@@ -3108,18 +3106,34 @@ Options[PFThieleAtFunction]:=DeleteDuplicates[Join[{},Options[PFThiele]]];
 
 
 (* ::Input::Initialization:: *)
-PFThieleAtFunction[pointsIn_, evaluations_, x_,OptionsPattern[]]:=Module[{verb,n,opt,vars,ordersNU,ordersDU,csN,csD,keepPos,points,recN,recD,out,num,den},
+PFThieleAtFunction[pointsIn_, evaluations_, x_,OptionsPattern[]]:=Module[{n,opt,vars,ordersNU,ordersDU,ii1,csN,csD,keepPos,points,recN,recD,out,num,den,temp,helperF,thieleFormat,formattedEvals,allEvals,outList},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFThieleAtFunction];
-verb=OptionValue["Verbose"];
 points=pointsIn;
 n=Length[points];
 
-{vars,{ordersNU,ordersDU},{csN,csD},keepPos}=PFFormatThieleEvaluations[points, evaluations, x];
-If[Length[keepPos]=!=n,Print["removed ",n-Length[keepPos]," points"]];
-points=points[[keepPos]];
+helperF[in_]:=helperF[#]&/@Transpose[in]/;(Head[in[[1]]]===List);
+helperF[in_]:=thieleFormat@@PFFormatThieleEvaluations[points,in,Sequence@@FilterRules[opt,Options[PFFormatThieleEvaluations]]]/;(Head[in[[1]]]=!=List);
 
-recN=PFThiele[points,#,x,Sequence@@FilterRules[opt,Options[PFThiele]]]&/@csN;
-recD=PFThiele[points,#,x,Sequence@@FilterRules[opt,Options[PFThiele]]]&/@csD;
+formattedEvals=helperF[evaluations];
+
+allEvals=Union[Cases[{formattedEvals},thieleFormat[__],Infinity]];
+
+keepPos=Intersection@@allEvals[[All,-1]];
+
+If[keepPos=!=Range[n],Print["removed ",n-Length[keepPos]," points",keepPos,n]];
+If[keepPos=!=Range[n],Return[$keep@@keepPos]];
+(*points=points[[keepPos]];*)
+
+outList=Catch[Table[
+{vars,{ordersNU,ordersDU},{csN,csD},keepPos}=List@@eval;
+recN=Table[temp=PFThiele[points,csN[[ii1]],x,Sequence@@FilterRules[opt,Options[PFThiele]]];
+If[temp===PFMorePoints,Throw[Return[PFMorePoints]]];
+temp
+,{ii1,Length[csN]}];
+recD=Table[temp=PFThiele[points,csD[[ii1]],x,Sequence@@FilterRules[opt,Options[PFThiele]]];
+If[temp===PFMorePoints,Throw[Return[PFMorePoints]]];
+temp
+,{ii1,Length[csD]}];
 
 num=(Times@@(vars^#))&/@ordersNU;
 den=(Times@@(vars^#))&/@ordersDU;
@@ -3128,7 +3142,105 @@ den=den . recD;
 
 out=num/den//Together//Cancel;
 out
+,{eval,allEvals}]];
+
+out=formattedEvals/.Thread[allEvals->outList];
+out
 ]
+
+
+(* ::Subsection::Closed:: *)
+(*2.2.6 PFThieleEvaluate*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFThieleEvaluate]:=DeleteDuplicates[Join[{"NumberOfPoints"->Automatic,"EarlyStopCondition"->None},Options[PFThieleAtFunction]]];
+
+
+(* ::Input::Initialization:: *)
+PFThieleEvaluate[function_,ratfun_,vars_,OptionsPattern[]]:=Module[{maxPoints,othervars,vartorec,points,nextPoints,evaluations,rec,currentEval,nrPoints,nrPointsIn,temp,nextEvaluations,monitorF,repN,ii1,earlyStopF},
+nrPointsIn=OptionValue["NumberOfPoints"];
+earlyStopF=OptionValue["EarlyStopCondition"];
+If[(nrPointsIn=!=Automatic)&&(Length[vars]=!=Length[nrPointsIn]),Print["error"];Return[$Failed]];
+If[vars==={},
+(*Print[vars,", ",nrPointsIn,", ",0];*)
+(*Pause[0.01];*)
+++$PFcountVar;
+currentEval=function[ratfun];
+(*Print[currentEval];*)
+Return[{currentEval,nrPointsIn}];
+];
+maxPoints=20;
+nrPoints=nrPointsIn;
+If[nrPoints===Automatic,
+monitorF=Monitor;
+$PFcountVar=0;
+repN=Thread[vars->(100Range[Length[vars]])];
+
+If[earlyStopF=!=None,
+Label["new"];
+Quiet[Check[
+currentEval=ratfun/.repN//Together//Cancel;
+,
+repN[[All,2]]=repN[[All,2]]+1;
+Goto["new"];
+,{Power::infy}],{Power::infy}];
+currentEval=function[currentEval];
+If[earlyStopF[currentEval],Return[{{ratfun},nrPoints}]];
+];
+
+nrPoints=Catch[Table[
+Label["new"];
+Quiet[Check[
+currentEval=ratfun/.Drop[repN,{ii1}]//Together//Cancel;
+,
+repN[[All,2]]=repN[[All,2]]+1;
+Goto["new"];
+,{Power::infy}],{Power::infy}];
+temp=PFThieleEvaluate[function,currentEval,{vars[[ii1]]},"NumberOfPoints"->{1}];
+If[temp===$Failed,Throw[Return[$Failed]]];
+temp[[2,1]]
+,{ii1,Length[vars]}]];
+$PFcountVar=0;
+,
+monitorF=MonitorDump;
+];
+vartorec=vars[[1]];
+othervars=vars//Rest;
+points={};
+evaluations={};
+nextPoints=(100*Length[vars])+Range[nrPoints[[1]]];
+rec=$Failed;
+monitorF[
+Catch[Do[
+nextEvaluations=Table[
+Label["new"];
+Quiet[Check[
+currentEval=ratfun/.{vartorec->nextPoints[[ii1]]}//Together//Cancel;
+,
+nextPoints[[ii1]]=Max[nextPoints]+1;
+Goto["new"];
+,{Power::infy}],{Power::infy}];
+temp=PFThieleEvaluate[function,currentEval,othervars,"NumberOfPoints"->nrPoints[[2;;-1]]];
+If[temp===$Failed,Throw[Return[$Failed]]];
+{currentEval,nrPoints[[2;;-1]]}=temp;
+currentEval
+,{ii1,Length[nextPoints]}];
+evaluations=Join[evaluations,nextEvaluations];
+points=Join[points,nextPoints];
+rec=PFThieleAtFunction[points,evaluations,vartorec,"Verbose"->0];
+If[Head[rec]===$keep,
+points=points[[List@@rec]];
+,
+If[rec=!=PFMorePoints,Break[]];
+];
+nextPoints={points[[-1]]+1};
+,maxPoints]];
+,ProgressBar[$PFcountVar,Times@@nrPoints]];
+nrPoints[[1]]=Length[points];
+(*If[Length[points]=!=nrPointsIn,Print[vars,", ",nrPointsIn,", ",nrPoints]];*)
+{rec,nrPoints}
+];
 
 
 (* ::Chapter:: *)
@@ -3194,12 +3306,12 @@ basisJT
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.2.2 PFdecoupleA0*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFdecoupleA0]:=DeleteDuplicates[Join[{"FiniteFlow"->True,"PFDFactor"->True},DeleteCases[Join[Options[PFDFactor],Options[PFpsiCalc],Options[PFdecoupleFromPFFactor],Options[PFTransform]],("FiniteFlow"->_)]]];
+Options[PFdecoupleA0]:=DeleteDuplicates[Join[{"FiniteFlow"->True,"PFDFactor"->True,"FunctionalReconstructDFactor"->True},DeleteCases[Join[Options[PFDFactor],Options[PFpsiCalc],Options[PFdecoupleFromPFFactor],Options[PFTransform]],("FiniteFlow"->_)]]];
 
 
 (* ::Input::Initialization:: *)
@@ -3215,9 +3327,10 @@ T0dec
 
 
 (* ::Input::Initialization:: *)
-PFdecoupleA0[A0_,x_Symbol,OptionsPattern[]]:=Module[{opt,out,inds,psiM,psiMDecoupleFull,ii1,r,indPos,psiMDecouple,A0psiDec,bs0,dfac,T0dec,A0dec,dfactorQ},
+PFdecoupleA0[A0_,x_Symbol,OptionsPattern[]]:=Module[{opt,out,inds,psiM,psiMDecoupleFull,ii1,r,indPos,psiMDecouple,A0psiDec,bs0,dfac,T0dec,A0dec,dfactorQ,othervars,thieleQ},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFdecoupleA0];
 dfactorQ=OptionValue["PFDFactor"];
+thieleQ=OptionValue["FunctionalReconstructDFactor"];
 inds=BlockIndices[A0];
 If[Length[inds]>1,
 out=IdentityMatrix[Length[A0]];
@@ -3246,8 +3359,14 @@ Return[psiMDecouple];
 
 bs0=Append[-A0[[-1]],1];
 If[dfactorQ,
+othervars=DeleteCases[Variables[bs0],x]//Sort;
+If[(!thieleQ)||(othervars==={}),
 dfac=PFDFactor[bs0,x,Sequence@@FilterRules[opt,Options[PFDFactor]]];
-If[dfac==={},Print["Factorization failed. Not factorizing!"];dfac={bs0}];
+,
+dfac=PFThieleEvaluate[PFDFactor[#,x,Sequence@@FilterRules[opt,Options[PFDFactor]]]&,bs0,othervars,"EarlyStopCondition"->((Length[#]==1)&)];
+If[Head[dfac]==List&&Length[dfac]>1,dfac=dfac[[1]]];
+];
+If[(dfac==={})||(dfac===$Failed),Print["Factorization failed. Not factorizing!"];dfac={bs0}];
 ,
 dfac={bs0}];
 T0dec=PFdecoupleFromPFFactor[dfac,x,Sequence@@FilterRules[opt,Options[PFdecoupleFromPFFactor]]];
