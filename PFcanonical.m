@@ -3154,14 +3154,15 @@ out
 
 
 (* ::Input::Initialization:: *)
-Options[PFThieleEvaluate]:=DeleteDuplicates[Join[{"NumberOfPoints"->Automatic,"EarlyStopCondition"->None,"MaxPoints"->1000},Options[PFThieleAtFunction]]];
+Options[PFThieleEvaluate]:=DeleteDuplicates[Join[{"NumberOfPoints"->Automatic,"EarlyStopCondition"->None,"MaxPoints"->1000,"Verbose"->1},Options[PFThieleAtFunction]]];
 
 
 (* ::Input::Initialization:: *)
-PFThieleEvaluate[function_,ratfun_,vars_,OptionsPattern[]]:=Module[{maxPoints,othervars,vartorec,points,nextPoints,evaluations,rec,currentEval,nrPoints,nrPointsIn,temp,nextEvaluations,monitorF,repN,ii1,earlyStopF},
+PFThieleEvaluate[function_,ratfun_,vars_,OptionsPattern[]]:=Module[{maxPoints,othervars,vartorec,points,nextPoints,evaluations,rec,currentEval,nrPoints,nrPointsIn,temp,nextEvaluations,monitorF,repN,ii1,earlyStopF,verb},
 nrPointsIn=OptionValue["NumberOfPoints"];
 earlyStopF=OptionValue["EarlyStopCondition"];
 maxPoints=OptionValue["MaxPoints"];
+verb=OptionValue["Verbose"];
 If[(nrPointsIn=!=Automatic)&&(Length[vars]=!=Length[nrPointsIn]),Print["error"];Return[$Failed]];
 If[vars==={},
 (*Print[vars,", ",nrPointsIn,", ",0];*)
@@ -3173,7 +3174,7 @@ Return[{currentEval,nrPointsIn}];
 ];
 nrPoints=nrPointsIn;
 If[nrPoints===Automatic,
-monitorF=Monitor;
+If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
 $PFcountVar=0;
 repN=Thread[vars->(100Range[Length[vars]])];
 
