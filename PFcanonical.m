@@ -3149,7 +3149,7 @@ out
 ]
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*2.2.6 PFThieleEvaluate*)
 
 
@@ -6714,13 +6714,13 @@ And@@poles
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.2 PFFuchsifyOffDiagonalBlocks*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFFuchsifyOffDiagonalBlocks]:=DeleteDuplicates[Join[{},Options[FindPrimitive],Options[DefinePoleFreeG]]];
-PFFuchsifyOffDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,ii1,ii2,ii3,ii4,ii5,n,n1,n2,TF,Tout,ADiagTest,temp,A11,A22,A21,epFactor,epFactorNum,epFactorDen,A21cs,maxEpOrder,Atemp,Ttemp,Ttemp2,Gcounter,dervRlG,sqrtsFac,canGstemp},
+PFFuchsifyOffDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,ii1,ii2,ii3,ii4,ii5,n,n1,n2,TF,Tout,ADiagTest,temp,A11,A22,A21,epFactor,epFactorNum,epFactorDen,A21cs,maxEpOrder,Atemp,Ttemp,Ttemp2,Gcounter,dervRlG,sqrtsFac,canGstemp,singsEpx,TEpxRem,tempLO,Aepx,lo,polytst,sqrtDervRl,loOld},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsifyOffDiagonalBlocks];
 verb=OptionValue["Verbose"];
 If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
@@ -6728,6 +6728,9 @@ canGs=OptionValue["CanonicalGs"];
 fromSqrts=OptionValue["SquareRoots"];
 dervRls=OptionValue["DerivativeRules"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
+
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],xv]->(D[fromSqrts[[All,2]]^2,xv]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)];
+dervRls=Join[dervRls,sqrtDervRl];
 
 Gcounter=Integrate[dervRls[[All,1]],x];
 Gcounter=Union[Cases[{canGs,Ain,Gcounter},G[_][__],Infinity]];
@@ -6756,11 +6759,33 @@ A21=Atstx[[indices[[ii1]],indices[[ii2]]]];
 n1=Length[A11];
 n2=Length[A22];
 
+singsEpx=(Select[PFFactorList[#],(MemberQ[{#},ep,Infinity]&&MemberQ[{#},x,Infinity]&&Negative[#[[2]]])&][[All,1]])&/@Union[Flatten[A21]]//Flatten//Union;
+
+Do[polytst=singsEpx[[ii4]];
+lo=PFSeriesLO[A21/.{sqrt[_][__]->1},{x,polytst}]//Flatten//Min;
+While[lo<-1,
+Ttemp=PFApartSeries[A21,{x,polytst,lo}];
+Ttemp=PFApartSeries[(lo+1)^-1 Ttemp polytst D[polytst,x]^-1,{x,polytst,lo+1}];
+(*A21=A21+ep A22.Ttemp-ep Ttemp.A11-(D[Ttemp,x]//.dervRls);
+A21=SquareRootToNumerator[A21,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];*)
+TF=IdentityMatrix[n];
+TF[[indices[[ii1]],indices[[ii2]]]]=Ttemp;
+Atstx=PFTransform[Atstx,TF,x,"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,Sequence@@FilterRules[opt,Options[PFTransform]]];
+Tout=Tout . TF//Together//Cancel;
+Tout=SquareRootToNumerator[Tout,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
+A21=Atstx[[indices[[ii1]],indices[[ii2]]]];
+loOld=lo;
+lo=PFSeriesLO[A21/.{sqrt[_][__]->1},{x,polytst}]//Flatten//Min;
+If[lo<=loOld,Print["Error: ep-x-pole order not reduced"]];
+];
+,{ii4,Length[singsEpx]}];
+
 epFactor=(Times@@Power@@@Select[PFFactorList[#],FreeQ[{#},x,Infinity]&])&/@Union[Flatten[A21]];
+
 epFactorDen=PolynomialLCM@@Denominator[epFactor];
 epFactorNum=PolynomialGCD@@Numerator[epFactor];
 epFactor=epFactorNum/epFactorDen;
-A21=A21 epFactor^-1//Cancel;
+A21=A21/epFactor//Cancel;
 If[Min[Flatten[PFSeriesLO[A21,{ep,0}]]]<0,
 Print["epNorm wrong in off-diagonal computation ",{ii1,ii2}];
 Throw[Return[$Failed]]];
