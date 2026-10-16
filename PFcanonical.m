@@ -2553,6 +2553,7 @@ out=out/.{a[_][__]->0};
 If[(order>=0)&&FreeQ[{out},cII,Infinity],Print["error: no integration constant left: ", {in,x,polyIn,order}]];
 (*out=out/.{cII->0};*)
 out=out/.{cII->cII0};
+If[Head[out]===Plus,out=Cancel[Together[#]]&/@out];
 out
 ];
 
@@ -3529,8 +3530,6 @@ TagBox[
 RowBox[{"(", "nn", ")"}],
 Derivative],
 MultilineFunction->None]\)[x]->Factor[Sum[-bs[[ii1]]D[psi[1][x],{x,ii1-1}],{ii1,Length[bs]-1}]]};
-(*Print[1];
-Global`tstout={bs,singsPF,LOList};*)
 Wss=PFSemiSimple[bs,x,{singsPF,LOList},Sequence@@FilterRules[opt,Options[PFSemiSimple]]];
 If[Wss===$Failed,Return[$Failed]];
 {Wss,GTsol1}=Wss;
@@ -3538,11 +3537,15 @@ If[Wss===$Failed,Return[$Failed]];
 If[checkNew,
 Wss=TScale . T0decScale . Wss//Together//Cancel;
 ];
-
 (*GTsol1=Cases[GTsol1,HoldPattern[(psi[1]^(_))[x]->_]];*)
 dervRl1=Join[dervRl1,GTsol1];
 dervRl1[[All,2]]=dervRl1[[All,2]]//.dervRl1//Factor;
-maxDerv=Complement[Variables[Wss],{x}];
+(*maxDerv=Complement[Variables[Wss],{x}];*)
+maxDerv=Union[Cases[Wss,psi[_][__]|\!\(\*SuperscriptBox[\(psi[_]\), 
+TagBox[
+RowBox[{"(", "__", ")"}],
+Derivative],
+MultilineFunction->None]\)[__],Infinity]];
 maxDerv=Complement[D[maxDerv,x],maxDerv];
 dervRl1=Thread[maxDerv->Factor[maxDerv//.dervRl1]];
 
@@ -3618,7 +3621,7 @@ Ttemp=IdentityMatrix[nn];
 tempI=FindPrimitive[Atemp[[ind1,ind2]],x,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"Verbose"->-1,"CanonicalGs"->canGs,Sequence@@DeleteCases[FilterRules[opt,Options[FindPrimitive]],("Functions"->_)|("DerivativeRules"->_)|("Verbose"->_)|("LOInfo"->_)]];
 If[tempI===$Failed,
 MessagePrint[True,"      Defining G["<>ToString[Gcounter]<>"] from element ",{ind1,ind2}];
-(*Global`tstout=Atemp[[ind1,ind2]];*)
+(*Global`tstout={Atemp[[ind1,ind2]],dervRls,{singsAll,LOListAll},FilterRules[opt,Options[DefinePoleFreeG]]};*)
 (*{dervRlG,tempI,sqrtsFac}=DefinePoleFreeG[Atemp[[ind1,ind2]],x,{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeG]]]/.{G[0]->G[Gcounter]};*)
 tempI=DefinePoleFreeG[Atemp[[ind1,ind2]],x,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[DefinePoleFreeG]]]/.{G[0]->G[Gcounter]};
 If[tempI===$Failed,Throw[Return[$Failed]]];
@@ -4309,11 +4312,11 @@ dervRls=Select[dervRls,MemberQ[functions,Integrate[#[[1]],x]]&];
 psis=Cases[functions,psi[_][_][__]];
 Ys=Cases[functions,Y[_][_][__]];
 Gs=Cases[Integrate[dervRls[[All,1]],x],G[_][__]];
-
-inExps=Table[PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},
-Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
+inExps=Table[time=SessionTime[];temp=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},
+Sequence@@FilterRules[opt,Options[PFSeries]]];
+temp,{p,singsAllN}];
 (*inExpsp=inExps;*)
-inExpsp=Table[If[MemberQ[{singsAllN[[ii1]]},x,Infinity],
+inExpsp=Table[time=SessionTime[];temp=If[MemberQ[{singsAllN[[ii1]]},x,Infinity],
 PFApartSeries[inExps[[ii1]]-PFApartSeriesCoefficient[inExps[[ii1]],{x,singsAllN[[ii1]],-1},Sequence@@FilterRules[opt,Options[PFApartSeries]]]/singsAllN[[ii1]],{x,singsAllN[[ii1]],-1},Sequence@@FilterRules[opt,Options[PFApartSeries]]]
 ,
 If[singsAllN[[ii1]]=!=\[Infinity],
@@ -4321,7 +4324,8 @@ Series[If[!FreeQ[{Normal[inExps[[ii1]]]},x,Infinity],Normal[inExps[[ii1]]],inExp
 ,
 Series[If[!FreeQ[{Normal[inExps[[ii1]]]},x,Infinity],Normal[inExps[[ii1]]],inExps[[ii1]]],{x,\[Infinity],1}]-SeriesCoefficient[inExps[[ii1]],{x,\[Infinity],1}]/x
 ]
-]
+];
+temp
 ,{ii1,Length[singsAllN]}];(*Normal needed to deal with bug: Series[x^(3/2)+O[x]^2,{x,0,1}]=!=O[x]^(3/2)*)
 subTractPos=Position[PossibleZeroQ/@Normal[inExpsp],False][[All,1]];
 Gfix=Union[Cases[inExpsp,G[_],Infinity]];
@@ -4877,8 +4881,9 @@ Return[ConstantArray[0,Length[rs]]]
 ];
 r=rs[[-1]];
 
-ansatz=Sum[PFpolyAnsatz[x,dd-1,a[ii1]]poly^(r+ii1),{ii1,0,orderShift}];
+ansatz=Table[PFpolyAnsatz[x,dd-1,a[ii1]]poly^(r+ii1),{ii1,0,orderShift}];
 ansatz=ansatz/.{a[0][0]->1}/.{a[0][_]->0};
+(*ansatz=ansatz//Total;*)
 
 If[!bsNormQ,
 bsExp=Table[PFApartSeries[bs[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,0,n}];
@@ -4886,13 +4891,17 @@ bsExp=Table[PFApartSeries[bs[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,0,n}];
 bsExp=bs;
 ];
 
-eqs=Sum[bsExp[[ii1+1]]D[ansatz,{x,ii1}],{ii1,0,n}];
+eqs=Table[bsExp[[ii1+1]]D[ansatz,{x,ii1}],{ii1,0,n}];
 as=Union[Cases[{ansatz},a[_][_],Infinity]];
 eqs=eqs poly^(n-1-r);
+eqs=eqs//Together//Cancel;
+eqs=eqs//Total//Total;
 eqs=PFApartSeries[eqs,{x,poly,orderShift-1}];
 eqsN=CoefficientList[eqs,x];
 asol=Solve[eqsN==0,as][[1]];
 out=ansatz/.asol;
+out=out//Together//Cancel;
+out=out//Total;
 
 If[Length[rs]>1,
 (*If[False,*)
@@ -4905,14 +4914,14 @@ Derivative],
 MultilineFunction->None]\)[x] ],{ii1,0,n}];
 bsReduced=bsReduced poly^-r;
 (*bsReduced=bsReduced/bsReduced[[-1]];*)
-bsReduced=Table[PFApartSeries[bsReduced[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,n}];
+bsReduced=Table[Print[{ii1,-n+ii1+orderShift}];PFApartSeries[bsReduced[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,n}];
 {v2,rsv2}=PFPolyFrobeniusSolve[bsReduced,{x,poly,orderShift},"bsNormalized"->True,"Verbose"->verb,"NrOfSolutions"->sNr-1,"ReturnIndicials"->True];
 (*rsv2=Reverse[rsv2];*)
 v2=Table[PFApartSeriesIntegrate[v2[[ii1]],{x,poly,rsv2[[ii1]]+orderShift+1}],{ii1,Length[v2]}];
-
 v2=v2 out;
 (*v2=PFPolySeries[v2,{x,poly,orderShift}];*)
 (*v2=PFApartSeries[v2,{x,poly,order}];*)
+(*This Table does not access rs[[Length[rs]]] on purpose, because that's the indicial of out, which is not yet in v2 but will be added only afterwards*)
 v2=Table[PFApartSeries[v2[[ii1]],{x,poly,orderShift+rs[[Length[rs]-ii1]]}],{ii1,Length[v2]}];
 If[MemberQ[v2,\[Pi],Infinity],Print[\[Pi]," in expansion"]];
 out={out,v2}//Flatten;
@@ -6714,7 +6723,7 @@ And@@poles
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.2 PFFuchsifyOffDiagonalBlocks*)
 
 
