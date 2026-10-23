@@ -410,6 +410,19 @@ Y=Global`Y;
 cpsi=Global`cpsi;
 
 
+(* ::Subsection::Closed:: *)
+(*Mathematica 15.0.1.0 Bugfixes*)
+
+
+(* ::Input::Initialization:: *)
+ If[Normal[Series[{x},{x,0,-1}]]=!={0}
+,
+Unprotect[Series];
+Series[in_List,b__]:=Series[#,b]&/@in;
+Protect[Series];
+];
+
+
 (* ::Chapter:: *)
 (*1 General functions*)
 
@@ -2993,7 +3006,7 @@ comp];
 
 
 (* ::Input::Initialization:: *)
-Options[PFDFactor]:={"Debug"->False,"Executable"->"maple2021","InputFile"->"dfactortempin.txt","OutputFile"->"dfactortempout.txt"};
+Options[PFDFactor]:={"Debug"->False,"Executable"->"maple","InputFile"->"dfactortempin.txt","OutputFile"->"dfactortempout.txt"};
 PFDFactor[bs_,x_,OptionsPattern[]]:=Module[{string,st,out,DF,ii,infile,outfile},
 infile=OptionValue["InputFile"];
 outfile=OptionValue["OutputFile"];
