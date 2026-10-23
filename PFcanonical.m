@@ -2970,6 +2970,7 @@ Options[PFmapleRead]:={};
 PFmapleRead[file_String,OptionsPattern[]]:=Module[{comp,spos,opt},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFmapleRead];
 comp=ReadString[file];
+If[comp===$Failed,Return[$Failed]];
 spos=StringPosition[comp,":="][[1,2]];
 (*comp=StringTake[comp,{spos+3,-4}];*)
 comp=StringTake[comp,{spos+1,-1}];
@@ -3014,6 +3015,7 @@ WriteString[st,string];
 Close[st];
 Run[OptionValue["Executable"]<>" "<>infile];
 out=PFmapleRead[outfile];
+If[out===$Failed,Return[$Failed]];
 out=CoefficientList[#,DF]&/@out;
 If[!OptionValue["Debug"],
 DeleteFile[{infile,outfile}];
@@ -4914,7 +4916,7 @@ Derivative],
 MultilineFunction->None]\)[x] ],{ii1,0,n}];
 bsReduced=bsReduced poly^-r;
 (*bsReduced=bsReduced/bsReduced[[-1]];*)
-bsReduced=Table[Print[{ii1,-n+ii1+orderShift}];PFApartSeries[bsReduced[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,n}];
+bsReduced=Table[PFApartSeries[bsReduced[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,n}];
 {v2,rsv2}=PFPolyFrobeniusSolve[bsReduced,{x,poly,orderShift},"bsNormalized"->True,"Verbose"->verb,"NrOfSolutions"->sNr-1,"ReturnIndicials"->True];
 (*rsv2=Reverse[rsv2];*)
 v2=Table[PFApartSeriesIntegrate[v2[[ii1]],{x,poly,rsv2[[ii1]]+orderShift+1}],{ii1,Length[v2]}];
