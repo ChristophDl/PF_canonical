@@ -5324,7 +5324,7 @@ functionOrders
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.12 PFcMatrices*)
 
 
@@ -5333,7 +5333,7 @@ Options[PFcMatrices]:=DeleteDuplicates[Join[{"ReturnBcSolution"->False,"FixConst
 
 
 (* ::Input::Initialization:: *)
-PFcMatrices[x_,x0In_,OptionsPattern[]]:=Module[{opt,dervRls,bcsolQ,x0,poly,polyQ,singsAll,LOListAll,fs,psis,Ys,psif,bspsi,dervOrderPsi,psiTemp,singPos,psiExpTemp,expOrder,Yf,cM,cs,temp1,logs,csolL1,Yexp,csolL2,temp2,bsY,YTemp,dervOrderY,bsyExp,temp3,csolY,csolComb,fixcpsisQ,nzcond,cfix,allcMs,ii1,ii2,iipsi,poleOrder,poleOrderY,nzPsi1,nzY,nzcondden,newLOQ,los,zcond,nzcondComb,relaxQ,cfixVars,allnzcond,allnzcondden,LOListAlltst,losAll},
+PFcMatrices[x_,x0In_,OptionsPattern[]]:=Module[{opt,dervRls,bcsolQ,x0,poly,polyQ,singsAll,LOListAll,fs,psis,Ys,psif,bspsi,dervOrderPsi,psiTemp,singPos,psiExpTemp,expOrder,Yf,cM,cs,temp1,logs,csolL1,Yexp,csolL2,temp2,bsY,YTemp,dervOrderY,bsyExp,temp3,csolY,csolComb,fixcpsisQ,nzcond,cfix,allcMs,ii1,ii2,iipsi,poleOrder,poleOrderY,nzPsi1,nzY,nzcondden,newLOQ,los,zcond,nzcondComb,relaxQ,cfixVars,allnzcond,allnzcondden,LOListAlltst,losAll,allnzcondExtraVars},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFcMatrices];
 dervRls=OptionValue["DerivativeRules"];
 bcsolQ=OptionValue["ReturnBcSolution"];
@@ -5549,7 +5549,7 @@ nzcondden=Select[Flatten[Denominator[cM]],MemberQ[{#},cpsi[_][__],Infinity]&];
 nzcondden=Thread[nzcondden!=0];
 
 AppendTo[allnzcond,nzcond];
-AppendTo[allnzcondden,nzcond];
+AppendTo[allnzcondden,nzcondden];
 ];
 
 If[Yf==={},
@@ -5599,7 +5599,13 @@ Do[PFSeriesStorage[cpsi[psis[[ii1,0,1]]],{x,x0}]=zcond[[ii1]],{ii1,Length[zcond]
 zcond=Thread[Flatten[zcond]==0];
 cfixVars=Union[Cases[allcMs[[All,2]],cpsi[_][__],Infinity]];
 (*Print[{nzcondden,nzcond,zcond}];*)
-nzcondComb=Union[Flatten[{allnzcondden,allnzcond,zcond}]];
+allnzcondExtraVars={allnzcondden,allnzcond}/.{Unequal->List,Or->List,And->List,Equal->List}//Variables;
+allnzcondExtraVars=DeleteCases[allnzcondExtraVars,cpsi[_][__]]//Union;
+If[allnzcondExtraVars=!={},
+allnzcondExtraVars=Thread[allnzcondExtraVars->RandomPrime[{100,1000},Length[allnzcondExtraVars]]];
+];
+nzcondComb=Union[Flatten[{allnzcondden,allnzcond}]]/.allnzcondExtraVars;
+nzcondComb=Union[Flatten[{nzcondComb,zcond}]];
 (*cfix=FindInstance[Thread[Join[Flatten[Denominator[cM]],nzcond]!=0],cfix,Integers];
 cfix=cfix[[1]];*)
 (*cfix=Maximize[{-Total[Abs/@cfix],nzcond},cfix,Integers];*)
@@ -5623,6 +5629,7 @@ cfix=FindInstance[nzcondComb,cfixVars,Rationals];
 ]
 ,{FindInstance::nsmet,FindInstance::nddc}];
 If[(cfix===$Failed)||(Head[cfix]===FindInstance),Print["         FindInstance failed -> Removing zero condition for bc's, log will likely remain"];
+Print[{nzcondComb,allnzcondden,allnzcond,zcond,cfixVars}];
 relaxQ=True;
 Goto["relax"];
 ];
