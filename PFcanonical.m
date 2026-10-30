@@ -2818,8 +2818,9 @@ out=If[Head[#]===Plus,List@@#,{#}]&/@out;
 out=out//Flatten;
 out=D[out,x];
 out=Collect[out,Log[_],Cancel[Together[#]]&];
-out=Series[out,{in[[1]],in[[2]],Ceiling[in[[5]]/in[[6]]-1]}];
+out=Series[out,{in[[1]],in[[2]],Ceiling[in[[5]]/in[[6]]-1-1/in[[6]]]}];
 out=Total[out];
+out[[5]]=in[[5]]-in[[6]];
 out];
 
 
@@ -3935,7 +3936,7 @@ Wss=WssF/.GTsol1//Simplify;
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.3 FindGTSolution*)
 
 
@@ -4007,8 +4008,8 @@ logPut[14];
 psiExp=PFSeriesCollect[psiExp,Log[_],Cancel[Together[#]]&];
 logPut[141];
 psiExp={psiExp};
-(*Do[psiExp=Append[psiExp,D[psiExp[[-1]],x]],Length[bs1]-2];*)
-Do[psiExp=Append[psiExp,PFSeriesDerv[psiExp[[-1]],x]],Length[bs1]-2];
+Do[psiExp=Append[psiExp,D[psiExp[[-1]],x]],Length[bs1]-2];
+(*Do[psiExp=Append[psiExp,PFSeriesDerv[psiExp[[-1]],x]],Length[bs1]-2];*)
 logPut[142];
 psiExp=PFSeriesCollect[psiExp,Log[_],Cancel[Together[#]]&];
 psiExp=Thread[Flatten[WM]->Flatten[psiExp]];
