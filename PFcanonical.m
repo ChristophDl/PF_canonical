@@ -1780,11 +1780,11 @@ Clear[logPut]
 
 
 (* ::Input::Initialization:: *)
-(*logPut[Message__]:=(Print[{Message,Round[MemoryAvailable[]/10^9,0.01],SessionTime[]-timeL}];PutAppend[{Message,Round[MemoryAvailable[]/10^9,0.01],SessionTime[]-timeL},"log.txt"]);*)
+logPut[Message__]:=(Print[{Message,Round[MemoryAvailable[]/10^9,0.01],SessionTime[]-timeL}];PutAppend[{Message,Round[MemoryAvailable[]/10^9,0.01],SessionTime[]-timeL},"log.txt"]);
 
 
 (* ::Input::Initialization:: *)
-logPut[Message__]:=1;
+(*logPut[Message__]:=1;*)
 
 
 (* ::Input::Initialization:: *)
@@ -3919,11 +3919,11 @@ LOList
 Options[PFSemiSimple]:=DeleteDuplicates[Join[{},Options[FindGTSolution]]];
 PFSemiSimple[bs1_,x_,{singsPF_,LOList_},OptionsPattern[]]:=Module[{opt,GTsol1,nt,WM,Wu,a,as,WssF,Wss},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSemiSimple];
-
+logPut["SS1"];
 nt=Length[bs1]-1;
 GTsol1=FindGTSolution[bs1,x,{singsPF,LOList},Sequence@@FilterRules[opt,Options[FindGTSolution]]];
 If[GTsol1===$Failed,Return[$Failed]];
-
+logPut["SS2"];
 WM=Array[psi[#][x]&,nt];
 WM=Table[D[WM,{x,ii1-1}],{ii1,nt}];
 Wu=Array[a,{nt,nt}]/.{a[b_,b_]:>1}/.{a[b_,c_]:>0/;(b>c)};
@@ -3936,7 +3936,7 @@ Wss=WssF/.GTsol1//Simplify;
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.3 FindGTSolution*)
 
 
@@ -3970,20 +3970,20 @@ WM=Array[psi[#][x]&,nt];
 WM=Table[D[WM,{x,ii1-1}],{ii1,nt}];
 Sig=Reverse/@DiagonalMatrix[Table[(-1)^(ii1-1),{ii1,Length[WM]}]];
 GTM=WM . Sig . Transpose[WM];
-
+logPut["GTM"];
 If[TrueQ[ellSkip]&&(Length[bs1]===3),
 eqsZ=D[ZAnsatz,x];
 eqsZ={eqsZ,bs1[[2]]ZAnsatz}//Together//Cancel;
 eqsZ=eqsZ(PolynomialLCM@@Denominator[eqsZ]);
 eqsZ=eqsZ//Total;
 eqsZ=CoefficientList[eqsZ,x];
-as=Union[Cases[{ZAnsatz},a[__][__],Infinity]];
+as=Union[Cases[{ZAnsatz},a[_],Infinity]];
 sol=Quiet[Solve[eqsZ==0,as][[1]],{Solve::svars}];
 ZFix=ZAnsatz/.sol//Together//Cancel;
-as=Union[Cases[{ZFix},a[__][__],Infinity]];
+as=Union[Cases[{ZFix},a[_],Infinity]];
 sol=Solve[Series[ZFix,x->0][[3,1]]==1,as][[1]];
 ZFix=ZFix/.sol;
-ZFix={{0,ZFix},{-ZFix,0}};
+ZFix={{0,ZFix},{-ZFix,0}};logPut["Zfix"];
 ,
 
 (*expPoint=Position[Length/@Union/@LOList,1][[All,1]];
@@ -4067,7 +4067,7 @@ GTsol1=Append[GTsol1,sol];
 GTsol1[[All,2]]=GTsol1[[All,2]]/.sol;
 ,addDervs];
 
-GTsol1=GTsol1//Simplify//PowerExpand//Simplify;
+GTsol1=GTsol1//Simplify//PowerExpand//Together//Cancel//Simplify;
 GT=GT/.GTsol1//Together//Cancel//Simplify;
 ,nt^2]];
 
