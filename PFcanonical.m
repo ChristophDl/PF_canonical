@@ -2811,7 +2811,8 @@ PFSeriesDerv[in_List|in_Rule,x_]:=PFSeriesDerv[#,x]&/@in;
 
 (* ::Input::Initialization:: *)
 PFSeriesDerv[in_SeriesData,x_]:=
-Module[{out},
+Module[{out,infSign},
+infSign=If[in[[2]]===\[Infinity],-1,1];
 out=Normal[in];
 out=If[Head[out]===Plus,List@@out,{out}];
 out=Collect[out,Log[_],Cancel[Together[#]]&];
@@ -2819,12 +2820,12 @@ out=If[Head[#]===Plus,List@@#,{#}]&/@out;
 out=out//Flatten;
 out=D[out,x];
 out=Collect[out,Log[_],Cancel[Together[#]]&];
-out=Series[out,{in[[1]],in[[2]],Ceiling[in[[5]]/in[[6]]-1-1/in[[6]]]}];
+out=Series[out,{in[[1]],in[[2]],Ceiling[in[[5]]/in[[6]]-infSign-1/in[[6]]]}];
 out=Total[out];
 If[Head[out]=!=SeriesData,
-out=SeriesData[in[[1]],in[[2]],{out},0,in[[5]]-in[[6]],in[[6]]];
+out=SeriesData[in[[1]],in[[2]],{out},0,in[[5]]-infSign in[[6]],in[[6]]];
 ,
-out[[5]]=in[[5]]-in[[6]];
+out[[5]]=in[[5]]-infSign in[[6]];
 ];
 out];
 
@@ -3928,18 +3929,18 @@ LOList
 Options[PFSemiSimple]:=DeleteDuplicates[Join[{},Options[FindGTSolution]]];
 PFSemiSimple[bs1_,x_,{singsPF_,LOList_},OptionsPattern[]]:=Module[{opt,GTsol1,nt,WM,Wu,a,as,WssF,Wss},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSemiSimple];
-logPut["SS1"];
+
 nt=Length[bs1]-1;
 GTsol1=FindGTSolution[bs1,x,{singsPF,LOList},Sequence@@FilterRules[opt,Options[FindGTSolution]]];
 If[GTsol1===$Failed,Return[$Failed]];
-logPut["SS2"];
+
 WM=Array[psi[#][x]&,nt];
 WM=Table[D[WM,{x,ii1-1}],{ii1,nt}];
 Wu=Array[a,{nt,nt}]/.{a[b_,b_]:>1}/.{a[b_,c_]:>0/;(b>c)};
 as=Union[Cases[Wu,a[_,_],Infinity]];
 WssF=WM . Inverse[Wu]//Together//Cancel;
 {Wu,WssF}={Wu,WssF}/.Solve[UpperTriangularize[WssF,1]==0,as][[1]];
-(*Global`tstout={Wu,WssF,GTsol1,bs1};*)
+
 Wss=WssF/.GTsol1//Simplify;
 {Wss,GTsol1}
 ];
@@ -3979,7 +3980,7 @@ WM=Array[psi[#][x]&,nt];
 WM=Table[D[WM,{x,ii1-1}],{ii1,nt}];
 Sig=Reverse/@DiagonalMatrix[Table[(-1)^(ii1-1),{ii1,Length[WM]}]];
 GTM=WM . Sig . Transpose[WM];
-logPut["GTM"];
+
 If[TrueQ[ellSkip]&&(Length[bs1]===3),
 eqsZ=D[ZAnsatz,x];
 eqsZ={eqsZ,bs1[[2]]ZAnsatz}//Together//Cancel;
@@ -3992,7 +3993,7 @@ ZFix=ZAnsatz/.sol//Together//Cancel;
 as=Union[Cases[{ZFix},a[_],Infinity]];
 sol=Solve[Series[ZFix,x->0][[3,1]]==1,as][[1]];
 ZFix=ZFix/.sol;
-ZFix={{0,ZFix},{-ZFix,0}};logPut["Zfix"];
+ZFix={{0,ZFix},{-ZFix,0}};
 ,
 
 (*expPoint=Position[Length/@Union/@LOList,1][[All,1]];
@@ -4008,42 +4009,42 @@ extraTestOrder=0;
 (*extraTestOrder=-17;*)
 (*extraTestOrder=-20;*)
 (*psiExp=Sum[bs1[[ii1]]D[f[x],{x,ii1-1}],{ii1,Length[bs1]}];
-psiExp=AsymptoticDSolveValue[psiExp==0,f[x],{x,expPoint,expStartOrder+xorder+1+Length[bs1]}]/.{C[a_]:>IdentityMatrix[Length[bs1]-1][[a]]};*)timeL=SessionTime[];logPut[{x,expPoint,expStartOrder+xorder+nt+2+extraTestOrder}];
-psiExp=PFFrobeniusSolve[bs1,{x,expPoint,expStartOrder+xorder+nt+2+extraTestOrder}];logPut[12];
-tst=Exponent[#,Log[x-expPoint]]&/@psiExp;logPut[13];
+psiExp=AsymptoticDSolveValue[psiExp==0,f[x],{x,expPoint,expStartOrder+xorder+1+Length[bs1]}]/.{C[a_]:>IdentityMatrix[Length[bs1]-1][[a]]};*)
+psiExp=PFFrobeniusSolve[bs1,{x,expPoint,expStartOrder+xorder+nt+2+extraTestOrder}];
+tst=Exponent[#,Log[x-expPoint]]&/@psiExp;
 If[tst=!=(Range[Length[bs1]-1]-1),Print["error"]];
 psiExp=Series[psiExp,{x,expPoint,expStartOrder+xorder+nt+1+extraTestOrder}];
-logPut[14];
+
 psiExp=PFSeriesCollect[psiExp,Log[_],Cancel[Together[#]]&];
-logPut[141];
+
 psiExp={psiExp};
 Do[psiExp=Append[psiExp,D[psiExp[[-1]],x]],Length[bs1]-2];
 (*Do[psiExp=Append[psiExp,PFSeriesDerv[psiExp[[-1]],x]],Length[bs1]-2];*)
-logPut[142];
+
 psiExp=PFSeriesCollect[psiExp,Log[_],Cancel[Together[#]]&];
 psiExp=Thread[Flatten[WM]->Flatten[psiExp]];
-logPut[15];
+
 (*Z=GTM/.psiExp//Simplify;*)
-logPut[151];
+
 Z=GTM/.psiExp;
-logPut[152];
+
 Z=PFSeriesCollect[Z,Log[_],Cancel[Together[#]]&];
-logPut[16];
+
 ZAnsatz=Table[If[PossibleZeroQ[Normal[Z[[ii1,ii2]]]],0,ZAnsatz/.{a->a[ii1,ii2]}],{ii1,Length[Z]},{ii2,Length[Z]}];
 as=Union[Cases[{ZAnsatz},a[__][__],Infinity]];
-logPut[17];
+
 (*eqsZ=Factor[ZAnsatz];*)
 eqsZ=ZAnsatz//Together//Cancel;
-logPut[18];
+
 (*Put[{eqsZ,Z},"eqsZ_test.m"];
 Global`tstout={eqsZ,Z};
 Return[{eqsZ,Z}];*)
 eqsZ=Numerator[eqsZ]-(Denominator[eqsZ]Z);
-eqsZ=If[Head[#]===SeriesData,#[[3]],#]&/@Flatten[eqsZ];logPut[19];
-sola=Solve[eqsZ==0,as];logPut[20];
+eqsZ=If[Head[#]===SeriesData,#[[3]],#]&/@Flatten[eqsZ];
+sola=Solve[eqsZ==0,as];
 If[sola==={},Print["Cannot determine GT relations"];Return[$Failed]];
 If[Complement[as,sola[[1,All,1]]]=!={},Print["GT relations not fully determined"];Return[$Failed]];
-ZFix=ZAnsatz/.sola[[1]];logPut[21];
+ZFix=ZAnsatz/.sola[[1]];
 ZFix=ZFix//Together//Cancel;
 (*Return[{ZFix,Z,ZAnsatz,psiExp,WM,sola,Sig,GTM}];*)
 
@@ -4466,11 +4467,11 @@ dervRls=Select[dervRls,MemberQ[functions,Integrate[#[[1]],x]]&];
 
 psis=Cases[functions,psi[_][_][__]];
 Ys=Cases[functions,Y[_][_][__]];
-Gs=Cases[Integrate[dervRls[[All,1]],x],G[_][__]];logPut["Sub1"];Global`tstout={newGDerv,FilterRules[opt,Options[PFSeries]]};
-inExps=Table[time=SessionTime[];logPut[{"Sub1: ",p}];temp=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},
+Gs=Cases[Integrate[dervRls[[All,1]],x],G[_][__]];
+inExps=Table[time=SessionTime[];temp=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]];
-temp,{p,singsAllN}];logPut["Sub2"];
-inExps=PFSeriesCollect[inExps,Log[_],Cancel[Together[#]]&];logPut["Sub3"];
+temp,{p,singsAllN}];
+inExps=PFSeriesCollect[inExps,Log[_],Cancel[Together[#]]&];
 (*inExpsp=inExps;*)
 inExpsp=Table[time=SessionTime[];temp=If[MemberQ[{singsAllN[[ii1]]},x,Infinity],
 PFApartSeries[inExps[[ii1]]-PFApartSeriesCoefficient[inExps[[ii1]],{x,singsAllN[[ii1]],-1},Sequence@@FilterRules[opt,Options[PFApartSeries]]]/singsAllN[[ii1]],{x,singsAllN[[ii1]],-1},Sequence@@FilterRules[opt,Options[PFApartSeries]]]
@@ -4482,7 +4483,7 @@ Series[If[!FreeQ[{Normal[inExps[[ii1]]]},x,Infinity],Normal[inExps[[ii1]]],inExp
 ]
 ];
 temp
-,{ii1,Length[singsAllN]}];logPut["Sub4"];(*Normal needed to deal with bug: Series[x^(3/2)+O[x]^2,{x,0,1}]=!=O[x]^(3/2)*)
+,{ii1,Length[singsAllN]}];(*Normal needed to deal with bug: Series[x^(3/2)+O[x]^2,{x,0,1}]=!=O[x]^(3/2)*)
 subTractPos=Position[PossibleZeroQ/@Normal[inExpsp],False][[All,1]];
 Gfix=Union[Cases[inExpsp,G[_],Infinity]];
 Gfix=Select[Gs,MemberQ[Gfix,#[[0]]]&];
@@ -4924,29 +4925,29 @@ r=rs[[-1]];
 bsCoeffs=Table[Coefficient[bs,x,m],{m,0,orderShift}];
 Icoeff[a_,b_]:=Sum[bsCoeffs[[a+1,m+1]]Factorial[m]Binomial[b,m],{m,0,n}]//FunctionExpand;
 As={1};
-Do[logPut[{Length[rs],s}];As=Append[As,
+Do[As=Append[As,
 -Icoeff[0,r+s]^-1Sum[As[[k+1]]Icoeff[s-k,r+k],{k,0,s-1}]//Together//Cancel
 ];
 ,{s,1,orderShift}];
 (*As=As//Factor;*)
-logPut[5];
+
 out=Table[As[[k+1]],{k,0,orderShift}];
 out=out . Table[x^(r+k),{k,0,orderShift}];
 out=Series[out,{x,0,Ceiling[orderShift+r]}];
-If[Head[out]=!=SeriesData,out=out+O[x]^(Ceiling[orderShift+r]+1)];logPut[6];
+If[Head[out]=!=SeriesData,out=out+O[x]^(Ceiling[orderShift+r]+1)];
 
 If[Length[rs]>1,
 If[verb>1,Print["Remaining DE order: ",Length[rs]-1]];
-bsReduced=Table[Sum[bsCoeffs[[l+1,m+1]]As[[k+1]]x^(l+k) Binomial[m,j+1]Factorial[m-j-1]Binomial[r+k,m-j-1],{m,j+1,n},{k,0,orderShift},{l,0,orderShift-k}],{j,0,n-1}]//FunctionExpand;logPut[7];
-bsReduced=bsReduced//Together//Cancel;logPut[8];
-{v2,rsv2}=PFFrobeniusSolve[bsReduced,{x,0,orderShift},"bsNormalized"->True,"Verbose"->verb,"NrOfSolutions"->sNr-1,"ReturnIndicials"->True];logPut[9];
-v2=Integrate[v2,x];logPut[10];
+bsReduced=Table[Sum[bsCoeffs[[l+1,m+1]]As[[k+1]]x^(l+k) Binomial[m,j+1]Factorial[m-j-1]Binomial[r+k,m-j-1],{m,j+1,n},{k,0,orderShift},{l,0,orderShift-k}],{j,0,n-1}]//FunctionExpand;
+bsReduced=bsReduced//Together//Cancel;
+{v2,rsv2}=PFFrobeniusSolve[bsReduced,{x,0,orderShift},"bsNormalized"->True,"Verbose"->verb,"NrOfSolutions"->sNr-1,"ReturnIndicials"->True];
+v2=Integrate[v2,x];
 v2=PFSeriesCollect[v2,Log[_],Cancel[Together[#]]&];
 (*v2c=Integrate[Series[v2,x->0],x];*)
 (*v2=Integrate[v2,{x,1,x},Assumptions\[Rule]{0<x<1}];*)
 (*v2=v2/.{Log[x0-x]->Log[x-x0]};*)
 (*v2[[All,2]]=v2[[All,2]]//Factor//Expand//Simplify;*)
-v2=v2 out;logPut[11];
+v2=v2 out;
 v2=PFSeriesCollect[v2,Log[_],Cancel[Together[#]]&];
 out={out,v2}//Flatten;
 ];
@@ -4954,15 +4955,15 @@ out={out}//Flatten;
 If[x0In===Infinity,
 out[[All,2]]=Infinity;
 out[[All,3]]=out[[All,3]]/.{Log[x]->-Log[x]};
-,logPut[3];
-out=Table[SeriesData[x,x0,out[[ii1,3]]/.{Log[x]->Log[x-x0]},out[[ii1,4]],out[[ii1,5]],out[[ii1,6]]],{ii1,Length[out]}];logPut[4];
+,
+out=Table[SeriesData[x,x0,out[[ii1,3]]/.{Log[x]->Log[x-x0]},out[[ii1,4]],out[[ii1,5]],out[[ii1,6]]],{ii1,Length[out]}];
 ];
 If[rsQ,out={out,rs//Reverse}];
 out
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.8 PFPolyFrobeniusSolve*)
 
 
@@ -5061,7 +5062,7 @@ eqs=PFApartSeries[eqs,{x,poly,orderShift-1}];
 eqsN=CoefficientList[eqs,x];
 asol=Solve[eqsN==0,as][[1]];
 out=ansatz/.asol;
-out=out//Together//Cancel;Global`tstoutout=out;Print[12];
+out=out//Together//Cancel;
 out=out//Total;
 
 If[Length[rs]>1,
@@ -5097,8 +5098,8 @@ MultilineFunction->None]\)[x] ],{ii1,0,n}];
 (*bsReduced=bsReduced poly^-r;*)
 bsReduced=Table[If[Head[bsReduced[[ii1]]]===Plus,Cancel[Together[poly^-r #]]&/@bsReduced[[ii1]],poly^-r bsReduced[[ii1]]//Together//Cancel],{ii1,Length[bsReduced]}];
 (*bsReduced=bsReduced/bsReduced[[-1]];*)
-Global`tstoutbsRed={bsExp,out,bsReduced};
-bsReduced=Table[Print[{Length[rs],ii1,n,-n+ii1+orderShift}];PFApartSeries[bsReduced[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,n}];Print[2];
+
+bsReduced=Table[PFApartSeries[bsReduced[[ii1+1]],{x,poly,-n+ii1+orderShift}],{ii1,n}];
 {v2,rsv2}=PFPolyFrobeniusSolve[bsReduced,{x,poly,orderShift},"bsNormalized"->True,"Verbose"->verb,"NrOfSolutions"->sNr-1,"ReturnIndicials"->True];
 (*rsv2=Reverse[rsv2];*)
 v2=Table[PFApartSeriesIntegrate[v2[[ii1]],{x,poly,rsv2[[ii1]]+orderShift+1}],{ii1,Length[v2]}];
@@ -5572,7 +5573,7 @@ If[Head[expOrder]=!=List,
 (*expOrder=PFFindLO[bspsi,{x,x0}];*)
 expOrder=PFFrobeniusSolve[bspsi,{x,x0,0},"NrOfSolutions"->0,"ReturnIndicials"->True][[2]];
 LOListAll[[Position[LOListAll[[All,1]],psiTemp][[1,1]],2]]=expOrder;
-];Print[1];
+];
 expOrder=Max[expOrder]+1+Length[Yf];
 psiExpTemp=PFFrobeniusSolve[bspsi,{x,x0,expOrder},Sequence@@FilterRules[opt,Options[PFFrobeniusSolve]]];
 If[AnyTrue[psiExpTemp,PossibleZeroQ[Normal[#]]&],Print["error: not enough psi-orders for cMatrix"]];
@@ -5804,7 +5805,6 @@ cfix=FindInstance[nzcondComb,cfixVars,Rationals];
 ]
 ,{FindInstance::nsmet,FindInstance::nddc}];
 If[(cfix===$Failed)||(Head[cfix]===FindInstance),Print["         FindInstance failed -> Removing zero condition for bc's, log will likely remain"];
-Print[{nzcondComb,allnzcondden,allnzcond,zcond,cfixVars}];
 relaxQ=True;
 Goto["relax"];
 ];
@@ -6772,15 +6772,12 @@ Atstx=Inverse[TepScale] . Atstx . TepScale;
 MessagePrintTime[verb>0,"Decoupling"];
 Atstx0=Atstx/.ep->0//Together//Cancel;
 T0dec=PFdecoupleA0[Atstx0,x,Sequence@@FilterRules[opt,Options[PFdecoupleA0]]];
-MessagePrint[verb>0,"Transforming A0"];
 A0dec=PFTransform[Atstx0,T0dec,x,Sequence@@FilterRules[opt,Options[PFTransform]]];
-MessagePrint[verb>0,"Solving GT"];
 T0Norm=PFSolveDFactors[A0dec,x,Sequence@@FilterRules[opt,Options[PFSolveDFactors]]];
 If[T0Norm===$Failed,Return[T0dec]];
 {T0Norm,fromSqrts,nonPolInfo}=T0Norm;
 T0Norm=T0dec . T0Norm//Together;
 dervRls=Flatten[{dervRlsOld,nonPolInfo[[All,1]]}];
-MessagePrint[verb>0,"Transforming A"];
 Adec=PFTransform[Atstx,T0Norm,x,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,Sequence@@FilterRules[opt,Options[PFTransform]]];
 (*singsAll=PFdenominators[PFdenominators[Adec,x,ep]^-1];*)
 singsAll=PFdenominators[Adec,x,ep|psi[_][_][__]|Y[_][_][__]];
