@@ -4422,7 +4422,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.6 DefinePoleFreeG (series expansion)*)
 
 
@@ -4468,6 +4468,12 @@ dervRls=Select[dervRls,MemberQ[functions,Integrate[#[[1]],x]]&];
 psis=Cases[functions,psi[_][_][__]];
 Ys=Cases[functions,Y[_][_][__]];
 Gs=Cases[Integrate[dervRls[[All,1]],x],G[_][__]];
+
+If[skipQ,
+Gfix={};
+Goto["Skip"];
+];
+
 inExps=Table[time=SessionTime[];temp=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]];
 temp,{p,singsAllN}];
@@ -4665,6 +4671,8 @@ If[Gfix=!={},Print["         ",{GfixL,Gfix}]];
 (*newGDerv=out;*)
 (*newGDerv=newGDerv/sqrtsFac-G[0][x] (D[sqrtsFac,x]/.sqrtDervRl)/sqrtsFac;
 newGDerv=newGDerv//Factor;*)
+
+Label["Skip"];
 
 (*If[IOutG===$Failed,*)
 If[True,
