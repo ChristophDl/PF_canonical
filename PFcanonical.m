@@ -2343,6 +2343,9 @@ If[coeffQ,
 out=PFApartSeries[out,{x,poly,order},"SquareRoots"->fromSqrts,"Distribute"->False,"SeriesCoefficient"->True];
 ];
 (*out=PFApartSeries[out,{x,poly,order},"SquareRoots"->fromSqrts,"Distribute"->False];*)
+If[(polyIn===Infinity)||(polyIn===1/x),
+out=out/.{x->1/x};
+];
 out=out/.{i->I};
 Return[out];
 ];
