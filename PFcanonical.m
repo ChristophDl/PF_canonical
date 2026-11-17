@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-PFcanonical`Private`functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitiveOld","FindPrimitive","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeGOld","DefinePoleFreeG","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII","PFIntegrateOutDerivativesG","PFIntegrateOutDerivativesGCoeffDEs","PFSolveCoeffDEsAnalytically","PFFindFunctionsAndDerivatives","MergeNonPolSingularities","MonitorDump","ProgressBar","PFRescalePoles","PFCanonicalizeDiagonalBlocks","PFRestrictFunctionsAndDerivatives","PFFuchsianQ","PFFuchsifyOffDiagonalBlocks","PFFactorizeEpsilon","BlockIndicesFromMasters","PFThiele","PFThieleAtFunction","PFThieleEvaluate","PFSeriesDerv","PFSeriesCollect"};
+PFcanonical`Private`functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitiveOld","FindPrimitive","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeGOld","DefinePoleFreeG","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII","PFIntegrateOutDerivativesG","PFIntegrateOutDerivativesGCoeffDEs","PFSolveCoeffDEsAnalytically","PFFindFunctionsAndDerivatives","MergeNonPolSingularities","MonitorDump","ProgressBar","PFRescalePoles","PFCanonicalizeDiagonalBlocks","PFRestrictFunctionsAndDerivatives","PFFuchsianQ","PFFuchsifyOffDiagonalBlocks","PFFactorizeEpsilon","BlockIndicesFromMasters","PFThiele","PFThieleAtFunction","PFThieleEvaluate","PFSeriesDerv","PFSeriesCollect","PFIntegrateOutPolesG"};
 
 
 (* ::Input::Initialization:: *)
@@ -395,6 +395,11 @@ PFSeriesDerv[expr, x]=D[expr,x] but should be faster for very complicated Series
 (* ::Input::Initialization:: *)
 PFSeriesCollect::usage="\
 PFSeriesCollect[expr, pattern, f]=Collect[expr, pattern, f] on the elements of a SeriesData object, but does nothing for other objects.";
+
+
+(* ::Input::Initialization:: *)
+PFIntegrateOutPolesG::usage="\
+PFIntegrateOutPolesG[expr, x] integrates out double poles for an expression free of derivatives of the elliptic functions.";
 
 
 (* ::Input::Initialization:: *)
@@ -2230,7 +2235,7 @@ temp
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.16 PFApartSeries, PFApartSeriesCoefficient*)
 
 
@@ -4434,6 +4439,96 @@ MultilineFunction->None]\)[x] :> D[x^Max[LOinf], {x, n}]};
       
       {newGDervRl, addITotal, sqrtsFac}
       ];
+
+
+(* ::Subsection:: *)
+(*3.3.5b PFIntegrateOutPolesG*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFIntegrateOutPolesG] := DeleteDuplicates[Join[{"SquareRoots" -> {}, "Verbose" -> 1, "DerivativeRules" -> {}, "LOInfo" -> {{}, {}},"ReturnRemainder"->False}]];
+PFIntegrateOutPolesG[in_, x_, OptionsPattern[]] := Module[{opt,verb,dervRls,singsAll,LOListAll,fromSqrts,los,dPolePos,singsdPole,losdPole,infPos,inFac,tInRat,onlyPsis,losRat,counter,poleCoeffs,counterDerv,newGDerv,addITotal,remQ,out},
+         opt = (#[[1]] -> OptionValue[#[[1]]]) & /@ Options[PFIntegrateOutPolesG];
+         verb = OptionValue["Verbose"];
+dervRls=OptionValue["DerivativeRules"];
+{singsAll,LOListAll}=OptionValue["LOInfo"];
+fromSqrts=OptionValue["SquareRoots"];
+remQ=OptionValue["ReturnRemainder"];
+
+inFac=in//Together//Cancel;
+         
+         If[MemberQ[{inFac},   HoldPattern[\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)] |
+                     HoldPattern[\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "_", "]"}], "[", 
+RowBox[{
+RowBox[{"Y", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)],Infinity]
+,
+Print["Derivatives not supported!"];Return[$Failed]];
+         
+los=PFSeriesLO[inFac,{x,#},Sequence@@FilterRules[opt,Options[PFSeriesLO]]]&/@singsAll;
+dPolePos=los;
+dPolePos[[-1]]=dPolePos[[-1]]-2;
+
+If[AnyTrue[dPolePos,(#<-2)&],Print["Check double poles for: ",in]];
+
+dPolePos=Position[(#<(-1))&/@dPolePos,True][[All,1]];
+singsdPole=singsAll[[dPolePos]];
+losdPole=los[[dPolePos]];
+infPos=Position[singsdPole,\[Infinity]];
+If[Length[infPos]>=1,
+singsdPole[[infPos[[1,1]]]]=1/x;
+losdPole[[infPos[[1,1]]]]=losdPole[[infPos[[1,1]]]]-2;
+];
+        
+tInRat=inFac/.{psi[_][_][__]|Y[_][_][__]|G[_][__]|sqrt[_][__]->1};
+onlyPsis=inFac/tInRat//Factor;
+losRat=PFSeriesLO[tInRat,{x,#}]&/@singsdPole;
+poleCoeffs=Table[PFApartSeriesCoefficient[tInRat,{x,singsdPole[[ii1]],losRat[[ii1]]}],{ii1,Length[singsdPole]}];
+(*noPoleTest=tInRat-Sum[poleCoeffs[[ii1]]singsdPole[[ii1]]^losRat[[ii1]],{ii1,Length[singsdPole]}];
+noPoleTest=noPoleTest onlyPsis//Factor;
+noPoleTest=PFSeriesLO[noPoleTest,{x,#},"DerivativeRules"\[Rule]dervRlsTmp,"SquareRoots"\[Rule]fromSqrts,"LOInfo"\[Rule]{singsAll,LOListAll}]&/@singsAll;
+noPoleTest[[-1]]=noPoleTest[[-1]]-2;
+AllTrue[noPoleTest,#>=-1&]*)
+
+counter=Table[-(1/(losdPole[[ii1]]+1)) D[singsdPole[[ii1]],x]^-1 poleCoeffs[[ii1]]singsdPole[[ii1]]^(losRat[[ii1]]+1),{ii1,Length[singsdPole]}];
+If[Length[infPos]>=1,losRat[[infPos[[1,1]]]]=losRat[[infPos[[1,1]]]]-2];
+counter=Table[PFApartSeries[counter[[ii1]],{x,singsdPole[[ii1]],losRat[[ii1]]+1}],{ii1,Length[singsdPole]}]//Factor;
+counter[[-1]]=counter[[-1]];
+counter=counter//Total;
+counter=counter onlyPsis//Factor;
+counterDerv=D[counter,x]/.dervRls;
+
+newGDerv=inFac+counterDerv//Factor;
+addITotal=counter;
+
+(*PFSeries[newGDerv,{x,If[#===(1/x),\[Infinity],#],If[#===(1/x),0,-2]},"DerivativeRules"\[Rule]dervRlsTmp,"SquareRoots"\[Rule]fromSqrts,"LOInfo"\[Rule]{singsAll,LOListAll}]&/@singsdPole;*)
+
+If[remQ,
+out={addITotal,newGDerv};
+,
+out=addITotal;
+];
+out
+         ];
 
 
 (* ::Subsection::Closed:: *)
