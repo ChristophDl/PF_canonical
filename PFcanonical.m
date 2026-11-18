@@ -22,7 +22,7 @@ Print["Author: Christoph Dlapa"];*)
 
 
 (* ::Input::Initialization:: *)
-PFcanonical`Private`functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitiveOld","FindPrimitive","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeGOld","DefinePoleFreeG","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII","PFIntegrateOutDerivativesG","PFIntegrateOutDerivativesGCoeffDEs","PFSolveCoeffDEsAnalytically","PFFindFunctionsAndDerivatives","MergeNonPolSingularities","MonitorDump","ProgressBar","PFRescalePoles","PFCanonicalizeDiagonalBlocks","PFRestrictFunctionsAndDerivatives","PFFuchsianQ","PFFuchsifyOffDiagonalBlocks","PFFactorizeEpsilon","BlockIndicesFromMasters","PFThiele","PFThieleAtFunction","PFThieleEvaluate","PFSeriesDerv","PFSeriesCollect","PFIntegrateOutPolesG"};
+PFcanonical`Private`functionNames={"BlockIndices","PFTransform","PFpsiCalc","PFfindLinearDependence","PFfindIndependentFunctions","PFmapleRead","PFDFactor","PFdecoupleFromPFFactor","PFdecoupleA0","PFFactorList","PFdenominators","PFSampleSolve","PFpolyAnsatz","FindPrimitiveOld","FindPrimitive","FindPrimitiveNewDE","PFFuchsify0","RemoveRestA0","RemoveSubLeading","SquareRootToNumerator","ReduceSquareRoot","PFInvMatMul","PFSumMatMul","PFCanonicalize","PFFindLO","PFSolveDFactors","FindGTSolution","PFSemiSimple","BFunctionsFromPF","DefinePoleFreeGOld","DefinePoleFreeG","DefinePoleFreeGNewLOA","PFSquareRootParity","PFFrobeniusSolve","EllipticScaling","PFApartSeries","PFApartSeriesCoefficient","PFPolyFrobeniusSolve","PFWeightAlign","PFSeries","PFSeriesLO","PFNeededOrder","PFcMatrices","PFCollectFunctions","PFbsFromRule","logFactorRl","PFFunctionAnsatz","PFCoefficientRules","PFApartSeriesIntegrate","PFHomogeneousG","PFII","PFIntegrateOutDerivativesG","PFIntegrateOutDerivativesGCoeffDEs","PFSolveCoeffDEsAnalytically","PFFindFunctionsAndDerivatives","MergeNonPolSingularities","MonitorDump","ProgressBar","PFRescalePoles","PFCanonicalizeDiagonalBlocks","PFRestrictFunctionsAndDerivatives","PFFuchsianQ","PFFuchsifyOffDiagonalBlocks","PFFactorizeEpsilon","BlockIndicesFromMasters","PFThiele","PFThieleAtFunction","PFThieleEvaluate","PFSeriesDerv","PFSeriesCollect","PFIntegrateOutPolesG","PFSubtractPolesG"};
 
 
 (* ::Input::Initialization:: *)
@@ -400,6 +400,11 @@ PFSeriesCollect[expr, pattern, f]=Collect[expr, pattern, f] on the elements of a
 (* ::Input::Initialization:: *)
 PFIntegrateOutPolesG::usage="\
 PFIntegrateOutPolesG[expr, x] integrates out double poles for an expression free of derivatives of the elliptic functions.";
+
+
+(* ::Input::Initialization:: *)
+PFSubtractPolesG::usage="\
+PFSubtractPolesG[expr,x] removes double poles by using an ansatz and explicit series expansion with Frobenius.";
 
 
 (* ::Input::Initialization:: *)
@@ -4441,7 +4446,7 @@ MultilineFunction->None]\)[x] :> D[x^Max[LOinf], {x, n}]};
       ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.5b PFIntegrateOutPolesG*)
 
 
@@ -4532,12 +4537,12 @@ out
 
 
 (* ::Subsection::Closed:: *)
-(*3.3.6 DefinePoleFreeG (series expansion)*)
+(*3.3.6 DefinePoleFreeG*)
 
 
 (* ::Input::Initialization:: *)
-Options[DefinePoleFreeG]:=DeleteDuplicates[Join[{"SquareRoots"->{},"SkipGPoleSubtraction"->False,"Verbose"->1,"DerivativeRules"->{},"LOInfo"->{{},{}},"FixConstants"->True,"IgnoreLogWarnings"->False,"TryIntegratingOutDerivatives"->False}]];
-DefinePoleFreeG[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs,functions,psis,Ys,ansatz,a,minPowers,ansatzExp,eqs,temp,as,asol,newGDervRl,addITotal,check,ansatzExpDerv,oldValues,cExps,cFix,cpsis,ctst,cFixOld,cM,lotemp,Gs,inFac,addITotalSub,newGDervSub,IOutG,d,f,tdOutQ,oldValuesMod},
+Options[DefinePoleFreeG]:=DeleteDuplicates[Join[{"SkipGPoleSubtraction"->False,"TryIntegratingOutDerivatives"->False},Options[PFSubtractPolesG]]];
+DefinePoleFreeG[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,fromSqrts,sqrtDervRl,dervRls,singsAll,LOListAll,tdOutQ,inFac,IOutG,addITotalSub,newGDervSub,addITotal,newGDervRl,check,Gfix},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[DefinePoleFreeG];
 skipQ=OptionValue["SkipGPoleSubtraction"];
 verb=OptionValue["Verbose"];
@@ -4570,6 +4575,56 @@ sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][__],Infinity]];
 sqrtsFac=Times@@sqrtsFacL;
 (*newGDerv=newGDerv/.{sqrt[_][__]->1};*)
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
+
+If[skipQ,
+Gfix={};
+,
+{addITotal,newGDerv,Gfix}=PFSubtractPolesG[newGDerv,x,Sequence@@FilterRules[opt,Options[PFSubtractPolesG]]];
+];
+
+(*If[IOutG===$Failed,*)
+(*If[True,*)
+newGDervRl={G[0]'[x]->Factor[newGDerv/sqrtsFac-G[0][x] D[sqrtsFac,x]/sqrtsFac//.dervRls/.sqrtDervRl]};
+(*,
+newGDervRl=G[0]'[x]->f[d[PFCollectFunctions[Factor[-(addITotal/sqrtsFac)]],x]+PFCollectFunctions[newGDervSub/sqrtsFac-(G[0][x]+Factor[addITotal/sqrtsFac])Factor[D[sqrtsFac,x]/sqrtsFac//.dervRls/.sqrtDervRl]]];
+newGDervRl={RuleDelayed@@newGDervRl/.{d->D,f->Factor}};
+];*)
+addITotal=sqrtsFac G[0][x]+addITotal;
+addITotal=addITotal+addITotalSub//Factor;
+(*out=inFac-(D[addITotal,x]/.dervRls)*)
+check=PossibleZeroQ[in-(D[addITotal,x]//.newGDervRl//.dervRls/.sqrtDervRl)];
+If[!check,MessagePrint[True,"Gderv-error"]];
+
+If[skipQ,sqrtsFac=False];
+{newGDervRl,addITotal,sqrtsFac,Gfix}
+];
+
+
+(* ::Subsection::Closed:: *)
+(*3.3.6b PFSubtractPolesG (series expansion)*)
+
+
+(* ::Input::Initialization:: *)
+Options[PFSubtractPolesG]:=DeleteDuplicates[Join[{"SquareRoots"->{},"Verbose"->1,"DerivativeRules"->{},"LOInfo"->{{},{}},"FixConstants"->True,"IgnoreLogWarnings"->False}]];
+PFSubtractPolesG[in_,x_,OptionsPattern[]]:=Module[{opt,verb,newGDerv,sqrtsFacL,sqrtsFac,fromSqrts,sqrtDervRl,singsAllN,inExps,p,ii1,ii2,inExpsp,subTractPos,outExps,outExpsI,logs,Gfix,Gcs,GfixL,GfixLO,oldDV,oldPos,expPsi,expY,dervRls,singsAll,LOListAll,LOs,functions,psis,Ys,ansatz,a,minPowers,ansatzExp,eqs,temp,as,asol,addITotal,check,ansatzExpDerv,oldValues,cExps,cFix,cpsis,ctst,cFixOld,cM,lotemp,Gs,inFac,IOutG,d,f,oldValuesMod},
+opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFSubtractPolesG];
+verb=OptionValue["Verbose"];
+dervRls=OptionValue["DerivativeRules"];
+{singsAll,LOListAll}=OptionValue["LOInfo"];
+fromSqrts=OptionValue["SquareRoots"];
+
+inFac=in//Together//Cancel;
+(*AppendTo[Global`tstout,{in,dervRls,{singsAll,LOListAll},fromSqrts}];*)
+
+(*If[FreeQ[{inFac},Derivative[__][psi[_][_]][__]|Derivative[__][Y[_][_]][__],Infinity],*)
+
+addITotal=0;
+newGDerv=inFac;
+
+sqrtsFacL=Union[Cases[{newGDerv},sqrt[_][__],Infinity]];
+sqrtsFac=Times@@sqrtsFacL;
+(*newGDerv=newGDerv/.{sqrt[_][__]->1};*)
+sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
 singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;
 singsAllN=singsAllN//Together//Cancel;
 
@@ -4580,17 +4635,12 @@ psis=Cases[functions,psi[_][_][__]];
 Ys=Cases[functions,Y[_][_][__]];
 Gs=Cases[Integrate[dervRls[[All,1]],x],G[_][__]];
 
-If[skipQ,
-Gfix={};
-Goto["Skip"];
-];
-
-inExps=Table[time=SessionTime[];temp=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},
+inExps=Table[temp=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]];
 temp,{p,singsAllN}];
 inExps=PFSeriesCollect[inExps,Log[_],Cancel[Together[#]]&];
 (*inExpsp=inExps;*)
-inExpsp=Table[time=SessionTime[];temp=If[MemberQ[{singsAllN[[ii1]]},x,Infinity],
+inExpsp=Table[temp=If[MemberQ[{singsAllN[[ii1]]},x,Infinity],
 PFApartSeries[inExps[[ii1]]-PFApartSeriesCoefficient[inExps[[ii1]],{x,singsAllN[[ii1]],-1},Sequence@@FilterRules[opt,Options[PFApartSeries]]]/singsAllN[[ii1]],{x,singsAllN[[ii1]],-1},Sequence@@FilterRules[opt,Options[PFApartSeries]]]
 ,
 If[singsAllN[[ii1]]=!=\[Infinity],
@@ -4783,28 +4833,15 @@ If[Gfix=!={},Print["         ",{GfixL,Gfix}]];
 (*newGDerv=newGDerv/sqrtsFac-G[0][x] (D[sqrtsFac,x]/.sqrtDervRl)/sqrtsFac;
 newGDerv=newGDerv//Factor;*)
 
-Label["Skip"];
-
-(*If[IOutG===$Failed,*)
-If[True,
-newGDervRl={G[0]'[x]->Factor[newGDerv/sqrtsFac-G[0][x] D[sqrtsFac,x]/sqrtsFac//.dervRls/.sqrtDervRl]};
-,
-newGDervRl=G[0]'[x]->f[d[PFCollectFunctions[Factor[-(addITotal/sqrtsFac)]],x]+PFCollectFunctions[newGDervSub/sqrtsFac-(G[0][x]+Factor[addITotal/sqrtsFac])Factor[D[sqrtsFac,x]/sqrtsFac//.dervRls/.sqrtDervRl]]];
-newGDervRl={RuleDelayed@@newGDervRl/.{d->D,f->Factor}};
-];
-addITotal=sqrtsFac G[0][x]+addITotal;
-addITotal=addITotal+addITotalSub//Factor;
+addITotal=addITotal//Factor;
 (*out=inFac-(D[addITotal,x]/.dervRls)*)
-check=PossibleZeroQ[in-(D[addITotal,x]//.newGDervRl//.dervRls/.sqrtDervRl)];
-If[!check,MessagePrint[True,"Gderv-error"]];
 
-If[skipQ,sqrtsFac=False];
-{newGDervRl,addITotal,sqrtsFac,Gfix}
+{addITotal,newGDerv,Gfix}
 ];
 
 
 (* ::Subsection::Closed:: *)
-(*3.3.6b DefinePoleFreeGNewLOA (subtract based on PFSeriesLO)*)
+(*3.3.6c DefinePoleFreeGNewLOA (subtract based on PFSeriesLO)*)
 
 
 (* ::Input::Initialization:: *)
