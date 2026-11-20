@@ -4505,7 +4505,7 @@ losdPole[[infPos[[1,1]]]]=losdPole[[infPos[[1,1]]]]-2;
 ];
         
 tInRat=inFac/.{psi[_][_][__]|Y[_][_][__]|G[_][__]|sqrt[_][__]->1};
-onlyPsis=inFac/tInRat//Factor;
+onlyPsis=inFac/tInRat//Together//Cancel;
 losRat=PFSeriesLO[tInRat,{x,#}]&/@singsdPole;
 poleCoeffs=Table[PFApartSeriesCoefficient[tInRat,{x,singsdPole[[ii1]],losRat[[ii1]]}],{ii1,Length[singsdPole]}];
 (*noPoleTest=tInRat-Sum[poleCoeffs[[ii1]]singsdPole[[ii1]]^losRat[[ii1]],{ii1,Length[singsdPole]}];
@@ -4516,18 +4516,18 @@ AllTrue[noPoleTest,#>=-1&]*)
 
 counter=Table[-(1/(losdPole[[ii1]]+1)) D[singsdPole[[ii1]],x]^-1 poleCoeffs[[ii1]]singsdPole[[ii1]]^(losRat[[ii1]]+1),{ii1,Length[singsdPole]}];
 If[Length[infPos]>=1,losRat[[infPos[[1,1]]]]=losRat[[infPos[[1,1]]]]-2];
-counter=Table[PFApartSeries[counter[[ii1]],{x,singsdPole[[ii1]],losRat[[ii1]]+1}],{ii1,Length[singsdPole]}]//Factor;
+counter=Table[PFApartSeries[counter[[ii1]],{x,singsdPole[[ii1]],losRat[[ii1]]+1}],{ii1,Length[singsdPole]}]//Together//Cancel;
 counter[[-1]]=counter[[-1]];
 counter=counter//Total;
-counter=counter onlyPsis//Factor;
+counter=counter onlyPsis//Together//Cancel;
 counterDerv=D[counter,x]/.dervRls;
 
-newGDerv=inFac+counterDerv//Factor;
-addITotal=counter;
+addITotal=-counter//Together//Cancel;
 
 (*PFSeries[newGDerv,{x,If[#===(1/x),\[Infinity],#],If[#===(1/x),0,-2]},"DerivativeRules"\[Rule]dervRlsTmp,"SquareRoots"\[Rule]fromSqrts,"LOInfo"\[Rule]{singsAll,LOListAll}]&/@singsdPole;*)
 
 If[remQ,
+newGDerv=inFac+counterDerv//Together//Cancel;
 out={addITotal,newGDerv};
 ,
 out=addITotal;
@@ -4536,13 +4536,13 @@ out
          ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.6 DefinePoleFreeG*)
 
 
 (* ::Input::Initialization:: *)
-Options[DefinePoleFreeG]:=DeleteDuplicates[Join[{"SkipGPoleSubtraction"->False,"TryIntegratingOutDerivatives"->False},Options[PFSubtractPolesG]]];
-DefinePoleFreeG[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,fromSqrts,sqrtDervRl,dervRls,singsAll,LOListAll,tdOutQ,inFac,IOutG,addITotalSub,newGDervSub,addITotal,newGDervRl,check,Gfix},
+Options[DefinePoleFreeG]:=DeleteDuplicates[Join[{"SkipGPoleSubtraction"->False,"TryIntegratingOutDerivatives"->Automatic,"TryIntegratingOutPoles"->Automatic},Options[PFSubtractPolesG]]];
+DefinePoleFreeG[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,fromSqrts,sqrtDervRl,dervRls,singsAll,LOListAll,tdOutQ,inFac,IOutG,addITotalSub,newGDervSub,addITotal,newGDervRl,check,Gfix,tpOutQ,simpleEllipticQ,functions,test,GfixAdd},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[DefinePoleFreeG];
 skipQ=OptionValue["SkipGPoleSubtraction"];
 verb=OptionValue["Verbose"];
@@ -4550,23 +4550,59 @@ dervRls=OptionValue["DerivativeRules"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 fromSqrts=OptionValue["SquareRoots"];
 tdOutQ=OptionValue["TryIntegratingOutDerivatives"];
+tpOutQ=OptionValue["TryIntegratingOutPoles"];
+Gfix={};
 
 inFac=in//Together//Cancel;
+
+functions=PFRestrictFunctionsAndDerivatives[inFac,dervRls,x,Sequence@@FilterRules[opt,Options[PFRestrictFunctionsAndDerivatives]]];
+dervRls=Select[dervRls,MemberQ[functions,Integrate[#[[1]],x]]&];
+
+simpleEllipticQ=Cases[dervRls[[All,1]],\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "_", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)]//Union;
+If[Length[simpleEllipticQ]=!=1,
+simpleEllipticQ=False,
+simpleEllipticQ=(simpleEllipticQ[[1,0,0,1]]===2);
+];
+If[tdOutQ===Automatic,
+tdOutQ=simpleEllipticQ;
+];
+If[tdOutQ===False,
+tpOutQ=False;
+];
+If[tpOutQ===Automatic,
+tpOutQ=simpleEllipticQ&&tdOutQ;
+];
+
 (*AppendTo[Global`tstout,{in,dervRls,{singsAll,LOListAll},fromSqrts}];*)
 
 (*If[FreeQ[{inFac},Derivative[__][psi[_][_]][__]|Derivative[__][Y[_][_]][__],Infinity],*)
-If[tdOutQ,
+If[tdOutQ===True,
 IOutG=PFIntegrateOutDerivativesG[inFac,x,"ReturnRemainder"->True,Sequence@@FilterRules[opt,Options[PFIntegrateOutDerivativesG]]];
 ,
 IOutG=$Failed;
 ];
 If[IOutG===$Failed,
+tpOutQ=False;
 addITotalSub=0;
 newGDervSub=inFac;
 ,
 {addITotalSub,newGDervSub}=IOutG;
-(*check this:*)
-addITotalSub=-addITotalSub;
+(*addITotalSub=-addITotalSub;*)
+If[MemberQ[addITotalSub,Derivative[__][psi[_][_]][__]|Derivative[__][Y[_][_]][__],Infinity],
+Gfix={G[0][x]};
+];
+
 ];
 addITotal=0;
 newGDerv=newGDervSub;
@@ -4576,10 +4612,19 @@ sqrtsFac=Times@@sqrtsFacL;
 (*newGDerv=newGDerv/.{sqrt[_][__]->1};*)
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
 
-If[skipQ,
-Gfix={};
+If[skipQ===False,
+If[tpOutQ===True,
+test=PFIntegrateOutPolesG[newGDerv,x,"ReturnRemainder"->True,Sequence@@FilterRules[opt,Options[PFIntegrateOutPolesG]]];
+If[test===$Failed,
+tpOutQ=False;
 ,
-{addITotal,newGDerv,Gfix}=PFSubtractPolesG[newGDerv,x,Sequence@@FilterRules[opt,Options[PFSubtractPolesG]]];
+{addITotal,newGDerv}=test;
+];
+];
+If[tpOutQ===False,
+{addITotal,newGDerv,GfixAdd}=PFSubtractPolesG[newGDerv,x,Sequence@@FilterRules[opt,Options[PFSubtractPolesG]]];
+Gfix=Union[Gfix,GfixAdd];
+];
 ];
 
 (*If[IOutG===$Failed,*)
@@ -4589,8 +4634,9 @@ newGDervRl={G[0]'[x]->Factor[newGDerv/sqrtsFac-G[0][x] D[sqrtsFac,x]/sqrtsFac//.
 newGDervRl=G[0]'[x]->f[d[PFCollectFunctions[Factor[-(addITotal/sqrtsFac)]],x]+PFCollectFunctions[newGDervSub/sqrtsFac-(G[0][x]+Factor[addITotal/sqrtsFac])Factor[D[sqrtsFac,x]/sqrtsFac//.dervRls/.sqrtDervRl]]];
 newGDervRl={RuleDelayed@@newGDervRl/.{d->D,f->Factor}};
 ];*)
+(*Global`tstout={in,addITotal,addITotalSub,newGDerv};*)
 addITotal=sqrtsFac G[0][x]+addITotal;
-addITotal=addITotal+addITotalSub//Factor;
+addITotal=addITotal+addITotalSub//Together//Cancel;
 (*out=inFac-(D[addITotal,x]/.dervRls)*)
 check=PossibleZeroQ[in-(D[addITotal,x]//.newGDervRl//.dervRls/.sqrtDervRl)];
 If[!check,MessagePrint[True,"Gderv-error"]];
@@ -6696,7 +6742,8 @@ Label["useDerivatives"];
       sampleOrder = Exponent[num /. scaleRlx, t] + 1 + sampleOrder;
       sampleOrder = sampleOrder (Length[scaleRlx] + 1);
       
-      ansatz = Table[(PFpolyAnsatz[x, order, a] /. {a -> a[ii1]}), {ii1, Length[ansatzF]}];
+      ansatz = Table[(PFpolyAnsatz[x, order, a] /. {a-> a[ii1]}), {ii1, Length[ansatzF]}];
+ansatz=ansatz/.{a[b_][c_]:>a[c][b]};(*Prefer sorting w.r.t. order rather than function number*)
       ansatzDerv = (If[Head[#] === Plus, ((denExtra den #) &) /@ #, denExtra den #] & /@ D[ansatzF, x]) //. dervRls;
       ansatzDerv = denExtra den D[ansatz, x] . ansatzF + ansatz . ansatzDerv;
       ansatzDerv = ansatzDerv /. sqrtRedRl;
