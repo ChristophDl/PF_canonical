@@ -4572,8 +4572,8 @@ NumberMarks->True],
 FullForm]\)]//Union;
 If[Length[simpleEllipticQ]=!=1,
 simpleEllipticQ=False,
-simpleEllipticQ=(simpleEllipticQ[[1,0,0,1]]===2);
-];
+simpleEllipticQ=(simpleEllipticQ[[1,0,0,1]]===2)&&FreeQ[{Denominator[simpleEllipticQ/.dervRls//Together//Cancel]},psi[_][_][__],Infinity];
+];Global`tstout={simpleEllipticQ,dervRls,in};
 If[tdOutQ===Automatic,
 tdOutQ=simpleEllipticQ;
 ];
@@ -4587,7 +4587,7 @@ tpOutQ=simpleEllipticQ&&tdOutQ;
 (*AppendTo[Global`tstout,{in,dervRls,{singsAll,LOListAll},fromSqrts}];*)
 
 (*If[FreeQ[{inFac},Derivative[__][psi[_][_]][__]|Derivative[__][Y[_][_]][__],Infinity],*)
-If[tdOutQ===True,
+If[tdOutQ===True,MessagePrint[verb>0,"         integrating out derivatives"];
 IOutG=PFIntegrateOutDerivativesG[inFac,x,"ReturnRemainder"->True,Sequence@@FilterRules[opt,Options[PFIntegrateOutDerivativesG]]];
 ,
 IOutG=$Failed;
@@ -4613,15 +4613,15 @@ sqrtsFac=Times@@sqrtsFacL;
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
 
 If[skipQ===False,
-If[tpOutQ===True,
+If[tpOutQ===True,MessagePrint[verb>0,"         integrating out poles"];
 test=PFIntegrateOutPolesG[newGDerv,x,"ReturnRemainder"->True,Sequence@@FilterRules[opt,Options[PFIntegrateOutPolesG]]];
-If[test===$Failed,
+If[test===$Failed,Print["Failed to integrate out poles"];
 tpOutQ=False;
 ,
 {addITotal,newGDerv}=test;
 ];
 ];
-If[tpOutQ===False,
+If[tpOutQ===False,MessagePrint[verb>0,"         subtracting"];
 {addITotal,newGDerv,GfixAdd}=PFSubtractPolesG[newGDerv,x,Sequence@@FilterRules[opt,Options[PFSubtractPolesG]]];
 Gfix=Union[Gfix,GfixAdd];
 ];
