@@ -1100,7 +1100,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitive (only BFunctions based on PFSeriesLO)*)
 
 
@@ -1198,6 +1198,7 @@ LOListAll[[All,2]]=Join[#,
 ConstantArray[0,Length[singsCheck]]]&/@LOListAll[[All,2]];
 singsAll=Join[singsCheck,singsAll];
 ];
+If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},AppendTo[singsAll,\[Infinity]]];
 
 extraVars=Union[extraVars,Complement[Variables[{inFac,fromSqrts[[All,2]]^2,singsAll}],{x},ansatzEK,fromSqrts[[All,1]]]];
 (*fromSqrts=Select[fromSqrts,MemberQ[{tst,dervRls[[All,2]]},#[[1]],Infinity]&];*)
@@ -4455,7 +4456,7 @@ MultilineFunction->None]\)[x] :> D[x^Max[LOinf], {x, n}]};
       ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.5b PFIntegrateOutPolesG*)
 
 
@@ -4479,6 +4480,7 @@ LOListAll[[All,2]]=Join[#,
 ConstantArray[0,Length[singsCheck]]]&/@LOListAll[[All,2]];
 singsAll=Join[singsCheck,singsAll];
 ];
+If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},AppendTo[singsAll,\[Infinity]]];
          
          If[MemberQ[{inFac},   HoldPattern[\!\(\*
 TagBox[
@@ -4554,7 +4556,7 @@ out
          ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.6 DefinePoleFreeG*)
 
 
@@ -4584,6 +4586,7 @@ LOListAll[[All,2]]=Join[#,
 ConstantArray[0,Length[singsCheck]]]&/@LOListAll[[All,2]];
 singsAll=Join[singsCheck,singsAll];
 ];
+If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},AppendTo[singsAll,\[Infinity]]];
 
 simpleEllipticQ=Cases[dervRls[[All,1]],\!\(\*
 TagBox[
@@ -4673,7 +4676,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.6b PFSubtractPolesG (series expansion)*)
 
 
@@ -4716,6 +4719,7 @@ LOListAll[[All,2]]=Join[#,
 ConstantArray[0,Length[singsCheck]]]&/@LOListAll[[All,2]];
 singsAll=Join[singsCheck,singsAll];
 ];
+If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},AppendTo[singsAll,\[Infinity]]];
 
 inExps=Table[temp=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]];
@@ -6614,7 +6618,7 @@ dervRls[[Gpos,2]]=out[[All,2,2]]sqrtFacs;
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.18 PFIntegrateOutDerivativesG*)
 
 
@@ -6708,6 +6712,7 @@ LOListAll[[All,2]]=Join[#,
 ConstantArray[0,Length[singsCheck]]]&/@LOListAll[[All,2]];
 singsAll=Join[singsCheck,singsAll];
 ];
+If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},AppendTo[singsAll,\[Infinity]]];
 
 functionsAndDervs=ansatzEK;
 
@@ -6857,7 +6862,7 @@ If[remQ,res={res,inRem-eqsRem/(denExtra den^2)}];
       res];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.18b PFIntegrateOutDerivativesGCoeffDEs*)
 
 
@@ -6893,6 +6898,7 @@ LOListAll[[All,2]]=Join[#,
 ConstantArray[0,Length[singsCheck]]]&/@LOListAll[[All,2]];
 singsAll=Join[singsCheck,singsAll];
 ];
+If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},AppendTo[singsAll,\[Infinity]]];
 
 functionsDervs=Complement[functionsAndDervs,functions];
 
@@ -7422,13 +7428,13 @@ And@@poles
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.2 PFFuchsifyOffDiagonalBlocks*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFFuchsifyOffDiagonalBlocks]:=DeleteDuplicates[Join[{},Options[FindPrimitive],Options[DefinePoleFreeG]]];
-PFFuchsifyOffDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,ii1,ii2,ii3,ii4,ii5,n,n1,n2,TF,Tout,ADiagTest,temp,A11,A22,A21,epFactor,epFactorNum,epFactorDen,A21cs,maxEpOrder,Atemp,Ttemp,Ttemp2,Gcounter,dervRlG,sqrtsFac,canGstemp,singsEpx,TEpxRem,tempLO,Aepx,lo,polytst,sqrtDervRl,loOld,singsNewTemp,LOListNewTemp},
+PFFuchsifyOffDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,ii1,ii2,ii3,ii4,ii5,n,n1,n2,TF,Tout,ADiagTest,temp,A11,A22,A21,epFactor,epFactorNum,epFactorDen,A21cs,maxEpOrder,Atemp,Ttemp,Ttemp2,Gcounter,dervRlG,sqrtsFac,canGstemp,singsEpx,TEpxRem,tempLO,Aepx,lo,polytst,loOld,singsNewTemp,LOListNewTemp},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsifyOffDiagonalBlocks];
 verb=OptionValue["Verbose"];
 If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
@@ -7437,8 +7443,8 @@ fromSqrts=OptionValue["SquareRoots"];
 dervRls=OptionValue["DerivativeRules"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 
-sqrtDervRl=Thread[D[fromSqrts[[All,1]],xv]->(D[fromSqrts[[All,2]]^2,xv]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)];
-dervRls=Join[dervRls,sqrtDervRl];
+(*sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)];
+dervRls=Join[dervRls,sqrtDervRl];*)
 
 Gcounter=Integrate[dervRls[[All,1]],x];
 Gcounter=Union[Cases[{canGs,Ain,Gcounter},G[_][__],Infinity]];
@@ -7521,7 +7527,7 @@ LOListNewTemp=LOListAll;
 LOListNewTemp[[All,2]]=Join[#,
 ConstantArray[0,Length[singsNewTemp]]]&/@LOListNewTemp[[All,2]];
 singsNewTemp=Join[singsNewTemp,singsAll];
-If[singsNewTemp=!=singsAll,Print[{singsNewTemp,LOListNewTemp}]];
+(*If[singsNewTemp=!=singsAll,Print[{singsNewTemp,LOListNewTemp}]];*)
 
 temp=FindPrimitive[Atemp[[ii4,ii5]],x,"Verbose"->(verb-1),"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsNewTemp,LOListNewTemp},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 If[temp===$Failed,
@@ -7533,6 +7539,7 @@ temp=DefinePoleFreeG[Atemp[[ii4,ii5]],x,"SquareRoots"->fromSqrts,"DerivativeRule
 If[temp===$Failed,Throw[Return[$Failed]]];
 {dervRlG,temp,sqrtsFac,canGstemp}=temp;
 (*ansatzEK=Append[ansatzEK,G[Gcounter][x]];*)
+Print[dervRls,dervRlG];
 dervRls=Join[dervRls,dervRlG];
 canGs=Complement[Append[canGs,G[Gcounter][x]],canGstemp];
 Gcounter=Gcounter+1;
