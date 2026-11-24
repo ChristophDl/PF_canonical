@@ -1100,12 +1100,12 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitive (only BFunctions based on PFSeriesLO)*)
 
 
 (* ::Input::Initialization:: *)
-Options[FindPrimitive]:=DeleteDuplicates[Join[{"DerivativeRules"->{},"SquareRoots"->{},"LOInfo"->{{},{}},"ExtraUnknowns"->False,"Verbose"->1,"ReturnRemainder"->False,"ExtraOrders"->0,"MaxDegree"->1000,"MaxPrimes"->150,"CanonicalGs"->{}},DeleteCases[Options[PFSampleSolve],("MaxDegree"->_)|("MaxPrimes"->_)]]];
+Options[FindPrimitive]:=DeleteDuplicates[Join[{"DerivativeRules"->{},"SquareRoots"->{},"LOInfo"->{{},{}},"ExtraUnknowns"->False,"Verbose"->1,"ReturnRemainder"->False,"ExtraOrders"->0,"MaxDegree"->1000,"MaxPrimes"->150,"CanonicalGs"->All},DeleteCases[Options[PFSampleSolve],("MaxDegree"->_)|("MaxPrimes"->_)]]];
 
 
 (* ::Input::Initialization:: *)
@@ -1154,6 +1154,7 @@ extraasQ=(extraas=!=False);
 If[!extraasQ,extraas={}];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 canGs=OptionValue["CanonicalGs"];
+If[canGs===All,canGs=Union[Cases[{inFac},G[_][__],Infinity]]];
 (*extraVars=Union[extraVars,DeleteCases[Variables[{tst,BFunctions}],x|psi[_][_][__]|G[_][__]|HoldPattern[Derivative[_][_][__]]]];*)
 
 If[(!extraasQ)&&FreeQ[{inFac},\!\(\*
@@ -3756,6 +3757,7 @@ verb=OptionValue["Verbose"];
 dervRls=OptionValue["DerivativeRules"];
 fromSqrts=OptionValue["SquareRoots"];
 canGs=OptionValue["CanonicalGs"];
+If[canGs===All,canGs=Union[Cases[{A0},G[_][__],Infinity]]];
 If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
 sqrtRedRl={sqrt[n_][xs__]^a_:>sqrt[n][xs]^If[EvenQ[a],0,1] (sqrt[n][xs]/.fromSqrts)^(a-If[EvenQ[a],0,1])};
 Gcounter=Integrate[dervRls[[All,1]],x];
@@ -3820,6 +3822,7 @@ dervRls=OptionValue["DerivativeRules"];
 fromSqrts={OptionValue["SquareRoots"]}//Flatten;
 extraVars=OptionValue["ExtraVariables"];
 canGs=OptionValue["CanonicalGs"];
+If[canGs===All,canGs=Union[Cases[{A},G[_][__],Infinity]]];
 loopTest={};
 Atemp=A;
 
@@ -4461,7 +4464,7 @@ MultilineFunction->None]\)[x] :> D[x^Max[LOinf], {x, n}]};
       ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.5b PFIntegrateOutPolesG*)
 
 
@@ -4566,7 +4569,7 @@ out
          ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.6 DefinePoleFreeG*)
 
 
@@ -4691,7 +4694,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.6b PFSubtractPolesG (series expansion)*)
 
 
@@ -6638,7 +6641,7 @@ dervRls[[Gpos,2]]=out[[All,2,2]]sqrtFacs;
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.18 PFIntegrateOutDerivativesG*)
 
 
@@ -6887,7 +6890,7 @@ If[remQ,res={res,inRem-eqsRem/(denExtra den^2)}];
       res];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.18b PFIntegrateOutDerivativesGCoeffDEs*)
 
 
@@ -7398,6 +7401,7 @@ If[clearQ,Clear[PFSeriesStorage]];
 verb=OptionValue["Verbose"];
 If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
 canGs=OptionValue["CanonicalGs"];
+If[canGs===All,canGs=Union[Cases[{Ain},G[_][__],Infinity]]];
 fromSqrts=OptionValue["SquareRoots"];
 dervRls=OptionValue["DerivativeRules"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
@@ -7428,7 +7432,7 @@ Adiag[[indices[[ii1]],indices[[ii1]]]]=AdiagL[[ii1]];
 (*4 Off-Diagonal blocks*)
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.1 PFFuchsianQ*)
 
 
@@ -7548,6 +7552,7 @@ opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsifyOffDiagonalBlocks];
 verb=OptionValue["Verbose"];
 If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
 canGs=OptionValue["CanonicalGs"];
+If[canGs===All,canGs=Union[Cases[{Ain},G[_][__],Infinity]]];
 fromSqrts=OptionValue["SquareRoots"];
 dervRls=OptionValue["DerivativeRules"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
