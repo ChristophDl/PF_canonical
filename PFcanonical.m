@@ -1100,7 +1100,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.8 FindPrimitive (only BFunctions based on PFSeriesLO)*)
 
 
@@ -1193,12 +1193,17 @@ dervRls=Select[dervRls,MemberQ[ansatzEK,Integrate[#[[1]],x]]&];
 singsCheck=PFdenominators[{inFac,dervRls[[All,2]]},x,ep|psi[_][_][__]|Y[_][_][__]];
 singsCheck=Complement[singsCheck,singsAll];
 If[singsCheck=!={},
-Print["Warning: ",singsCheck," not in singsAll, adding them"];
 LOListAll[[All,2]]=Join[#,
 ConstantArray[0,Length[singsCheck]]]&/@LOListAll[[All,2]];
 singsAll=Join[singsCheck,singsAll];
 ];
-If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},AppendTo[singsAll,\[Infinity]]];
+If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},
+AppendTo[singsAll,\[Infinity]];
+AppendTo[singsCheck,\[Infinity]];
+];
+If[singsCheck=!={},
+Print["Warning: ",singsCheck," not in singsAll, adding them"];
+];
 
 extraVars=Union[extraVars,Complement[Variables[{inFac,fromSqrts[[All,2]]^2,singsAll}],{x},ansatzEK,fromSqrts[[All,1]]]];
 (*fromSqrts=Select[fromSqrts,MemberQ[{tst,dervRls[[All,2]]},#[[1]],Infinity]&];*)
@@ -4456,7 +4461,7 @@ MultilineFunction->None]\)[x] :> D[x^Max[LOinf], {x, n}]};
       ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.5b PFIntegrateOutPolesG*)
 
 
@@ -4475,12 +4480,17 @@ inFac=in//Together//Cancel;
 singsCheck=PFdenominators[{inFac,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]];
 singsCheck=Complement[singsCheck,singsAll];
 If[singsCheck=!={},
-Print["Warning: ",singsCheck," not in singsAll, adding them"];
 LOListAll[[All,2]]=Join[#,
 ConstantArray[0,Length[singsCheck]]]&/@LOListAll[[All,2]];
 singsAll=Join[singsCheck,singsAll];
 ];
-If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},AppendTo[singsAll,\[Infinity]]];
+If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},
+AppendTo[singsAll,\[Infinity]];
+AppendTo[singsCheck,\[Infinity]];
+];
+If[singsCheck=!={},
+Print["Warning: ",singsCheck," not in singsAll, adding them"];
+];
          
          If[MemberQ[{inFac},   HoldPattern[\!\(\*
 TagBox[
@@ -4556,7 +4566,7 @@ out
          ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.6 DefinePoleFreeG*)
 
 
@@ -4581,12 +4591,17 @@ dervRls=Select[dervRls,MemberQ[functions,Integrate[#[[1]],x]]&];
 singsCheck=PFdenominators[{inFac,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]];
 singsCheck=Complement[singsCheck,singsAll];
 If[singsCheck=!={},
-Print["Warning: ",singsCheck," not in singsAll, adding them"];
 LOListAll[[All,2]]=Join[#,
 ConstantArray[0,Length[singsCheck]]]&/@LOListAll[[All,2]];
 singsAll=Join[singsCheck,singsAll];
 ];
-If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},AppendTo[singsAll,\[Infinity]]];
+If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},
+AppendTo[singsAll,\[Infinity]];
+AppendTo[singsCheck,\[Infinity]];
+];
+If[singsCheck=!={},
+Print["Warning: ",singsCheck," not in singsAll, adding them"];
+];
 
 simpleEllipticQ=Cases[dervRls[[All,1]],\!\(\*
 TagBox[
@@ -4676,7 +4691,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.6b PFSubtractPolesG (series expansion)*)
 
 
@@ -4714,12 +4729,17 @@ Gs=Cases[Integrate[dervRls[[All,1]],x],G[_][__]];
 singsCheck=PFdenominators[{inFac,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]];
 singsCheck=Complement[singsCheck,singsAll];
 If[singsCheck=!={},
-Print["Warning: ",singsCheck," not in singsAll, adding them"];
 LOListAll[[All,2]]=Join[#,
 ConstantArray[0,Length[singsCheck]]]&/@LOListAll[[All,2]];
 singsAll=Join[singsCheck,singsAll];
 ];
-If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},AppendTo[singsAll,\[Infinity]]];
+If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},
+AppendTo[singsAll,\[Infinity]];
+AppendTo[singsCheck,\[Infinity]];
+];
+If[singsCheck=!={},
+Print["Warning: ",singsCheck," not in singsAll, adding them"];
+];
 
 inExps=Table[temp=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},
 Sequence@@FilterRules[opt,Options[PFSeries]]];
@@ -6618,7 +6638,7 @@ dervRls[[Gpos,2]]=out[[All,2,2]]sqrtFacs;
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.18 PFIntegrateOutDerivativesG*)
 
 
@@ -6707,12 +6727,17 @@ inFac=inDervOnly//Total;
 singsCheck=PFdenominators[{inFac,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]];
 singsCheck=Complement[singsCheck,singsAll];
 If[singsCheck=!={},
-Print["Warning: ",singsCheck," not in singsAll, adding them"];
 LOListAll[[All,2]]=Join[#,
 ConstantArray[0,Length[singsCheck]]]&/@LOListAll[[All,2]];
 singsAll=Join[singsCheck,singsAll];
 ];
-If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},AppendTo[singsAll,\[Infinity]]];
+If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},
+AppendTo[singsAll,\[Infinity]];
+AppendTo[singsCheck,\[Infinity]];
+];
+If[singsCheck=!={},
+Print["Warning: ",singsCheck," not in singsAll, adding them"];
+];
 
 functionsAndDervs=ansatzEK;
 
@@ -6862,7 +6887,7 @@ If[remQ,res={res,inRem-eqsRem/(denExtra den^2)}];
       res];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.18b PFIntegrateOutDerivativesGCoeffDEs*)
 
 
@@ -6893,12 +6918,17 @@ dervRls=Select[dervRls,MemberQ[functionsAndDervs,Integrate[#[[1]],x]]&];
 singsCheck=PFdenominators[{newGDerv,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]];
 singsCheck=Complement[singsCheck,singsAll];
 If[singsCheck=!={},
-Print["Warning: ",singsCheck," not in singsAll, adding them"];
 LOListAll[[All,2]]=Join[#,
 ConstantArray[0,Length[singsCheck]]]&/@LOListAll[[All,2]];
 singsAll=Join[singsCheck,singsAll];
 ];
-If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},AppendTo[singsAll,\[Infinity]]];
+If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},
+AppendTo[singsAll,\[Infinity]];
+AppendTo[singsCheck,\[Infinity]];
+];
+If[singsCheck=!={},
+Print["Warning: ",singsCheck," not in singsAll, adding them"];
+];
 
 functionsDervs=Complement[functionsAndDervs,functions];
 
@@ -7398,15 +7428,46 @@ Adiag[[indices[[ii1]],indices[[ii1]]]]=AdiagL[[ii1]];
 (*4 Off-Diagonal blocks*)
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.1 PFFuchsianQ*)
 
 
 (* ::Input::Initialization:: *)
-Options[PFFuchsianQ]:=DeleteDuplicates[Join[{},Options[PFSeriesLO]]];
-PFFuchsianQ[Ain_,{x_,x0_},OptionsPattern[]]:=Module[{opt,pole,singsAll,LOListAll},
+Options[PFFuchsianQ]:=DeleteDuplicates[Join[{"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}},"CanonicalGs"->All}]];
+
+
+(* ::Input::Initialization:: *)
+PFFuchsianQ[Ain_,{x_,x0_},OptionsPattern[]]:=Module[{opt,pole,singsAll,LOListAll,canGs},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsianQ];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
+canGs = OptionValue["CanonicalGs"];
+If[canGs===All,canGs=Union[Cases[{Ain},G[_][__],Infinity]]];
+
+If[MemberQ[{Ain}, \!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\) | \!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"Y", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\), Infinity] ||(! SubsetQ[canGs, Union[Cases[{Ain}, G[_][__], Infinity]]])
+,
+Return[False]];
 
 pole=PFSeriesLO[{Ain}//Flatten//Union,{x,x0},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];
 pole=pole//Flatten//Min;
@@ -7417,12 +7478,60 @@ pole>=-1
 
 
 (* ::Input::Initialization:: *)
-Options[PFFuchsianQ]:=DeleteDuplicates[Join[{},Options[PFSeriesLO]]];
-PFFuchsianQ[Ain_,x_?(Head[#]=!=List&),OptionsPattern[]]:=Module[{opt,poles,singsAll,LOListAll},
+PFFuchsianQ[Ain_,x_?(Head[#]=!=List&),OptionsPattern[]]:=Module[{opt,poles,singsAll,LOListAll,inFac,singsCheck,functions,dervRls,canGs},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsianQ];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
+dervRls = {OptionValue["DerivativeRules"]} // Flatten;
+canGs = OptionValue["CanonicalGs"];
+If[canGs===All,canGs=Union[Cases[{Ain},G[_][__],Infinity]]];
 
-poles=PFFuchsianQ[Ain,{x,#},Sequence@@FilterRules[opt,Options[PFFuchsianQ]]]&/@singsAll;
+inFac=Ain//Together//Cancel;
+
+If[MemberQ[{inFac}, \!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\) | \!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"Y", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\), Infinity] ||(! SubsetQ[canGs, Union[Cases[{inFac}, G[_][__], Infinity]]])
+,
+Return[False]];
+
+functions=PFRestrictFunctionsAndDerivatives[inFac,dervRls,x,Sequence@@FilterRules[opt,Options[PFRestrictFunctionsAndDerivatives]]];
+dervRls=Select[dervRls,MemberQ[functions,Integrate[#[[1]],x]]&];
+
+singsCheck=PFdenominators[{inFac,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]];
+singsCheck=Complement[singsCheck,singsAll];
+If[singsCheck=!={},
+LOListAll[[All,2]]=Join[#,
+ConstantArray[0,Length[singsCheck]]]&/@LOListAll[[All,2]];
+singsAll=Join[singsCheck,singsAll];
+];
+If[FreeQ[singsAll,\[Infinity]]&&LOListAll==={},
+AppendTo[singsAll,\[Infinity]];
+AppendTo[singsCheck,\[Infinity]];
+];
+If[singsCheck=!={},
+Print["Warning: ",singsCheck," not in singsAll, adding them"];
+];
+
+poles=PFFuchsianQ[inFac,{x,#},"CanonicalGs"->canGs,"DerivativeRules"->dervRls,Sequence@@FilterRules[opt,Options[PFFuchsianQ]]]&/@singsAll;
 
 And@@poles
 ];
