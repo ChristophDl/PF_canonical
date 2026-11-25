@@ -1237,7 +1237,7 @@ polesInB[[-1]]=Max[polesInB[[-1]],1];*)
 polesInB=ConstantArray[-1,Length[singsAll]];
 polesInB[[-1]]=1;
 KAnsatz=PFFunctionAnsatz[BFunctions,{expPsi,expY},minPowers,polesInB,x,
-"ListOutput"->True,"Unknowns"->a,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},
+"ListOutput"->True,"Unknowns"->a,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},
 Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
 BFunctions=Times@@@KAnsatz/.{a->a[-1]};
 
@@ -1278,7 +1278,7 @@ ansatzF=Select[ansatzF,Exponent[#/.scaleRlY,t]===expY&];*)
 If[ansatzEK==={},
 ansatzF={1};
 ,
-ansatzF=PFFunctionAnsatz[ansatzEK,{expPsi,expY},ConstantArray[0,Length[ansatzEK]],ConstantArray[0,Length[singsAll]],x,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},"ListOutput"->True,
+ansatzF=PFFunctionAnsatz[ansatzEK,{expPsi,expY},ConstantArray[0,Length[ansatzEK]],ConstantArray[0,Length[singsAll]],x,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"ListOutput"->True,
 Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
 ansatzF=ansatzF[[All,1]];
 ansatzF=ansatzF/(ansatzF/.Thread[ansatzEK->1]);
@@ -4522,7 +4522,7 @@ FullForm]\)],Infinity]
 ,
 Print["Derivatives not supported!"];Return[$Failed]];
          
-los=PFSeriesLO[inFac,{x,#},"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFSeriesLO]]]&/@singsAll;
+los=PFSeriesLO[inFac,{x,#},"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFSeriesLO]]]&/@singsAll;
 dPolePos=los;
 dPolePos[[-1]]=dPolePos[[-1]]-2;
 
@@ -4636,7 +4636,7 @@ tpOutQ=simpleEllipticQ&&tdOutQ;
 
 (*If[FreeQ[{inFac},Derivative[__][psi[_][_]][__]|Derivative[__][Y[_][_]][__],Infinity],*)
 If[tdOutQ===True,MessagePrint[verb>0,"         integrating out derivatives"];
-IOutG=PFIntegrateOutDerivativesG[inFac,x,"ReturnRemainder"->True,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFIntegrateOutDerivativesG]]];
+IOutG=PFIntegrateOutDerivativesG[inFac,x,"ReturnRemainder"->True,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFIntegrateOutDerivativesG]]];
 ,
 IOutG=$Failed;
 ];
@@ -4662,7 +4662,7 @@ sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]from
 
 If[skipQ===False,
 If[tpOutQ===True,MessagePrint[verb>0,"         integrating out poles"];
-test=PFIntegrateOutPolesG[newGDerv,x,"ReturnRemainder"->True,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFIntegrateOutPolesG]]];
+test=PFIntegrateOutPolesG[newGDerv,x,"ReturnRemainder"->True,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFIntegrateOutPolesG]]];
 If[test===$Failed,Print["Failed to integrate out poles"];
 tpOutQ=False;
 ,
@@ -4670,7 +4670,7 @@ tpOutQ=False;
 ];
 ];
 If[tpOutQ===False,MessagePrint[verb>0,"         subtracting"];
-{addITotal,newGDerv,GfixAdd}=PFSubtractPolesG[newGDerv,x,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFSubtractPolesG]]];
+{addITotal,newGDerv,GfixAdd}=PFSubtractPolesG[newGDerv,x,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFSubtractPolesG]]];
 Gfix=Union[Gfix,GfixAdd];
 ];
 ];
@@ -4744,7 +4744,7 @@ If[singsCheck=!={},
 Print["Warning: ",singsCheck," not in singsAll, adding them"];
 ];
 
-inExps=Table[temp=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},
+inExps=Table[temp=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},
 Sequence@@FilterRules[opt,Options[PFSeries]]];
 temp,{p,singsAllN}];
 inExps=PFSeriesCollect[inExps,Log[_],Cancel[Together[#]]&];
@@ -4771,7 +4771,7 @@ If[subTractPos==={},
 outExps=inExps;
 ,
 {expPsi,expY}=EllipticScaling[newGDerv,dervRls,x];
-LOs=Table[PFSeriesLO[inExps[[ii1]],{x,singsAllN[[ii1]]},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
+LOs=Table[PFSeriesLO[inExps[[ii1]],{x,singsAllN[[ii1]]},"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
 LOs=If[#===Infinity,0,#]&/@LOs;
 LOs[[1;;-2]]=If[#<=(-1),#+1,0]&/@LOs[[1;;-2]];
 (*LOs[[-1]]=If[#<2,#-1,2]&@LOs[[-1]];*)
@@ -4780,10 +4780,10 @@ minPowers=-Exponent[Denominator[newGDerv],#]&/@functions;
 (*minPowers=If[#<0,#+1,#]&/@minPowers;*)
 functions=Join[functions,sqrtsFacL];
 minPowers=Join[minPowers,ConstantArray[1,Length[sqrtsFacL]]];
-ansatz=PFFunctionAnsatz[functions,{expPsi,expY},minPowers,LOs,x,"Unknowns"->a,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
+ansatz=PFFunctionAnsatz[functions,{expPsi,expY},minPowers,LOs,x,"Unknowns"->a,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
 as=Union[Cases[{ansatz},a[_][_],Infinity]];
 If[as==={},Print["error: cannot remove pole, no ansatz"];Return[$Failed]];
-ansatzExp=Table[PFSeries[ansatz,{x,p,If[p=!=\[Infinity],0,2]},"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},
+ansatzExp=Table[PFSeries[ansatz,{x,p,If[p=!=\[Infinity],0,2]},"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN[[subTractPos]]}];
 (*ansatzExpDerv=D[ansatzExp,x]/.sqrtDervRl;*)
 ansatzExpDerv=PFSeriesDerv[ansatzExp,x]/.sqrtDervRl;
@@ -4800,7 +4800,7 @@ Series[If[!FreeQ[{Normal[ansatzExpDerv[[ii1]]]},x,Infinity],Normal[ansatzExpDerv
 ]
 ,{ii1,Length[subTractPos]}];
 eqs=ansatzExpDerv-inExpsp[[subTractPos]];
-eqs=Table[lotemp=PFSeriesLO[eqs[[ii1]],{x,singsAllN[[subTractPos[[ii1]]]]},"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];
+eqs=Table[lotemp=PFSeriesLO[eqs[[ii1]],{x,singsAllN[[subTractPos[[ii1]]]]},"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];
 (*p=singsAll[[subTractPos[[ii1]]]]^(-LOs[[subTractPos[[ii1]]]]+1);*)
 p=singsAll[[subTractPos[[ii1]]]]^(-lotemp);
 If[Head[eqs[[ii1]]]===SeriesData,
@@ -4821,11 +4821,11 @@ asol=asol[[1]];
 temp=(ansatz/.asol/.{a[_][_]->0});
 addITotal=addITotal+temp;
 newGDerv=newGDerv-(D[temp,x]//.dervRls/.sqrtDervRl)//PFCollectFunctions;
-outExps=Table[PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},
+outExps=Table[PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},
 Sequence@@FilterRules[opt,Options[PFSeries]]],{p,singsAllN}];
 ];
 
-check=Table[PFSeriesLO[outExps[[ii1]],{x,singsAllN[[ii1]]},"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
+check=Table[PFSeriesLO[outExps[[ii1]],{x,singsAllN[[ii1]]},"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
 check[[-1]]=check[[-1]]-2;
 If[!AllTrue[check,#>=(-1)&],Print["error: not all poles subtracted! ",check]];
 (*outExpsI=Integrate[outExps,x];*)
@@ -4866,7 +4866,7 @@ p=singsAllN[[ii1]];
 oldValues=DownValues[PFSeriesStorage];
 oldValuesMod=Select[oldValues,(#[[1,1,2,2]]=!=p)||(#[[1,1,1,0]]===G)||(#[[1,1,1,0]]===cpsi)&];
 DownValues[PFSeriesStorage]=oldValuesMod;
-cExps=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},"FixConstants"->False,
+cExps=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"FixConstants"->False,
 Sequence@@FilterRules[opt,Options[PFSeries]]];
 cExps=If[MemberQ[{p},x,Infinity],
 PFApartSeriesIntegrate[cExps,{x,p,1},Sequence@@FilterRules[opt,Options[PFApartSeriesIntegrate]]]
@@ -4876,7 +4876,7 @@ PFSeriesCollect[Integrate[cExps,x]/.logFactorRl,Log[_],Cancel[Together[#]]&]
 logs[[ii1]]=Union[Cases[{cExps},Log[_]|ArcTan[_]|ArcTanh[_]|RootSum[_,_]|PFII[__],Infinity]];
 logs[[ii1]]=Select[logs[[ii1]],MemberQ[{#},x,Infinity]&];
 cFix=If[MemberQ[{p},x,Infinity],
-temp=PFSeriesLO[cExps,{x,p},"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];
+temp=PFSeriesLO[cExps,{x,p},"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFSeriesLO]]];
 temp=If[Head[cExps]===Plus,(p^-temp #)&/@cExps,p^-temp cExps];
 CoefficientList[temp,Join[{Sqrt[p],x},sqrtsFacL]]
 ,
@@ -4897,7 +4897,7 @@ PFSeriesStorage[cpsis[[1,0]],{x,p}]=Append[cFixOld,{cFix}];
 (*cM=Table[PFcMatrices[x,singsAllN[[ii1]],"ReturnNewLO"->True,Sequence@@FilterRules[opt,Options[PFcMatrices]]],{ii1,Length[singsAllN]}];
 Do[PFSeriesStorage[psis[[ii1,0]],{x,singsAllN[[ii2]]}]=psis[[ii1,0]]/.cM[[ii2]],{ii1,Length[psis]},{ii2,Length[singsAll]}];*)
 (*Print[{out,x,p,Sequence@@FilterRules[opt,Options[PFSeries]]}];*)
-cExps=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},"FixConstants"->True,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},
+cExps=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},"FixConstants"->True,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},
 Sequence@@FilterRules[opt,Options[PFSeries]]];
 cExps=If[MemberQ[{p},x,Infinity],
 PFApartSeriesIntegrate[cExps,{x,p,1},Sequence@@FilterRules[opt,Options[PFApartSeriesIntegrate]]]
@@ -6801,7 +6801,7 @@ Label["useDerivatives"];
       If[functionsAnsatz === {},
         ansatzF = {1};
         ,
-        ansatzF = PFFunctionAnsatz[functionsAnsatz, {expPsi, expY}, ConstantArray[0, Length[functionsAnsatz]], ConstantArray[0, Length[singsAll]], x, "ListOutput" -> True,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},
+        ansatzF = PFFunctionAnsatz[functionsAnsatz, {expPsi, expY}, ConstantArray[0, Length[functionsAnsatz]], ConstantArray[0, Length[singsAll]], x, "ListOutput" -> True,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},
             Sequence @@ FilterRules[opt, Options[PFFunctionAnsatz]]];
         ansatzF = ansatzF[[All, 1]];
         ansatzF = ansatzF/(ansatzF /. Thread[functionsAnsatz -> 1]);
@@ -6937,7 +6937,7 @@ functionsDervs=Complement[functionsAndDervs,functions];
 
 {expPsi,expY}=EllipticScaling[newGDerv,dervRls,x];
 
-LOs=Table[PFSeriesLO[newGDerv,{x,singsAllN[[ii1]]},"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
+LOs=Table[PFSeriesLO[newGDerv,{x,singsAllN[[ii1]]},"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFSeriesLO]]],{ii1,Length[singsAllN]}];
 
 LOs=If[#===Infinity,0,#]&/@LOs;
 LOs[[1;;-2]]=If[#<0,#+1,0]&/@LOs[[1;;-2]];
@@ -6954,7 +6954,7 @@ minPowers=If[#<0,#+1,#]&/@minPowers;
 functionsAnsatz=Join[functionsAnsatz,sqrtsFacL];
 minPowers=Join[minPowers,ConstantArray[1,Length[sqrtsFacL]]];
 
-ansatz=PFFunctionAnsatz[functionsAnsatz,{expPsi,expY},minPowers,LOs,x,"ListOutput"->True,"DerivativeRules"->dervRls,"SquareRoots"->fromSqrts,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
+ansatz=PFFunctionAnsatz[functionsAnsatz,{expPsi,expY},minPowers,LOs,x,"ListOutput"->True,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFFunctionAnsatz]]];
 ansatz=ansatz[[All,1]];
 ansatz=ansatz/(ansatz/.Thread[functionsAndDervs->1]/.Thread[sqrtsFacL->1])//Sort;
 as=Array[a[#][x]&,Length[ansatz]];
@@ -7541,7 +7541,7 @@ And@@poles
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.2 PFFuchsifyOffDiagonalBlocks*)
 
 
@@ -7642,8 +7642,7 @@ LOListNewTemp[[All,2]]=Join[#,
 ConstantArray[0,Length[singsNewTemp]]]&/@LOListNewTemp[[All,2]];
 singsNewTemp=Join[singsNewTemp,singsAll];
 (*If[singsNewTemp=!=singsAll,Print[{singsNewTemp,LOListNewTemp}]];*)
-
-temp=FindPrimitive[Atemp[[ii4,ii5]],x,"Verbose"->(verb-1),"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsNewTemp,LOListNewTemp},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
+temp=FindPrimitive[Atemp[[ii4,ii5]],x,"Verbose"->(verb-1),"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsNewTemp,LOListNewTemp},"CanonicalGs"->canGs];
 If[temp===$Failed,
 (*Print[{ii1,ii2,ii3,ii4,ii5,epFactor}];
 AppendTo[Global`tstout,{Atemp[[ii4,ii5]],fromSqrts,dervRls,{singsAll,LOListAll},canGs,DownValues[PFSeriesStorage]}];*)
@@ -7653,7 +7652,6 @@ temp=DefinePoleFreeG[Atemp[[ii4,ii5]],x,"SquareRoots"->fromSqrts,"DerivativeRule
 If[temp===$Failed,Throw[Return[$Failed]]];
 {dervRlG,temp,sqrtsFac,canGstemp}=temp;
 (*ansatzEK=Append[ansatzEK,G[Gcounter][x]];*)
-Print[dervRls,dervRlG];
 dervRls=Join[dervRls,dervRlG];
 canGs=Complement[Append[canGs,G[Gcounter][x]],canGstemp];
 Gcounter=Gcounter+1;
@@ -7664,7 +7662,6 @@ Ttemp2[[ii4,ii5]]=temp;
 
 (*Ttemp2=ArrayReshape[Ttemp2,{n2,n1}];*)
 AppendTo[Ttemp,Ttemp2];
-
 ,{ii3,maxEpOrder+1}],ProgressBar[ii3,maxEpOrder+1]];
 
 Ttemp=Sum[Ttemp[[ii3+1]]ep^(ii3-1),{ii3,0,maxEpOrder+1}];
