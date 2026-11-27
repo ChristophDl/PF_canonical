@@ -1190,6 +1190,7 @@ Return[If[remQ,{0,in},0]];
 (*Remove G's that cannot appear because their derivative has G's that don't appear*)
 ansatzEK=PFRestrictFunctionsAndDerivatives[inFac,dervRls,x,Sequence@@FilterRules[opt,Options[PFRestrictFunctionsAndDerivatives]]];
 dervRls=Select[dervRls,MemberQ[ansatzEK,Integrate[#[[1]],x]]&];
+LOListAll=Select[LOListAll,MemberQ[dervRls[[All,1,0,1]],#[[1,0]]]&];
 
 singsCheck=PFdenominators[{inFac,dervRls[[All,2]]},x,ep|psi[_][_][__]|Y[_][_][__]];
 singsCheck=Complement[singsCheck,singsAll];
@@ -4569,17 +4570,18 @@ out
          ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.6 DefinePoleFreeG*)
 
 
 (* ::Input::Initialization:: *)
 Options[DefinePoleFreeG]:=DeleteDuplicates[Join[{"SkipGPoleSubtraction"->False,"TryIntegratingOutDerivatives"->Automatic,"TryIntegratingOutPoles"->Automatic},Options[PFSubtractPolesG]]];
-DefinePoleFreeG[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,fromSqrts,sqrtDervRl,dervRls,singsAll,LOListAll,tdOutQ,inFac,IOutG,addITotalSub,newGDervSub,addITotal,newGDervRl,check,Gfix,tpOutQ,simpleEllipticQ,functions,test,GfixAdd,singsCheck},
+DefinePoleFreeG[in_,x_,OptionsPattern[]]:=Module[{opt,skipQ,verb,newGDerv,sqrtsFacL,sqrtsFac,fromSqrts,sqrtDervRl,dervRlsIn,dervRls,singsAll,LOListAllIn,LOListAll,tdOutQ,inFac,IOutG,addITotalSub,newGDervSub,addITotal,newGDervRl,check,Gfix,tpOutQ,simpleEllipticQ,functions,test,GfixAdd,singsCheck},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[DefinePoleFreeG];
 skipQ=OptionValue["SkipGPoleSubtraction"];
 verb=OptionValue["Verbose"];
 dervRls=OptionValue["DerivativeRules"];
+dervRlsIn=dervRls;
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 fromSqrts=OptionValue["SquareRoots"];
 tdOutQ=OptionValue["TryIntegratingOutDerivatives"];
@@ -4605,6 +4607,8 @@ AppendTo[singsCheck,\[Infinity]];
 If[singsCheck=!={},
 Print["Warning: ",singsCheck," not in singsAll, adding them"];
 ];
+LOListAllIn=LOListAll;
+LOListAll=Select[LOListAll,MemberQ[dervRls[[All,1,0,1]],#[[1,0]]]&];
 
 simpleEllipticQ=Cases[dervRls[[All,1]],\!\(\*
 TagBox[
@@ -4670,7 +4674,8 @@ tpOutQ=False;
 ];
 ];
 If[tpOutQ===False,MessagePrint[verb>0,"         subtracting"];
-{addITotal,newGDerv,GfixAdd}=PFSubtractPolesG[newGDerv,x,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFSubtractPolesG]]];
+(*Need to use dervRlsIn and LOListAllIn so Y's are properly passed on to PFcMatrices*)
+{addITotal,newGDerv,GfixAdd}=PFSubtractPolesG[newGDerv,x,"DerivativeRules"->dervRlsIn,"LOInfo"->{singsAll,LOListAllIn},Sequence@@FilterRules[opt,Options[PFSubtractPolesG]]];
 Gfix=Union[Gfix,GfixAdd];
 ];
 ];
@@ -4723,7 +4728,9 @@ singsAllN=If[Exponent[#,x]===1,Solve[#==0,x][[1,1,2]],#]&/@singsAll;
 singsAllN=singsAllN//Together//Cancel;
 
 functions=PFRestrictFunctionsAndDerivatives[newGDerv,dervRls,x,Sequence@@FilterRules[opt,Options[PFRestrictFunctionsAndDerivatives]]];
-dervRls=Select[dervRls,MemberQ[functions,Integrate[#[[1]],x]]&];
+(*commenting out because it's a problem if Y's are not also passed to PFcMatrices through PFSeries*)
+(*dervRls=Select[dervRls,MemberQ[functions,Integrate[#[[1]],x]]&];
+LOListAll=Select[LOListAll,MemberQ[dervRls[[All,1,0,1]],#[[1,0]]]&];*)
 
 psis=Cases[functions,psi[_][_][__]];
 Ys=Cases[functions,Y[_][_][__]];
@@ -5776,6 +5783,7 @@ fixcpsisQ=OptionValue["FixConstants"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 newLOQ=OptionValue["ReturnNewLO"];
 (*LOListAll[[All,2]]=Map[Min,LOListAll[[All,2]],{2}];*)
+
 x0=x0In;
 polyQ=MemberQ[{x0},x,Infinity];
 poly=x0;
@@ -6726,6 +6734,7 @@ inFac=inDervOnly//Total;
       (*Remove G's that cannot appear because their derivative has G's that don't appear*)
       ansatzEK = PFRestrictFunctionsAndDerivatives[inFac, dervRls, x, Sequence @@ FilterRules[opt, Options[PFRestrictFunctionsAndDerivatives]]];
       dervRls = Select[dervRls, MemberQ[ansatzEK, Integrate[#[[1]], x]] &];
+LOListAll=Select[LOListAll,MemberQ[dervRls[[All,1,0,1]],#[[1,0]]]&];
  
 singsCheck=PFdenominators[{inFac,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]];
 singsCheck=Complement[singsCheck,singsAll];
@@ -6917,6 +6926,7 @@ Gs=Cases[functionsAndDervs,G[_][__]];
 functions=Join[psis,Ys,Gs];
 
 dervRls=Select[dervRls,MemberQ[functionsAndDervs,Integrate[#[[1]],x]]&];
+LOListAll=Select[LOListAll,MemberQ[dervRls[[All,1,0,1]],#[[1,0]]]&];
 
 singsCheck=PFdenominators[{newGDerv,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]];
 singsCheck=Complement[singsCheck,singsAll];
@@ -7519,6 +7529,7 @@ Return[False]];
 
 functions=PFRestrictFunctionsAndDerivatives[inFac,dervRls,x,Sequence@@FilterRules[opt,Options[PFRestrictFunctionsAndDerivatives]]];
 dervRls=Select[dervRls,MemberQ[functions,Integrate[#[[1]],x]]&];
+LOListAll=Select[LOListAll,MemberQ[dervRls[[All,1,0,1]],#[[1,0]]]&];
 
 singsCheck=PFdenominators[{inFac,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]];
 singsCheck=Complement[singsCheck,singsAll];
@@ -7541,7 +7552,7 @@ And@@poles
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.2 PFFuchsifyOffDiagonalBlocks*)
 
 
