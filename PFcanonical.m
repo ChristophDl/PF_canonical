@@ -4570,7 +4570,7 @@ out
          ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.6 DefinePoleFreeG*)
 
 
@@ -6626,7 +6626,7 @@ Options[PFHomogeneousG]:={};
 
 
 (* ::Input::Initialization:: *)
-PFHomogeneousG[dervRlsIn_,fromSqrts_,x_,OptionsPattern[]]:=Module[{opt,dervRls,Gs,Gpos,a,sqrtFacs,sqrtDervRl,ii1,temprhs,eqs,out},
+PFHomogeneousG[dervRlsIn_,fromSqrts_,x_,OptionsPattern[]]:=Module[{opt,dervRls,Gs,Gpos,a,sqrtFacs,sqrtDervRl,ii1,temprhs,eqs,out,sqrtFacsDen},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFHomogeneousG];
 dervRls=dervRlsIn;
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
@@ -6642,10 +6642,11 @@ eqs=CoefficientList[Numerator[Cancel[Together[temprhs-eqs]]],x];
 {sqrtFacs^-1/.Solve[eqs==0,Array[a,Length[fromSqrts]]][[1]],
 dervRls[[ii1]]/.{Gs[[ii1]]->0}}
 ,{ii1,Length[Gs]}];
-sqrtFacs=out[[All,1]]/(out[[All,1]]^2/.fromSqrts);
+sqrtFacs=out[[All,1]];
+sqrtFacsDen=sqrtFacs/(sqrtFacs^2/.fromSqrts);
 dervRls=dervRlsIn;
 dervRls[[Gpos,2]]=out[[All,2,2]]sqrtFacs;
-{dervRls,Thread[Gs->(Gs sqrtFacs)]}
+{dervRls,Thread[Gs->(Gs sqrtFacsDen)]}
 ];
 
 
