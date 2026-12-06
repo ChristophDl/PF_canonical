@@ -7553,13 +7553,13 @@ And@@poles
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*4.2 PFFuchsifyOffDiagonalBlocks*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFFuchsifyOffDiagonalBlocks]:=DeleteDuplicates[Join[{},Options[FindPrimitive],Options[DefinePoleFreeG]]];
-PFFuchsifyOffDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,ii1,ii2,ii3,ii4,ii5,n,n1,n2,TF,Tout,ADiagTest,temp,A11,A22,A21,epFactor,epFactorNum,epFactorDen,A21cs,maxEpOrder,Atemp,Ttemp,Ttemp2,Gcounter,dervRlG,sqrtsFac,canGstemp,singsEpx,TEpxRem,tempLO,Aepx,lo,polytst,loOld,singsNewTemp,LOListNewTemp},
+PFFuchsifyOffDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,ii1,ii2,ii3,ii4,ii5,ii6,n,n1,n2,TF,Tout,ADiagTest,temp,A11,A22,A21,epFactor,epFactorNum,epFactorDen,A21cs,maxEpOrder,Atemp,Ttemp,Ttemp2,Gcounter,dervRlG,sqrtsFac,canGstemp,singsEpx,TEpxRem,tempLO,Aepx,lo,polytst,loOld,singsNewTemp,LOListNewTemp,commonDenom,denAnsatz,d,c,newA21tempNum,newAHighNum,out,cs,ds,extraVars,sola,newTtempNum,eqs,vars},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsifyOffDiagonalBlocks];
 verb=OptionValue["Verbose"];
 If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
@@ -7620,11 +7620,11 @@ If[lo<=loOld,Print["Error: ep-x-pole order not reduced"]];
 ];
 ,{ii4,Length[singsEpx]}];
 
-epFactor=(Times@@Power@@@Select[PFFactorList[#],FreeQ[{#},x,Infinity]&])&/@Union[Flatten[A21]];
-
+epFactor=(Times@@Power@@@Select[PFFactorList[#],FreeQ[{#},x,Infinity]&&MemberQ[{#},ep,Infinity]&])&/@Union[Flatten[A21]];
 epFactorDen=PolynomialLCM@@Denominator[epFactor];
 epFactorNum=PolynomialGCD@@Numerator[epFactor];
 epFactor=epFactorNum/epFactorDen;
+
 A21=A21/epFactor//Cancel;
 If[Min[Flatten[PFSeriesLO[A21,{ep,0}]]]<0,
 Print["epNorm wrong in off-diagonal computation ",{ii1,ii2}];
@@ -7634,11 +7634,15 @@ Print["ep in denominator in off-diagonal computation ",{ii1,ii2}];
 Throw[Return[$Failed]]];
 
 maxEpOrder=Max[Flatten[Exponent[A21,ep]]];
+(*A21cs={};*)
 A21cs=Table[Coefficient[A21,ep,ii3],{ii3,0,maxEpOrder}];
+A21cs=A21cs//Together//Cancel;
+(*this is order -1*)
 Ttemp={ConstantArray[0,{n2,n1}]};
-;
 monitorF[Do[
-Atemp=A21cs[[ii3]]+A22 . Ttemp[[ii3]]-Ttemp[[ii3]] . A11;
+(*If[ii3>maxEpOrder,AppendTo[A21cs,ConstantArray[0,{n2,n1}]]];*)
+(*A21cs=Append[A21cs,Coefficient[A21,ep,ii3]];*)
+Atemp=If[ii3>maxEpOrder,0,A21cs[[ii3+1]]]+A22 . Ttemp[[ii3+1]]-Ttemp[[ii3+1]] . A11;
 Atemp=Atemp//Together//Cancel;
 Atemp=SquareRootToNumerator[Atemp,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
 (*AtempF=Flatten[Atemp];*)
@@ -7674,9 +7678,70 @@ Ttemp2[[ii4,ii5]]=temp;
 
 (*Ttemp2=ArrayReshape[Ttemp2,{n2,n1}];*)
 AppendTo[Ttemp,Ttemp2];
-,{ii3,maxEpOrder+1}],ProgressBar[ii3,maxEpOrder+1]];
 
-Ttemp=Sum[Ttemp[[ii3+1]]ep^(ii3-1),{ii3,0,maxEpOrder+1}];
+(*"no point in trying below maxEpOrder because there can't be a solution"*)
+If[ii3>=maxEpOrder,
+(*t21[x]~(PFpolyAnsatz[eps,ii3,b]/PFpolyAnsatz[eps,ii3,d])*)
+commonDenom={Ttemp,A21cs,A11,A22}//Denominator//Flatten//Union;
+commonDenom=PolynomialLCM@@commonDenom;
+denAnsatz=Table[d[ii4],{ii4,0,ii3}]/.{d[0]->1};
+(*newTtempNum=Table[
+Sum[denAnsatz[[ii4+1]]commonDenom Ttemp[[ii5-ii4+2]]+denAnsatz[[ii4+1]] commonDenom Array[c[ii5-ii4],{n2,1}],{ii4,0,ii5}]
+,{ii5,0,ii3}];*)
+newTtempNum=Table[
+Table[{denAnsatz[[ii4+1]]commonDenom Ttemp[[ii5-ii4+2]],denAnsatz[[ii4+1]] commonDenom Array[c[ii5-ii4],{n2,n1}]},{ii4,0,ii5}]
+,{ii5,0,ii3}];
+
+newA21tempNum=Table[
+Sum[
+If[
+(ii4>ii3)||(ii5-ii4>maxEpOrder)
+,
+ConstantArray[0,{n2,n1}]
+,
+denAnsatz[[ii4+1]]A21cs[[ii5-ii4+1]]commonDenom
+]
+,{ii4,0,ii5}]
+,{ii5,0,Max[1,maxEpOrder]+ii3}];
+(*a21+a22  t21[x]-a11  t21I[x]- (t21^\[Prime])[x], take numerator of this; last term is irrelevant because too low in eps*)
+newAHighNum=Table[
+newA21tempNum[[ii5+1]]+
+If[ii5>ii3+1,0,
+Sum[A22 . newTtempNum[[ii5,ii6,ii7]]-newTtempNum[[ii5,ii6,ii7]] . A11,{ii6,Length[newTtempNum[[ii5]]]},{ii7,2}]]
+,{ii5,ii3+1,Max[1,maxEpOrder]+ii3}];
+
+eqs=newAHighNum//Flatten//Union;
+ds=Union[Cases[{denAnsatz},d[_],Infinity]];
+cs=Union[Cases[newTtempNum,c[_][_,_],Infinity]];
+extraVars=eqs//Variables//Union;
+vars=Select[extraVars,MemberQ[{#},x,Infinity]&];
+extraVars=Complement[extraVars,vars];
+ sola = PFSampleSolve[eqs, Join[ds,cs], Join[vars ,{x}],"ExtraVariables" -> extraVars, Sequence@@FilterRules[opt, Options[PFSampleSolve]]];
+      If[sola === $Failed, MessagePrint[True, "Solver failed: ", ToString[eqs, InputForm]];
+        Return[$Failed]];
+
+If[sola=!={},
+If[Length[sola]>1,Print["Multiple solutions!"]];
+out=Table[
+Sum[denAnsatz[[ii4+1]] (Ttemp[[ii5-ii4+2]]+ Array[c[ii5-ii4],{n2,n1}]),{ii4,0,ii5}]
+,{ii5,0,ii3}];
+denAnsatz=Sum[denAnsatz[[ii5+1]]ep^ii5,{ii5,0,ii3}];
+out=out/denAnsatz;
+out=out/.sola[[1]];
+out=out/.{d[_]->0,c[_][_,_]->0};
+out=out//Together//Cancel;
+Ttemp=Prepend[out,ConstantArray[0,{n2,n1}]];
+Goto["Ttemp done"];
+];
+(*demand that the higher orders in the numerator vanish, so the series expansion to ii3 is exact*)
+(*AppendTo[Global`tstout,
+{denAnsatz,newTtempNum,newA21tempNum,newA21tempNum,newAHighNum,Ttemp,out}];*)
+];
+,{ii3,0,maxEpOrder+2}],ProgressBar[ii3,maxEpOrder+1]];
+Print["Max eps order reached!"];
+Label["Ttemp done"];
+(*Ttemp=Sum[Ttemp[[ii3+2]]ep^ii3,{ii3,-1,maxEpOrder}];*)
+Ttemp=Sum[Ttemp[[ii3+2]]ep^ii3,{ii3,-1,Length[Ttemp]-2}];
 Ttemp=Ttemp epFactor//Together//Cancel;
 
 TF=IdentityMatrix[n];
