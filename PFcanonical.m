@@ -861,6 +861,7 @@ eqN=Thread[eqN==0];
 If[AnyTrue[eqN,FreeQ[{#},solVarPattern,Infinity]&],
 sol={},
 If[ffQ,
+(*AppendTo[Global`tstout,Global`tstFFSparseSolve[eqN,solvars,Sequence@@FilterRules[opt,Options[FFSparseSolve]]]];*)
 sol=FFSparseSolve[eqN,solvars,Sequence@@FilterRules[opt,Options[FFSparseSolve]]];
 If[sol===FFImpossible,Return[{}]];
 If[sol===FFMissingPrimes,Print["Increase MaxPrimes"];Return[{}]];
@@ -1204,7 +1205,7 @@ AppendTo[singsAll,\[Infinity]];
 AppendTo[singsCheck,\[Infinity]];
 ];
 If[singsCheck=!={},
-Print["Warning: ",singsCheck," not in singsAll, adding them"];
+MessagePrint[verb>1,"Warning: ",singsCheck," not in singsAll, adding them FP"];
 ];
 
 extraVars=Union[extraVars,Complement[Variables[{inFac,fromSqrts[[All,2]]^2,singsAll}],{x},ansatzEK,fromSqrts[[All,1]]]];
@@ -4493,7 +4494,7 @@ AppendTo[singsAll,\[Infinity]];
 AppendTo[singsCheck,\[Infinity]];
 ];
 If[singsCheck=!={},
-Print["Warning: ",singsCheck," not in singsAll, adding them"];
+MessagePrint[verb>1,"Warning: ",singsCheck," not in singsAll, adding them IOPG"];
 ];
          
          If[MemberQ[{inFac},   HoldPattern[\!\(\*
@@ -4605,7 +4606,7 @@ AppendTo[singsAll,\[Infinity]];
 AppendTo[singsCheck,\[Infinity]];
 ];
 If[singsCheck=!={},
-Print["Warning: ",singsCheck," not in singsAll, adding them"];
+MessagePrint[verb>1,"Warning: ",singsCheck," not in singsAll, adding them DPFG"];
 ];
 LOListAllIn=LOListAll;
 LOListAll=Select[LOListAll,MemberQ[dervRls[[All,1,0,1]],#[[1,0]]]&];
@@ -4748,7 +4749,7 @@ AppendTo[singsAll,\[Infinity]];
 AppendTo[singsCheck,\[Infinity]];
 ];
 If[singsCheck=!={},
-Print["Warning: ",singsCheck," not in singsAll, adding them"];
+MessagePrint[verb>1,"Warning: ",singsCheck," not in singsAll, adding them SPG"];
 ];
 
 inExps=Table[temp=PFSeries[newGDerv,{x,p,If[p=!=\[Infinity],0,2]},"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},
@@ -6749,7 +6750,7 @@ AppendTo[singsAll,\[Infinity]];
 AppendTo[singsCheck,\[Infinity]];
 ];
 If[singsCheck=!={},
-Print["Warning: ",singsCheck," not in singsAll, adding them"];
+MessagePrint[verb>1,"Warning: ",singsCheck," not in singsAll, adding them IODG"];
 ];
 
 functionsAndDervs=ansatzEK;
@@ -6905,11 +6906,12 @@ If[remQ,res={res,inRem-eqsRem/(denExtra den^2)}];
 
 
 (* ::Input::Initialization:: *)
-Options[PFIntegrateOutDerivativesGCoeffDEs]:=DeleteDuplicates[Join[{"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}},"ReturnRemainder"->False}]];
-PFIntegrateOutDerivativesGCoeffDEs[in_,x_,OptionsPattern[]]:=Module[{opt,dervRls,singsAll,LOListAll,newGDerv,sqrtsFacL,fromSqrts,sqrtDervRl,singsAllN,Gs,functions,rem,minPowers,ansatz,expPsi,expY,LOs,as,eqs,psis,Ys,functionsAndDervs,temp,ii1,sola,useDerivativesQ,functionsDervs,functionsAnsatz,newGDervSub,check,addITotal,remQ,singsCheck},
+Options[PFIntegrateOutDerivativesGCoeffDEs]:=DeleteDuplicates[Join[{"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}},"ReturnRemainder"->False,"Verbose"->1}]];
+PFIntegrateOutDerivativesGCoeffDEs[in_,x_,OptionsPattern[]]:=Module[{opt,dervRls,singsAll,LOListAll,newGDerv,sqrtsFacL,fromSqrts,sqrtDervRl,singsAllN,Gs,functions,rem,minPowers,ansatz,expPsi,expY,LOs,as,eqs,psis,Ys,functionsAndDervs,temp,ii1,sola,useDerivativesQ,functionsDervs,functionsAnsatz,newGDervSub,check,addITotal,remQ,singsCheck,verb},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFIntegrateOutDerivativesGCoeffDEs];
 dervRls=OptionValue["DerivativeRules"];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
+verb=OptionValue["Verbose"];
 
 remQ=OptionValue["ReturnRemainder"];
 newGDerv=in//Together//Cancel;
@@ -6941,7 +6943,7 @@ AppendTo[singsAll,\[Infinity]];
 AppendTo[singsCheck,\[Infinity]];
 ];
 If[singsCheck=!={},
-Print["Warning: ",singsCheck," not in singsAll, adding them"];
+MessagePrint[verb>1,"Warning: ",singsCheck," not in singsAll, adding them IODCGDE"];
 ];
 
 functionsDervs=Complement[functionsAndDervs,functions];
@@ -7448,7 +7450,7 @@ Adiag[[indices[[ii1]],indices[[ii1]]]]=AdiagL[[ii1]];
 
 
 (* ::Input::Initialization:: *)
-Options[PFFuchsianQ]:=DeleteDuplicates[Join[{"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}},"CanonicalGs"->All}]];
+Options[PFFuchsianQ]:=DeleteDuplicates[Join[{"SquareRoots"->{},"DerivativeRules"->{},"LOInfo"->{{},{}},"CanonicalGs"->All,"Verbose"->1}]];
 
 
 (* ::Input::Initialization:: *)
@@ -7493,12 +7495,13 @@ pole>=-1
 
 
 (* ::Input::Initialization:: *)
-PFFuchsianQ[Ain_,x_?(Head[#]=!=List&),OptionsPattern[]]:=Module[{opt,poles,singsAll,LOListAll,inFac,singsCheck,functions,dervRls,canGs},
+PFFuchsianQ[Ain_,x_?(Head[#]=!=List&),OptionsPattern[]]:=Module[{opt,poles,singsAll,LOListAll,inFac,singsCheck,functions,dervRls,canGs,verb},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsianQ];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 dervRls = {OptionValue["DerivativeRules"]} // Flatten;
 canGs = OptionValue["CanonicalGs"];
 If[canGs===All,canGs=Union[Cases[{Ain},G[_][__],Infinity]]];
+verb=OptionValue["Verbose"];
 
 inFac=Ain//Together//Cancel;
 
@@ -7544,7 +7547,7 @@ AppendTo[singsAll,\[Infinity]];
 AppendTo[singsCheck,\[Infinity]];
 ];
 If[singsCheck=!={},
-Print["Warning: ",singsCheck," not in singsAll, adding them"];
+MessagePrint[verb>1,"Warning: ",singsCheck," not in singsAll, adding them FQ"];
 ];
 
 poles=PFFuchsianQ[inFac,{x,#},"CanonicalGs"->canGs,"DerivativeRules"->dervRls,Sequence@@FilterRules[opt,Options[PFFuchsianQ]]]&/@singsAll;
@@ -7553,13 +7556,13 @@ And@@poles
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*4.2 PFFuchsifyOffDiagonalBlocks*)
 
 
 (* ::Input::Initialization:: *)
 Options[PFFuchsifyOffDiagonalBlocks]:=DeleteDuplicates[Join[{},Options[FindPrimitive],Options[DefinePoleFreeG]]];
-PFFuchsifyOffDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,ii1,ii2,ii3,ii4,ii5,ii6,n,n1,n2,TF,Tout,ADiagTest,temp,A11,A22,A21,epFactor,epFactorNum,epFactorDen,A21cs,maxEpOrder,Atemp,Ttemp,Ttemp2,Gcounter,dervRlG,sqrtsFac,canGstemp,singsEpx,TEpxRem,tempLO,Aepx,lo,polytst,loOld,singsNewTemp,LOListNewTemp,commonDenom,denAnsatz,d,c,newA21tempNum,newAHighNum,out,cs,ds,extraVars,sola,newTtempNum,eqs,vars},
+PFFuchsifyOffDiagonalBlocks[Ain_,x_,ep_,OptionsPattern[]]:=Module[{opt,verb,monitorF,canGs,fromSqrts,dervRls,singsAll,LOListAll,Atstx,indices,ii1,ii2,ii3,ii4,ii5,ii6,n,n1,n2,TF,Tout,ADiagTest,temp,A11,A22,A21,epFactor,epFactorNum,epFactorDen,A21cs,maxEpOrder,Atemp,Ttemp,Ttemp2,Gcounter,dervRlG,sqrtsFac,canGstemp,singsEpx,TEpxRem,tempLO,Aepx,lo,polytst,loOld,singsNewTemp,LOListNewTemp,commonDenom,commonDenom2,denAnsatz,d,c,newA21tempNum,newAHighNum,out,cs,ds,extraVars,sola,newTtempNum,eqs,vars},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[PFFuchsifyOffDiagonalBlocks];
 verb=OptionValue["Verbose"];
 If[verb>=1,monitorF=Monitor,monitorF=MonitorDump];
@@ -7593,11 +7596,14 @@ Return[$Failed];
 
 Catch[monitorF[Do[
 monitorF[Do[
-A22=Atstx[[indices[[ii1]],indices[[ii1]]]]/ep;
-A11=Atstx[[indices[[ii2]],indices[[ii2]]]]/ep;
+(*Print[{ii1,ii2}];*)
+A22=Atstx[[indices[[ii1]],indices[[ii1]]]]/ep//Cancel;
+A11=Atstx[[indices[[ii2]],indices[[ii2]]]]/ep//Cancel;
 A21=Atstx[[indices[[ii1]],indices[[ii2]]]];
 n1=Length[A11];
 n2=Length[A22];
+
+If[Union[Flatten[A21]]==={0},Goto["continue"]];
 
 singsEpx=(Select[PFFactorList[#],(MemberQ[{#},ep,Infinity]&&MemberQ[{#},x,Infinity]&&Negative[#[[2]]])&][[All,1]])&/@Union[Flatten[A21]]//Flatten//Union;
 
@@ -7682,8 +7688,10 @@ AppendTo[Ttemp,Ttemp2];
 (*"no point in trying below maxEpOrder because there can't be a solution"*)
 If[ii3>=maxEpOrder,
 (*t21[x]~(PFpolyAnsatz[eps,ii3,b]/PFpolyAnsatz[eps,ii3,d])*)
-commonDenom={Ttemp,A21cs,A11,A22}//Denominator//Flatten//Union;
+commonDenom={Ttemp,A21cs}//Denominator//Flatten//Union;
 commonDenom=PolynomialLCM@@commonDenom;
+commonDenom2={A11,A22}//Denominator//Flatten//Union;
+commonDenom2=PolynomialLCM@@commonDenom2;
 denAnsatz=Table[d[ii4],{ii4,0,ii3}]/.{d[0]->1};
 (*newTtempNum=Table[
 Sum[denAnsatz[[ii4+1]]commonDenom Ttemp[[ii5-ii4+2]]+denAnsatz[[ii4+1]] commonDenom Array[c[ii5-ii4],{n2,1}],{ii4,0,ii5}]
@@ -7705,9 +7713,9 @@ denAnsatz[[ii4+1]]A21cs[[ii5-ii4+1]]commonDenom
 ,{ii5,0,Max[1,maxEpOrder]+ii3}];
 (*a21+a22  t21[x]-a11  t21I[x]- (t21^\[Prime])[x], take numerator of this; last term is irrelevant because too low in eps*)
 newAHighNum=Table[
-newA21tempNum[[ii5+1]]+
+commonDenom2 newA21tempNum[[ii5+1]]+
 If[ii5>ii3+1,0,
-Sum[A22 . newTtempNum[[ii5,ii6,ii7]]-newTtempNum[[ii5,ii6,ii7]] . A11,{ii6,Length[newTtempNum[[ii5]]]},{ii7,2}]]
+Sum[commonDenom2 A22 . newTtempNum[[ii5,ii6,ii7]]-newTtempNum[[ii5,ii6,ii7]] . A11 commonDenom2,{ii6,Length[newTtempNum[[ii5]]]},{ii7,2}]]
 ,{ii5,ii3+1,Max[1,maxEpOrder]+ii3}];
 
 eqs=newAHighNum//Flatten//Union;
@@ -7719,6 +7727,9 @@ extraVars=Complement[extraVars,vars];
  sola = PFSampleSolve[eqs, Join[ds,cs], Join[vars ,{x}],"ExtraVariables" -> extraVars, Sequence@@FilterRules[opt, Options[PFSampleSolve]]];
       If[sola === $Failed, MessagePrint[True, "Solver failed: ", ToString[eqs, InputForm]];
         Return[$Failed]];
+
+(*AppendTo[Global`tstout,
+{{ii1,ii2,ii3},eqs,denAnsatz,newTtempNum,newA21tempNum,newA21tempNum,newAHighNum,Ttemp,A21cs,commonDenom,A22,A11}];*)
 
 If[sola=!={},
 If[Length[sola]>1,Print["Multiple solutions!"]];
@@ -7734,8 +7745,6 @@ Ttemp=Prepend[out,ConstantArray[0,{n2,n1}]];
 Goto["Ttemp done"];
 ];
 (*demand that the higher orders in the numerator vanish, so the series expansion to ii3 is exact*)
-(*AppendTo[Global`tstout,
-{denAnsatz,newTtempNum,newA21tempNum,newA21tempNum,newAHighNum,Ttemp,out}];*)
 ];
 ,{ii3,0,maxEpOrder+2}],ProgressBar[ii3,maxEpOrder+1]];
 Print["Max eps order reached!"];
@@ -7750,6 +7759,7 @@ Atstx=PFTransform[Atstx,TF,x,"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls
 Tout=Tout . TF//Together//Cancel;
 Tout=SquareRootToNumerator[Tout,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
 
+Label["continue"];
 ,{ii2,ii1-1,1,-1}],ProgressBar[ii1-ii2,ii1-1]];
 ,{ii1,2,Length[indices]}],ProgressBar[ii1-1,Length[indices]-1]]];
 
