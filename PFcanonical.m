@@ -6602,7 +6602,7 @@ ansatzF=Times@@(functions^#)&/@functionPowers;
 If[functions==={},
 ansatzFLOs={ConstantArray[0,Length[singsAll]]};
 ,
-functionsLO=PFSeriesLO[functions,{x,#},Sequence@@DeleteCases[FilterRules[opt,Options[PFSeriesLO]]]]&/@singsAll;
+functionsLO=PFSeriesLO[functions,{x,#},Sequence@@FilterRules[opt,Options[PFSeriesLO]]]&/@singsAll;
 
 ansatzFLOs=functionPowers . Transpose[functionsLO];
 ];
