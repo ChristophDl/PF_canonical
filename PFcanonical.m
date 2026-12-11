@@ -440,6 +440,13 @@ cpsi=Global`cpsi;
 
 
 (* ::Input::Initialization:: *)
+(*To prevent memory leak in Factor*)
+If[($VersionNumber===15.`)&&($ReleaseNumber===1),
+SetSystemOptions["PolynomialAlgebraOptions"->{"FLINTInterruptible"->False}];
+];
+
+
+(* ::Input::Initialization:: *)
  If[Normal[Series[1/Sqrt[x],{x,0,-1}]]=!=0
 ,
 Label["unprotect-bug"];
