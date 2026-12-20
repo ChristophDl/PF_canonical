@@ -996,11 +996,18 @@ BFunctions=Select[BFunctions,SubsetQ[Join[ansatzEK,fromSqrts[[All,1]],{x},extraV
 denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]//.dervRls//Factor]];
 extraOrder=extraOrder+Total[Select[PFFactorList[denTemp/den],MemberQ[{#},x,Infinity]&][[All,2]]-1];
 den=denTemp;
-qdervExtra=Select[dervRls,MatchQ[#[[1]],\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
+qdervExtra=Select[dervRls,MatchQ[#[[1]],\!\(\*
 TagBox[
-RowBox[{"(", "__", ")"}],
-Derivative],
-MultilineFunction->None]\)[__]]&];
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)]&];
 If[qdervExtra==={},
 qdervExtra=1,
 qdervExtra=PolynomialLCM@@Denominator[qdervExtra[[All,2]]];
@@ -1111,7 +1118,7 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*1.1.8 FindPrimitive (only BFunctions based on PFSeriesLO)*)
 
 
@@ -1241,7 +1248,7 @@ expY=Exponent[num/.scaleRlY,t];
 expY=expY-Exponent[den/.scaleRlY,t];
 
 (*BFunctions=Variables[BFunctions];
-BFunctions=Intersection[BFunctions,DeleteCases[ansatzEK,(psi[_][_]^(__))[__]|(Y[_][_]^(__))[__]]];*)
+BFunctions=Intersection[BFunctions,DeleteCases[ansatzEK,Derivative[__][psi[_][_]][__]|Derivative[__][Y[_][_]][__]]];*)
 BFunctions=Join[Cases[ansatzEK,psi[_][_][__]|Y[_][_][__]],Intersection[ansatzEK,canGs]];
 minPowers=(-Exponent[den,#])&/@BFunctions;
 BFunctions=Join[BFunctions,fromSqrts[[All,1]]];
@@ -1261,7 +1268,18 @@ extraOrder=extraOrder+Total[Select[PFFactorList[denTemp/den],MemberQ[{#},x,Infin
 den=denTemp;
 
 If[simpleDenoms=!=False,
-qdervExtra=Select[dervRls,MatchQ[#[[1]],(psi[_][_]^(__))[__]]&];
+qdervExtra=Select[dervRls,MatchQ[#[[1]],\!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)]&];
 If[qdervExtra==={},
 qdervExtra=1,
 qdervExtra=PolynomialLCM@@Denominator[qdervExtra[[All,2]]];
@@ -1272,8 +1290,6 @@ den=den qdervExtra];
 den=PFFactorList[den];
 den[[All,2]]=den[[All,2]]-1;
 den=Times@@Power@@@den;
-,
-Print["qextra skip"];
 ];
 
 denExtra=PolynomialLCM[denTemp,Sequence@@Denominator[BFunctions]];
@@ -1354,7 +1370,7 @@ sola=PFSampleSolve[eqs,as,Join[ansatzEK,fromSqrts[[All,1]],{x}],"Samples"->sampl
 If[sola===$Failed,MessagePrint[True,"Solver failed: ",ToString[inFac,InputForm]];
 Return[$Failed]];
 If[sola==={},
-If[simpleDenoms===Automatic,Print["auto"];
+If[simpleDenoms===Automatic,
 simpleDenoms=False;
 Goto["again"];
 ];
@@ -1454,15 +1470,29 @@ expY=Exponent[num/.scaleRlY,t];
 expY=expY-Exponent[den/.scaleRlY,t];*)
 {expPsi,expY}=EllipticScaling[inFac,dervRls,x];
 
-BFunctions=DeleteCases[ansatzEK,\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
+BFunctions=DeleteCases[ansatzEK,\!\(\*
 TagBox[
-RowBox[{"(", "__", ")"}],
-Derivative],
-MultilineFunction->None]\)[__]|\!\(\*SuperscriptBox[\(\(Y[_]\)[_]\), 
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)|\!\(\*
 TagBox[
-RowBox[{"(", "__", ")"}],
-Derivative],
-MultilineFunction->None]\)[__]];
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"Y", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)];
 minPowers=(-Exponent[den,#])&/@BFunctions;
 BFunctions=Join[BFunctions,fromSqrts[[All,1]]];
 minPowers=Join[minPowers,ConstantArray[1,Length[fromSqrts]]];
@@ -1476,11 +1506,18 @@ BFunctions=Times@@@KAnsatz/.{a->a[-1]};
 asm1=Cases[{KAnsatz},a[_][_][_],Infinity]//Union;
 
 (*denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]]];*)
-qdervExtra=Select[dervRls,MatchQ[#[[1]],\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
+qdervExtra=Select[dervRls,MatchQ[#[[1]],\!\(\*
 TagBox[
-RowBox[{"(", "__", ")"}],
-Derivative],
-MultilineFunction->None]\)[__]]&];
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)]&];
 If[qdervExtra==={},
 qdervExtra=1,
 qdervExtra=PolynomialLCM@@Denominator[qdervExtra[[All,2]]];
@@ -1731,7 +1768,7 @@ res];
 (*expY=expY-Exponent[den/.scaleRlY,t];*)*)
 (*{expPsi,expY}=EllipticScaling[inFac,dervRls,x];*)
 (**)
-(*BFunctions=DeleteCases[ansatzEK,(psi[_][_]^(__))[__]|(Y[_][_]^(__))[__]];*)
+(*BFunctions=DeleteCases[ansatzEK,Derivative[__][psi[_][_]][__]|Derivative[__][Y[_][_]][__]];*)
 (*minPowers=(-Exponent[den,#])&/@BFunctions;*)
 (*BFunctions=Join[BFunctions,fromSqrts[[All,1]]];*)
 (*minPowers=Join[minPowers,ConstantArray[1,Length[fromSqrts]]];*)
@@ -1744,7 +1781,7 @@ res];
 (*BFunctions=Times@@@KAnsatz/.{a->a[-1]};*)
 (**)
 (*(*denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]]];*)*)
-(*qdervExtra=Select[dervRls,MatchQ[#[[1]],(psi[_][_]^(__))[__]]&];*)
+(*qdervExtra=Select[dervRls,MatchQ[#[[1]],Derivative[__][psi[_][_]][__]]&];*)
 (*If[qdervExtra==={},*)
 (*qdervExtra=1,*)
 (*qdervExtra=PolynomialLCM@@Denominator[qdervExtra[[All,2]]];*)
@@ -3720,11 +3757,18 @@ Wss=TScale . T0decScale . Wss//Together//Cancel;
 dervRl1=Join[dervRl1,GTsol1];
 dervRl1[[All,2]]=dervRl1[[All,2]]//.dervRl1//Factor;
 (*maxDerv=Complement[Variables[Wss],{x}];*)
-maxDerv=Union[Cases[Wss,psi[_][__]|\!\(\*SuperscriptBox[\(psi[_]\), 
+maxDerv=Union[Cases[Wss,psi[_][__]|\!\(\*
 TagBox[
-RowBox[{"(", "__", ")"}],
-Derivative],
-MultilineFunction->None]\)[__],Infinity]];
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\),Infinity]];
 maxDerv=Complement[D[maxDerv,x],maxDerv];
 dervRl1=Thread[maxDerv->Factor[maxDerv//.dervRl1]];
 
@@ -5428,16 +5472,30 @@ While[old=!=functionsRem,
 old=functionsRem;
 functionsRem=Union[Cases[{functionsRem,D[functionsRem,x]//.dervRls},G[_][__],Infinity]];
 ];
-scalePsi=Union[Cases[{functions,D[functionsRem,x]//.dervRls},psi[_][_][__]|\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
+scalePsi=Union[Cases[{functions,D[functionsRem,x]//.dervRls},psi[_][_][__]|\!\(\*
 TagBox[
-RowBox[{"(", "__", ")"}],
-Derivative],
-MultilineFunction->None]\)[__],Infinity]];
-scaleY=Union[Cases[{functions,D[functionsRem,x]//.dervRls},Y[_][_][__]|\!\(\*SuperscriptBox[\(\(Y[_]\)[_]\), 
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\),Infinity]];
+scaleY=Union[Cases[{functions,D[functionsRem,x]//.dervRls},Y[_][_][__]|\!\(\*
 TagBox[
-RowBox[{"(", "__", ")"}],
-Derivative],
-MultilineFunction->None]\)[__],Infinity]];
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"Y", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\),Infinity]];
 scalePsi=Thread[scalePsi->t scalePsi];
 scaleY=Thread[scaleY->t scaleY];
 Do[If[functionsRem==={},Break[]];
@@ -6804,7 +6862,18 @@ functionsDervs=Complement[functionsAndDervs,functions];
       extraOrder = extraOrder + Total[Select[PFFactorList[denTemp/den], MemberQ[{#}, x, Infinity] &][[All, 2]] - 1];
       den = denTemp;
 
-      (*qdervExtra = Select[dervRls, MatchQ[#[[1]], (psi[_][_]^(__))[__]] &];
+      qdervExtra = Select[dervRls, MatchQ[#[[1]], \!\(\*
+TagBox[
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "__", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)] &];
       If[qdervExtra === {},
         qdervExtra = 1,
         qdervExtra = PolynomialLCM @@ Denominator[qdervExtra[[All, 2]]];
@@ -6814,7 +6883,7 @@ functionsDervs=Complement[functionsAndDervs,functions];
         den = den qdervExtra];
       den = PFFactorList[den];
       den[[All, 2]] = den[[All, 2]] - 1;
-      den = Times @@ Power @@@ den;*)
+      den = Times @@ Power @@@ den;
 
       denExtra = PolynomialLCM[denTemp];
       denExtra = denExtra/den;
