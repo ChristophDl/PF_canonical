@@ -1272,6 +1272,8 @@ den=den qdervExtra];
 den=PFFactorList[den];
 den[[All,2]]=den[[All,2]]-1;
 den=Times@@Power@@@den;
+,
+Print["qextra skip"];
 ];
 
 denExtra=PolynomialLCM[denTemp,Sequence@@Denominator[BFunctions]];
@@ -1352,13 +1354,13 @@ sola=PFSampleSolve[eqs,as,Join[ansatzEK,fromSqrts[[All,1]],{x}],"Samples"->sampl
 If[sola===$Failed,MessagePrint[True,"Solver failed: ",ToString[inFac,InputForm]];
 Return[$Failed]];
 If[sola==={},
-If[simpleDenoms===Automatic,
+If[simpleDenoms===Automatic,Print["auto"];
 simpleDenoms=False;
 Goto["again"];
 ];
 MessagePrint[verb>=0,"no solution: ",
 ToString[inFac,InputForm]];
-AppendTo[Global`tstout,{in,$Failed,opt}];
+(*AppendTo[Global`tstout,{in,$Failed,opt}];*)
 Return[$Failed]];
 sola=sola[[1]];
 res=ansatz/den;
@@ -1370,7 +1372,7 @@ res=res//Together//Cancel;
 (*res=res/.{a[_][_]->0}//Simplify;*)
 (*res=res/.{a[-1][_]->0}//Simplify;*)
 If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
-AppendTo[Global`tstout,{in,res,opt}];
+(*AppendTo[Global`tstout,{in,res,opt}];*)
 res];
 
 
@@ -4658,7 +4660,7 @@ tpOutQ=simpleEllipticQ&&tdOutQ;
 (*AppendTo[Global`tstout,{in,dervRls,{singsAll,LOListAll},fromSqrts}];*)
 
 (*If[FreeQ[{inFac},Derivative[__][psi[_][_]][__]|Derivative[__][Y[_][_]][__],Infinity],*)
-If[tdOutQ===True,MessagePrint[verb>0,"         integrating out derivatives"];
+If[tdOutQ===True,MessagePrint[verb>=0,"         integrating out derivatives"];
 IOutG=PFIntegrateOutDerivativesG[inFac,x,"ReturnRemainder"->True,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFIntegrateOutDerivativesG]]];
 ,
 IOutG=$Failed;
@@ -4684,7 +4686,7 @@ sqrtsFac=Times@@sqrtsFacL;
 sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]fromSqrts[[All,1]])/(2fromSqrts[[All,2]]^2)]];
 
 If[skipQ===False,
-If[tpOutQ===True,MessagePrint[verb>0,"         integrating out poles"];
+If[tpOutQ===True,MessagePrint[verb>=0,"         integrating out poles"];
 test=PFIntegrateOutPolesG[newGDerv,x,"ReturnRemainder"->True,"LOInfo"->{singsAll,LOListAll},Sequence@@FilterRules[opt,Options[PFIntegrateOutPolesG]]];
 If[test===$Failed,Print["Failed to integrate out poles"];
 tpOutQ=False;
@@ -4692,7 +4694,7 @@ tpOutQ=False;
 {addITotal,newGDerv}=test;
 ];
 ];
-If[tpOutQ===False,MessagePrint[verb>0,"         subtracting"];
+If[tpOutQ===False,MessagePrint[verb>=0,"         subtracting"];
 (*Need to use dervRlsIn and LOListAllIn so Y's are properly passed on to PFcMatrices*)
 {addITotal,newGDerv,GfixAdd}=PFSubtractPolesG[newGDerv,x,"DerivativeRules"->dervRlsIn,"LOInfo"->{singsAll,LOListAllIn},Sequence@@FilterRules[opt,Options[PFSubtractPolesG]]];
 Gfix=Union[Gfix,GfixAdd];
@@ -6669,7 +6671,7 @@ dervRls[[Gpos,2]]=out[[All,2,2]]sqrtFacs;
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.18 PFIntegrateOutDerivativesG*)
 
 
@@ -6801,23 +6803,20 @@ functionsDervs=Complement[functionsAndDervs,functions];
       denTemp = PolynomialLCM[den, Sequence @@ Denominator[dervRls[[All, 2]] //. dervRls // Factor]];
       extraOrder = extraOrder + Total[Select[PFFactorList[denTemp/den], MemberQ[{#}, x, Infinity] &][[All, 2]] - 1];
       den = denTemp;
-      qdervExtra = Select[dervRls, MatchQ[#[[1]], \!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
-TagBox[
-RowBox[{"(", "__", ")"}],
-Derivative],
-MultilineFunction->None]\)[__]] &];
+
+      (*qdervExtra = Select[dervRls, MatchQ[#[[1]], (psi[_][_]^(__))[__]] &];
       If[qdervExtra === {},
         qdervExtra = 1,
         qdervExtra = PolynomialLCM @@ Denominator[qdervExtra[[All, 2]]];
         ];
-      qdervExtra = Times @@ Power @@@ Select[PFFactorList[qdervExtra], MemberQ[#, psi[_][_][__], Infinity] &];
+  qdervExtra = Times @@ Power @@@ Select[PFFactorList[qdervExtra], MemberQ[#, psi[_][_][__], Infinity] &];
       If[MemberQ[{den}, psi[_][_][__], Infinity] && (qdervExtra =!= 1),
         den = den qdervExtra];
       den = PFFactorList[den];
-      (*den[[All, 2]] = den[[All, 2]] - 1;*)
-      den = Times @@ Power @@@ den;
+      den[[All, 2]] = den[[All, 2]] - 1;
+      den = Times @@ Power @@@ den;*)
+
       denExtra = PolynomialLCM[denTemp];
-      
       denExtra = denExtra/den;
       
       expPsi = expPsi + Exponent[den /. scaleRlPsi, t];
