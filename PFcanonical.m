@@ -1111,12 +1111,12 @@ If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
 res];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*1.1.8 FindPrimitive (only BFunctions based on PFSeriesLO)*)
 
 
 (* ::Input::Initialization:: *)
-Options[FindPrimitive]:=DeleteDuplicates[Join[{"DerivativeRules"->{},"SquareRoots"->{},"LOInfo"->{{},{}},"ExtraUnknowns"->False,"Verbose"->1,"ReturnRemainder"->False,"ExtraOrders"->0,"MaxDegree"->1000,"MaxPrimes"->150,"CanonicalGs"->All},DeleteCases[Options[PFSampleSolve],("MaxDegree"->_)|("MaxPrimes"->_)]]];
+Options[FindPrimitive]:=DeleteDuplicates[Join[{"DerivativeRules"->{},"SquareRoots"->{},"LOInfo"->{{},{}},"ExtraUnknowns"->False,"Verbose"->1,"ReturnRemainder"->False,"ExtraOrders"->0,"MaxDegree"->1000,"MaxPrimes"->150,"CanonicalGs"->All,"SimpleDenominators"->True},DeleteCases[Options[PFSampleSolve],("MaxDegree"->_)|("MaxPrimes"->_)]]];
 
 
 (* ::Input::Initialization:: *)
@@ -1148,7 +1148,7 @@ out
 
 
 (* ::Input::Initialization:: *)
-FindPrimitive[in_,x_,OptionsPattern[]]:=Module[{opt,inFac,ansatzEK,num,den,t,expPsi,expY,order,sampleOrder,ansatzF,ansatz,BFunctions,KAnsatz,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ,denExtra,ansatzDerv,denDerv,scaleRlPsi,scaleRlY,scaleRlx,fromSqrts,sqrtDervRl,denTemp,extraOrder,verb,tstSqrts,ii1,sqrtExtra,sqrtRedRl,remQ,extraVars,a,asn,asn2,asn3,iter,tst,minPowers,polesIn,polesInB,singsAll,LOListAll,canGs,poles,singsCheck},
+FindPrimitive[in_,x_,OptionsPattern[]]:=Module[{opt,inFac,ansatzEK,num,den,t,expPsi,expY,order,sampleOrder,ansatzF,ansatz,BFunctions,KAnsatz,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ,denExtra,ansatzDerv,denDerv,scaleRlPsi,scaleRlY,scaleRlx,fromSqrts,sqrtDervRl,denTemp,extraOrder,verb,tstSqrts,ii1,sqrtExtra,sqrtRedRl,remQ,extraVars,a,asn,asn2,asn3,iter,tst,minPowers,polesIn,polesInB,singsAll,LOListAll,canGs,poles,singsCheck,qdervExtra,simpleDenoms},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindPrimitive];
 inFac=in//Together//Cancel;
 (*BFunctions=Flatten[{BFunctionsIn}];*)
@@ -1165,6 +1165,7 @@ extraasQ=(extraas=!=False);
 If[!extraasQ,extraas={}];
 {singsAll,LOListAll}=OptionValue["LOInfo"];
 canGs=OptionValue["CanonicalGs"];
+simpleDenoms=OptionValue["SimpleDenominators"];
 If[canGs===All,canGs=Union[Cases[{inFac},G[_][__],Infinity]]];
 (*extraVars=Union[extraVars,DeleteCases[Variables[{tst,BFunctions}],x|psi[_][_][__]|G[_][__]|HoldPattern[Derivative[_][_][__]]]];*)
 
@@ -1226,6 +1227,8 @@ sqrtDervRl=Thread[D[fromSqrts[[All,1]],x]->Factor[(D[fromSqrts[[All,2]]^2,x]from
 
 dervRls=Join[dervRls,sqrtDervRl];
 
+Label["again"];
+
 (*If[ansatzEK==={},Return[Integrate[tst,x]/.{Log[_]->0}]];*)
 {num,den}=NumeratorDenominator[inFac];
 (*scaleRl=Thread[ansatzEK->(t ansatzEK)];*)
@@ -1257,7 +1260,8 @@ denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]//.dervRls//Fact
 extraOrder=extraOrder+Total[Select[PFFactorList[denTemp/den],MemberQ[{#},x,Infinity]&][[All,2]]-1];
 den=denTemp;
 
-(*qdervExtra=Select[dervRls,MatchQ[#[[1]],(psi[_][_]^(__))[__]]&];
+If[simpleDenoms=!=False,
+qdervExtra=Select[dervRls,MatchQ[#[[1]],(psi[_][_]^(__))[__]]&];
 If[qdervExtra==={},
 qdervExtra=1,
 qdervExtra=PolynomialLCM@@Denominator[qdervExtra[[All,2]]];
@@ -1267,7 +1271,8 @@ If[MemberQ[{den},psi[_][_][__],Infinity]&&(qdervExtra=!=1),(*MessagePrint[True,q
 den=den qdervExtra];
 den=PFFactorList[den];
 den[[All,2]]=den[[All,2]]-1;
-den=Times@@Power@@@den;*)
+den=Times@@Power@@@den;
+];
 
 denExtra=PolynomialLCM[denTemp,Sequence@@Denominator[BFunctions]];
 (*denExtra=PolynomialLCM[den,Sequence@@Denominator[Join[dervRls[[All,2]],BFunctions]]];*)
@@ -1346,9 +1351,14 @@ eqs=eqs//Total;
 sola=PFSampleSolve[eqs,as,Join[ansatzEK,fromSqrts[[All,1]],{x}],"Samples"->sampleOrder,"Verbose"->2,"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("Samples"->_)|("Verbose"->_)("ExtraVariables"->_)]];
 If[sola===$Failed,MessagePrint[True,"Solver failed: ",ToString[inFac,InputForm]];
 Return[$Failed]];
-If[sola==={},MessagePrint[verb>=0,"no solution: ",
-(*AppendTo[Global`tstout,{in,$Failed,opt}];*)
+If[sola==={},
+If[simpleDenoms===Automatic,
+simpleDenoms=False;
+Goto["again"];
+];
+MessagePrint[verb>=0,"no solution: ",
 ToString[inFac,InputForm]];
+AppendTo[Global`tstout,{in,$Failed,opt}];
 Return[$Failed]];
 sola=sola[[1]];
 res=ansatz/den;
@@ -1360,7 +1370,7 @@ res=res//Together//Cancel;
 (*res=res/.{a[_][_]->0}//Simplify;*)
 (*res=res/.{a[-1][_]->0}//Simplify;*)
 If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
-(*AppendTo[Global`tstout,{in,res,opt}];*)
+AppendTo[Global`tstout,{in,res,opt}];
 res];
 
 
@@ -6659,7 +6669,7 @@ dervRls[[Gpos,2]]=out[[All,2,2]]sqrtFacs;
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.18 PFIntegrateOutDerivativesG*)
 
 
