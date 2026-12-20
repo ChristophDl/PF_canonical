@@ -6768,7 +6768,7 @@ dervRls[[Gpos,2]]=out[[All,2,2]]sqrtFacs;
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.3.18 PFIntegrateOutDerivativesG*)
 
 
@@ -6921,7 +6921,7 @@ FullForm]\)] &];
       If[MemberQ[{den}, psi[_][_][__], Infinity] && (qdervExtra =!= 1),
         den = den qdervExtra];
       den = PFFactorList[den];
-      den[[All, 2]] = den[[All, 2]] - 1;
+      (*den[[All, 2]] = den[[All, 2]] - 1;*)
       den = Times @@ Power @@@ den;
 
       denExtra = PolynomialLCM[denTemp];
