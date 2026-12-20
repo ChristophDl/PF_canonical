@@ -3651,11 +3651,18 @@ temp
 newPos=Position[(#==={})&/@psiNumbers,True][[All,1]];
 
 allpsisUnion=allpsis[[newPos]]//Union;
-allOldPsiNumbers=Select[dervRls[[All,1]],MatchQ[#,\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
+allOldPsiNumbers=Select[dervRls[[All,1]],MatchQ[#,\!\(\*
 TagBox[
-RowBox[{"(", "_", ")"}],
-Derivative],
-MultilineFunction->None]\)[x]]&][[All,0,1,0,1]];
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "_", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "x", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)]&][[All,0,1,0,1]];
 psiNumbersNew=Range[If[allOldPsiNumbers==={},0,Max[allOldPsiNumbers]]+Length[allpsisUnion]];
 psiNumbersNew=Complement[psiNumbersNew,allOldPsiNumbers][[1;;Length[allpsisUnion]]];
 psiNumbers[[newPos]]=Replace[allpsis[[newPos]],Thread[allpsisUnion->psiNumbersNew],1];
@@ -3741,11 +3748,17 @@ Goto["New Scale"];
 ];
 ];
 
-dervRl1={\!\(\*SuperscriptBox[\(psi[1]\), 
+dervRl1={\!\(\*
 TagBox[
-RowBox[{"(", "nn", ")"}],
-Derivative],
-MultilineFunction->None]\)[x]->Factor[Sum[-bs[[ii1]]D[psi[1][x],{x,ii1-1}],{ii1,Length[bs]-1}]]};
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "nn", "]"}], "[", 
+RowBox[{"psi", "[", "1", "]"}], "]"}], "[", "x", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)->Factor[Sum[-bs[[ii1]]D[psi[1][x],{x,ii1-1}],{ii1,Length[bs]-1}]]};
 Wss=PFSemiSimple[bs,x,{singsPF,LOList},Sequence@@FilterRules[opt,Options[PFSemiSimple]]];
 If[Wss===$Failed,Return[$Failed]];
 {Wss,GTsol1}=Wss;
@@ -3753,7 +3766,7 @@ If[Wss===$Failed,Return[$Failed]];
 If[checkNew,
 Wss=TScale . T0decScale . Wss//Together//Cancel;
 ];
-(*GTsol1=Cases[GTsol1,HoldPattern[(psi[1]^(_))[x]->_]];*)
+(*GTsol1=Cases[GTsol1,HoldPattern[Derivative[_][psi[_][_]][x]->_]];*)
 dervRl1=Join[dervRl1,GTsol1];
 dervRl1[[All,2]]=dervRl1[[All,2]]//.dervRl1//Factor;
 (*maxDerv=Complement[Variables[Wss],{x}];*)
@@ -3763,8 +3776,7 @@ StyleBox[
 RowBox[{
 RowBox[{
 RowBox[{"Derivative", "[", "__", "]"}], "[", 
-RowBox[{
-RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
+RowBox[{"psi", "[", "_", "]"}], "]"}], "[", "__", "]"}],
 ShowSpecialCharacters->False,
 ShowStringCharacters->True,
 NumberMarks->True],
@@ -3781,12 +3793,18 @@ Do[fromY1=Append[fromY1,D[fromY1[[-1]],x]//Factor],dervPwr-1];
 toY1=Table[D[psi[2][x],{x,ii1}],{ii1,dervPwr}];
 toY1=Solve[Equal@@@fromY1,toY1][[1]];
 y1dervRl=Equal@@dervRl1[[pos2]]/.toY1;
-y1dervRl=Solve[y1dervRl,\!\(\*SuperscriptBox[\(Y[1]\), 
+y1dervRl=Solve[y1dervRl,\!\(\*
 TagBox[
-RowBox[{"(", 
-RowBox[{"dervPwr", "-", "1"}], ")"}],
-Derivative],
-MultilineFunction->None]\)[x]][[1]];
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", 
+RowBox[{"dervPwr", "-", "1"}], "]"}], "[", 
+RowBox[{"Y", "[", "1", "]"}], "]"}], "[", "x", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)][[1]];
 dervRl1[[pos2]]=y1dervRl[[1]];
 dervRl1[[All,2]]=dervRl1[[All,2]]//.dervRl1//Factor;
 Wss=Wss/.toY1//Together//Cancel;
@@ -4375,23 +4393,44 @@ FullForm]\)] :> t a}, t] > 1),
       addITotal = 0;
       If[skipQ === True, Goto["skip"]];
       Do[
-        dervs = Union[Cases[{newGDerv}, \!\(\*SuperscriptBox[\(\(psi[1]\)[1]\), 
+        dervs = Union[Cases[{newGDerv}, \!\(\*
 TagBox[
-RowBox[{"(", "_", ")"}],
-Derivative],
-MultilineFunction->None]\)[x], Infinity]];
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "_", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "x", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\), Infinity]];
         If[dervs === {}, Break[]];
         dervCoeffs = Coefficient[newGDerv, #] & /@ dervs;
-        dervs = dervs /. {\!\(\*SuperscriptBox[\(\(psi[1]\)[1]\), 
+        dervs = dervs /. {\!\(\*
 TagBox[
-RowBox[{"(", "a_", ")"}],
-Derivative],
-MultilineFunction->None]\)[x] :> \!\(\*SuperscriptBox[\(\(psi[1]\)[1]\), 
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", "a_", "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "x", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\) :> \!\(\*
 TagBox[
-RowBox[{"(", 
-RowBox[{"a", "-", "1"}], ")"}],
-Derivative],
-MultilineFunction->None]\)[x]};
+StyleBox[
+RowBox[{
+RowBox[{
+RowBox[{"Derivative", "[", 
+RowBox[{"a", "-", "1"}], "]"}], "[", 
+RowBox[{
+RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "x", "]"}],
+ShowSpecialCharacters->False,
+ShowStringCharacters->True,
+NumberMarks->True],
+FullForm]\)};
         addITotal = addITotal + dervs . dervCoeffs;
         dervCoeffs = D[dervCoeffs, x] /. sqrtDervRl;
         newGDerv = Coefficient[newGDerv, psi[1][1][x]] psi[1][1][x] - dervCoeffs . dervs;
