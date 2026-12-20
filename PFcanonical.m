@@ -441,8 +441,11 @@ cpsi=Global`cpsi;
 
 (* ::Input::Initialization:: *)
 (*To prevent memory leak in Factor*)
-If[($VersionNumber===15.`)&&($ReleaseNumber===1),
+If[(($VersionNumber>=14.`)&&($ReleaseNumber>=1))||($VersionNumber>=15.`),
+Print["setting mem option"];
+Quiet[
 SetSystemOptions["PolynomialAlgebraOptions"->{"FLINTInterruptible"->False}];
+,{SetSystemOptions::sysname}];
 ];
 
 
@@ -1145,7 +1148,7 @@ out
 
 
 (* ::Input::Initialization:: *)
-FindPrimitive[in_,x_,OptionsPattern[]]:=Module[{opt,inFac,ansatzEK,num,den,t,expPsi,expY,order,sampleOrder,ansatzF,ansatz,BFunctions,KAnsatz,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ,denExtra,ansatzDerv,denDerv,scaleRlPsi,scaleRlY,scaleRlx,fromSqrts,sqrtDervRl,denTemp,extraOrder,verb,tstSqrts,ii1,sqrtExtra,sqrtRedRl,remQ,extraVars,a,asn,asn2,asn3,iter,qdervExtra,tst,minPowers,polesIn,polesInB,singsAll,LOListAll,canGs,poles,singsCheck},
+FindPrimitive[in_,x_,OptionsPattern[]]:=Module[{opt,inFac,ansatzEK,num,den,t,expPsi,expY,order,sampleOrder,ansatzF,ansatz,BFunctions,KAnsatz,as,asm1,eqs,dervRls,sola,res,extraas,extraasQ,denExtra,ansatzDerv,denDerv,scaleRlPsi,scaleRlY,scaleRlx,fromSqrts,sqrtDervRl,denTemp,extraOrder,verb,tstSqrts,ii1,sqrtExtra,sqrtRedRl,remQ,extraVars,a,asn,asn2,asn3,iter,tst,minPowers,polesIn,polesInB,singsAll,LOListAll,canGs,poles,singsCheck},
 opt = (#[[1]]->OptionValue[#[[1]]])&/@Options[FindPrimitive];
 inFac=in//Together//Cancel;
 (*BFunctions=Flatten[{BFunctionsIn}];*)
@@ -1253,11 +1256,8 @@ BFunctions=Times@@@KAnsatz/.{a->a[-1]};
 denTemp=PolynomialLCM[den,Sequence@@Denominator[dervRls[[All,2]]//.dervRls//Factor]];
 extraOrder=extraOrder+Total[Select[PFFactorList[denTemp/den],MemberQ[{#},x,Infinity]&][[All,2]]-1];
 den=denTemp;
-qdervExtra=Select[dervRls,MatchQ[#[[1]],\!\(\*SuperscriptBox[\(\(psi[_]\)[_]\), 
-TagBox[
-RowBox[{"(", "__", ")"}],
-Derivative],
-MultilineFunction->None]\)[__]]&];
+
+(*qdervExtra=Select[dervRls,MatchQ[#[[1]],(psi[_][_]^(__))[__]]&];
 If[qdervExtra==={},
 qdervExtra=1,
 qdervExtra=PolynomialLCM@@Denominator[qdervExtra[[All,2]]];
@@ -1267,7 +1267,8 @@ If[MemberQ[{den},psi[_][_][__],Infinity]&&(qdervExtra=!=1),(*MessagePrint[True,q
 den=den qdervExtra];
 den=PFFactorList[den];
 den[[All,2]]=den[[All,2]]-1;
-den=Times@@Power@@@den;
+den=Times@@Power@@@den;*)
+
 denExtra=PolynomialLCM[denTemp,Sequence@@Denominator[BFunctions]];
 (*denExtra=PolynomialLCM[den,Sequence@@Denominator[Join[dervRls[[All,2]],BFunctions]]];*)
 denExtra=denExtra/den;
@@ -1341,13 +1342,13 @@ as=Join[asm1//Reverse,as,extraas//Reverse];
 eqs={ansatzDerv,-ansatz denDerv,-denExtra den^2 inFac,-KAnsatz};
 (*Global`tstout=eqs;*)
 eqs=eqs//Total;
+(*Global`tstout={in,ansatz/den,KAnsatz/(denExtra den^2)};*)
 sola=PFSampleSolve[eqs,as,Join[ansatzEK,fromSqrts[[All,1]],{x}],"Samples"->sampleOrder,"Verbose"->2,"ExtraVariables"->extraVars,Sequence@@DeleteCases[FilterRules[opt,Options[PFSampleSolve]],("Samples"->_)|("Verbose"->_)("ExtraVariables"->_)]];
 If[sola===$Failed,MessagePrint[True,"Solver failed: ",ToString[inFac,InputForm]];
 Return[$Failed]];
 If[sola==={},MessagePrint[verb>=0,"no solution: ",
-(*Global`tstout={in};*)
+(*AppendTo[Global`tstout,{in,$Failed,opt}];*)
 ToString[inFac,InputForm]];
-(*AppendTo[Global`tstout,{in,BFunctionsIn,$Failed,opt}];*)
 Return[$Failed]];
 sola=sola[[1]];
 res=ansatz/den;
@@ -1359,7 +1360,7 @@ res=res//Together//Cancel;
 (*res=res/.{a[_][_]->0}//Simplify;*)
 (*res=res/.{a[-1][_]->0}//Simplify;*)
 If[extraasQ,res={res,Thread[extraas->(extraas/.Dispatch[sola]/.{a[_][_]->0})]}];
-(*AppendTo[Global`tstout,{in,BFunctionsIn,res,opt}];*)
+(*AppendTo[Global`tstout,{in,res,opt}];*)
 res];
 
 
@@ -7430,13 +7431,14 @@ Atstx=Ain;
 indices=BlockIndices[Atstx];
 AdiagL=TdiagL=ConstantArray[$Failed,Length[indices]];
 
-Catch[monitorF[Do[
+Catch[monitorF[Do[timeTmp=SessionTime[];memTemp=MemoryAvailable[];
 Atemp=Atstx[[indices[[ii1]],indices[[ii1]]]];
 Ttemp=PFCanonicalize[Atemp,x,ep,"Verbose"->(verb-1),"ClearPFSeriesStorage"->False,"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[PFCanonicalize]]];
 If[Length[Ttemp]=!=6,Throw[Return[Tdiag]]];
 {Ttemp,Acantemp,fromSqrts,dervRls,{singsAll,LOListAll},canGs}=Ttemp;
 TdiagL[[ii1]]=Ttemp;
 AdiagL[[ii1]]=Acantemp;
+PutAppend[{ii1,SessionTime[]-timeTmp,(memTemp-MemoryAvailable[])/10^6//N,memTemp/10^6//N,MemoryAvailable[]/10^6//N},"tstLog.txt"];
 ,{ii1,Length[indices]}],ProgressBar[ii1,Length[indices]]]];
 
 Adiag=Tdiag=IdentityMatrix[Length[Atstx]];
@@ -7603,6 +7605,7 @@ Return[$Failed];
 
 Catch[monitorF[Do[
 monitorF[Do[
+(*timeTemp=SessionTime[];*)
 (*Print[{ii1,ii2}];*)
 A22=Atstx[[indices[[ii1]],indices[[ii1]]]]/ep//Cancel;
 A11=Atstx[[indices[[ii2]],indices[[ii2]]]]/ep//Cancel;
@@ -7765,6 +7768,8 @@ TF[[indices[[ii1]],indices[[ii2]]]]=Ttemp;
 Atstx=PFTransform[Atstx,TF,x,"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,Sequence@@FilterRules[opt,Options[PFTransform]]];
 Tout=Tout . TF//Together//Cancel;
 Tout=SquareRootToNumerator[Tout,fromSqrts,Sequence@@FilterRules[opt,Options[SquareRootToNumerator]]];
+
+(*PutAppend[{ii1,ii2,timeTemp},"tempLog.txt"];*)
 
 Label["continue"];
 ,{ii2,ii1-1,1,-1}],ProgressBar[ii1-ii2,ii1-1]];
