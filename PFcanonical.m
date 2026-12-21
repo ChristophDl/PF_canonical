@@ -6768,7 +6768,7 @@ dervRls[[Gpos,2]]=out[[All,2,2]]sqrtFacs;
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.18 PFIntegrateOutDerivativesG*)
 
 
@@ -6901,18 +6901,7 @@ functionsDervs=Complement[functionsAndDervs,functions];
       extraOrder = extraOrder + Total[Select[PFFactorList[denTemp/den], MemberQ[{#}, x, Infinity] &][[All, 2]] - 1];
       den = denTemp;
 
-      qdervExtra = Select[dervRls, MatchQ[#[[1]], \!\(\*
-TagBox[
-StyleBox[
-RowBox[{
-RowBox[{
-RowBox[{"Derivative", "[", "__", "]"}], "[", 
-RowBox[{
-RowBox[{"psi", "[", "_", "]"}], "[", "_", "]"}], "]"}], "[", "__", "]"}],
-ShowSpecialCharacters->False,
-ShowStringCharacters->True,
-NumberMarks->True],
-FullForm]\)] &];
+      (*qdervExtra = Select[dervRls, MatchQ[#[[1]], Derivative[__][psi[_][_]][__]] &];
       If[qdervExtra === {},
         qdervExtra = 1,
         qdervExtra = PolynomialLCM @@ Denominator[qdervExtra[[All, 2]]];
@@ -6922,7 +6911,7 @@ FullForm]\)] &];
         den = den qdervExtra];
       den = PFFactorList[den];
       (*den[[All, 2]] = den[[All, 2]] - 1;*)
-      den = Times @@ Power @@@ den;
+      den = Times @@ Power @@@ den;*)
 
       denExtra = PolynomialLCM[denTemp];
       denExtra = denExtra/den;
