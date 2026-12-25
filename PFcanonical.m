@@ -10,7 +10,8 @@ BeginPackage["PFcanonical`",{"FiniteFlow`"}];
 
 (* ::Input::Initialization:: *)
 (*Print["Package for finding a canonical form by factorizing the PF operator at eps=0"]
-Print["Author: Christoph Dlapa"];*)
+Print["Author: Christoph Dlapa"];
+Print["Version 1.0"]*)
 
 
 (* ::Input:: *)
@@ -7537,14 +7538,14 @@ Atstx=Ain;
 indices=BlockIndices[Atstx];
 AdiagL=TdiagL=ConstantArray[$Failed,Length[indices]];
 
-Catch[monitorF[Do[timeTmp=SessionTime[];memTemp=MemoryAvailable[];
+Catch[monitorF[Do[(*timeTmp=SessionTime[];memTemp=MemoryAvailable[];*)
 Atemp=Atstx[[indices[[ii1]],indices[[ii1]]]];
 Ttemp=PFCanonicalize[Atemp,x,ep,"Verbose"->(verb-1),"ClearPFSeriesStorage"->False,"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"LOInfo"->{singsAll,LOListAll},"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[PFCanonicalize]]];
 If[Length[Ttemp]=!=6,Throw[Return[Tdiag]]];
 {Ttemp,Acantemp,fromSqrts,dervRls,{singsAll,LOListAll},canGs}=Ttemp;
 TdiagL[[ii1]]=Ttemp;
 AdiagL[[ii1]]=Acantemp;
-PutAppend[{ii1,SessionTime[]-timeTmp,(memTemp-MemoryAvailable[])/10^6//N,memTemp/10^6//N,MemoryAvailable[]/10^6//N},"tstLog.txt"];
+(*PutAppend[{ii1,SessionTime[]-timeTmp,(memTemp-MemoryAvailable[])/10^6//N,memTemp/10^6//N,MemoryAvailable[]/10^6//N},"tstLog.txt"];*)
 ,{ii1,Length[indices]}],ProgressBar[ii1,Length[indices]]]];
 
 Adiag=Tdiag=IdentityMatrix[Length[Atstx]];
