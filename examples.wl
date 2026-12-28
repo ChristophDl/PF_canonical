@@ -226,6 +226,9 @@ timeOD
 (*366.389883*)
 
 
+349+366
+
+
 (* ::Input::Initialization:: *)
 {TFuchs,AFuchs,fromSqrtsOD,dervRlsOD,{singsAllOD,LOListAllOD},canGsOD}=TFuchsL;
 
@@ -381,6 +384,3 @@ Put[{AdiagF,ACan},"examples/Full_Matrix/ttj_mt2Slice_full_As.m"];*)
 (* ::Input::Initialization:: *)
 {TdiagL,TFuchsL}==={TdiagLComp,TFuchsLComp}
 {AdiagF,ACan}==={AdiagFComp,ACanComp}
-
-
-
