@@ -1222,11 +1222,11 @@ LOInfo=Select[LOInfo,#[[2]]=!={}&];
 
 singsAll=PFdenominators[{inFac,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]|G[_][__]];
 singsAll=Union[LOInfo[[All,1]]//Flatten,singsAll];
-If[singsAll=!={},
+
 singsAll=DeleteCases[singsAll,\[Infinity]];
 singsAll=SortBy[singsAll,{Exponent[#,x],LeafCount[#]}&];
 singsAll=Append[singsAll,\[Infinity]];
-];
+
 LOListAll=MergeNonPolSingularities[singsAll,LOInfo,Sequence@@FilterRules[opt,Options[MergeNonPolSingularities]]];
 LOInfo={{singsAll,LOListAll}};
 
@@ -3830,7 +3830,7 @@ Return[out];
 ];
 
 
-(* ::Subsection::Closed:: *)
+(* ::Subsection:: *)
 (*3.2.4 PFFuchsify0*)
 
 
@@ -3862,7 +3862,9 @@ Do[
 ind2=inds0[[ii2]];
 If[Atemp[[ind1,ind2]]=!=0,
 Ttemp=IdentityMatrix[nn];
-tempI=FindPrimitive[Atemp[[ind1,ind2]],x,"DerivativeRules"->dervRls,"Verbose"->-1,"CanonicalGs"->canGs,Sequence@@DeleteCases[FilterRules[opt,Options[FindPrimitive]],("Functions"->_)|("DerivativeRules"->_)|("Verbose"->_)|("LOInfo"->_)]];
+(*Print[{ind1,ind2}];
+AppendTo[Global`tstout,{Atemp[[ind1,ind2]],inds0,ind1,ind2,{"DerivativeRules"->dervRls,"Verbose"->-1,"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[FindPrimitive]]}}];*)
+tempI=FindPrimitive[Atemp[[ind1,ind2]],x,"DerivativeRules"->dervRls,"Verbose"->-1,"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 If[tempI===$Failed,
 MessagePrint[True,"      Defining G["<>ToString[Gcounter]<>"] from element ",{ind1,ind2}];
 (*Global`tstout={Atemp[[ind1,ind2]],dervRls,{singsAll,LOListAll},FilterRules[opt,Options[DefinePoleFreeG]]};*)
@@ -4596,13 +4598,14 @@ LOInfo=Select[LOInfo,#[[2]]=!={}&];
 
 singsAll=PFdenominators[{inFac,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]|G[_][__]];
 singsAll=Union[LOInfo[[All,1]]//Flatten,singsAll];
-If[singsAll=!={},
+
 singsAll=DeleteCases[singsAll,\[Infinity]];
 singsAll=SortBy[singsAll,{Exponent[#,x],LeafCount[#]}&];
 singsAll=Append[singsAll,\[Infinity]];
-];
+
 LOListAll=MergeNonPolSingularities[singsAll,LOInfo,Sequence@@FilterRules[opt,Options[MergeNonPolSingularities]]];
-         
+LOInfo={{singsAll,LOListAll}};
+
          If[MemberQ[{inFac},   HoldPattern[\!\(\*
 TagBox[
 StyleBox[
@@ -4627,7 +4630,6 @@ ShowSpecialCharacters->False,
 ShowStringCharacters->True,
 NumberMarks->True],
 FullForm]\)],Infinity]
-LOInfo={{singsAll,LOListAll}};
 ,
 Print["Derivatives not supported!"];Return[$Failed]];
          
@@ -4707,11 +4709,11 @@ LOInfo=Select[LOInfo,#[[2]]=!={}&];
 
 singsAll=PFdenominators[{inFac,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]|G[_][__]];
 singsAll=Union[LOInfo[[All,1]]//Flatten,singsAll];
-If[singsAll=!={},
+
 singsAll=DeleteCases[singsAll,\[Infinity]];
 singsAll=SortBy[singsAll,{Exponent[#,x],LeafCount[#]}&];
 singsAll=Append[singsAll,\[Infinity]];
-];
+
 LOListAll=MergeNonPolSingularities[singsAll,LOInfo,Sequence@@FilterRules[opt,Options[MergeNonPolSingularities]]];
 
 LOInfo={{singsAll,LOListAll}};
@@ -4805,7 +4807,7 @@ If[skipQ,sqrtsFac=False];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.3.6b PFSubtractPolesG (series expansion)*)
 
 
@@ -4817,7 +4819,7 @@ verb=OptionValue["Verbose"];
 dervRls=OptionValue["DerivativeRules"];
 LOInfo=OptionValue["LOInfo"];
 fromSqrts=OptionValue["SquareRoots"];
-
+(*AppendTo[Global`tstout,{in,opt}];*)
 inFac=in//Together//Cancel;
 (*AppendTo[Global`tstout,{in,dervRls,{singsAll,LOListAll},fromSqrts}];*)
 
@@ -4839,11 +4841,11 @@ LOInfo=Select[LOInfo,#[[2]]=!={}&];
 
 singsAll=PFdenominators[{inFac,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]|G[_][__]];
 singsAll=Union[LOInfo[[All,1]]//Flatten,singsAll];
-If[singsAll=!={},
+
 singsAll=DeleteCases[singsAll,\[Infinity]];
 singsAll=SortBy[singsAll,{Exponent[#,x],LeafCount[#]}&];
 singsAll=Append[singsAll,\[Infinity]];
-];
+
 LOListAll=MergeNonPolSingularities[singsAll,LOInfo,Sequence@@FilterRules[opt,Options[MergeNonPolSingularities]]];
 LOInfo={{singsAll,LOListAll}};
 
@@ -5651,11 +5653,11 @@ NumberMarks->True],
 FullForm]\)|Y[_][_][__]|G[_][__]|sqrt[_][__],Infinity]];
 
 singsAll=Union[LOInfo[[All,1]]//Flatten];
-If[singsAll=!={},
+
 singsAll=DeleteCases[singsAll,\[Infinity]];
 singsAll=SortBy[singsAll,{Exponent[#,x],LeafCount[#]}&];
 singsAll=Append[singsAll,\[Infinity]];
-];
+
 LOListAll=MergeNonPolSingularities[singsAll,LOInfo,Sequence@@FilterRules[opt,Options[MergeNonPolSingularities]]];
 
 If[(Head[in]===SeriesData)&&(!polyQ)&&(functions==={})&&(in[[1]]===x)&&(in[[2]]===x0),
@@ -5926,11 +5928,11 @@ newLOQ=OptionValue["ReturnNewLO"];
 (*LOListAll[[All,2]]=Map[Min,LOListAll[[All,2]],{2}];*)
 
 singsAll=Union[LOInfo[[All,1]]//Flatten];
-If[singsAll=!={},
+
 singsAll=DeleteCases[singsAll,\[Infinity]];
 singsAll=SortBy[singsAll,{Exponent[#,x],LeafCount[#]}&];
 singsAll=Append[singsAll,\[Infinity]];
-];
+
 LOListAll=MergeNonPolSingularities[singsAll,LOInfo,Sequence@@FilterRules[opt,Options[MergeNonPolSingularities]]];
 
 x0=x0In;
@@ -6885,7 +6887,7 @@ inFac=inDervOnly//Total;
       extraas = OptionValue["ExtraUnknowns"];
       extraasQ = (extraas =!= False);
       If[! extraasQ, extraas = {}];
-      {singsAll, LOListAll} = OptionValue["LOInfo"];
+      LOInfo= OptionValue["LOInfo"];
             
       (*Remove G's that cannot appear because their derivative has G's that don't appear*)
      ansatzEK=PFRestrictFunctionsAndDerivatives[inFac,dervRls,x,Sequence@@FilterRules[opt,Options[PFRestrictFunctionsAndDerivatives]]];
@@ -6897,11 +6899,11 @@ LOInfo=Select[LOInfo,#[[2]]=!={}&];
 
 singsAll=PFdenominators[{inFac,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]|G[_][__]];
 singsAll=Union[LOInfo[[All,1]]//Flatten,singsAll];
-If[singsAll=!={},
+
 singsAll=DeleteCases[singsAll,\[Infinity]];
 singsAll=SortBy[singsAll,{Exponent[#,x],LeafCount[#]}&];
 singsAll=Append[singsAll,\[Infinity]];
-];
+
 LOListAll=MergeNonPolSingularities[singsAll,LOInfo,Sequence@@FilterRules[opt,Options[MergeNonPolSingularities]]];
 LOInfo={{singsAll,LOListAll}};
 
@@ -7085,11 +7087,11 @@ LOInfo=Select[LOInfo,#[[2]]=!={}&];
 
 singsAll=PFdenominators[{newGDerv,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]|G[_][__]];
 singsAll=Union[LOInfo[[All,1]]//Flatten,singsAll];
-If[singsAll=!={},
+
 singsAll=DeleteCases[singsAll,\[Infinity]];
 singsAll=SortBy[singsAll,{Exponent[#,x],LeafCount[#]}&];
 singsAll=Append[singsAll,\[Infinity]];
-];
+
 LOListAll=MergeNonPolSingularities[singsAll,LOInfo,Sequence@@FilterRules[opt,Options[MergeNonPolSingularities]]];
 LOInfo={{singsAll,LOListAll}};
 
@@ -7687,11 +7689,10 @@ LOInfo=Select[LOInfo,#[[2]]=!={}&];
 
 singsAll=PFdenominators[{inFac,dervRls[[All,2]]},x,psi[_][_][__]|Y[_][_][__]|G[_][__]];
 singsAll=Union[LOInfo[[All,1]]//Flatten,singsAll];
-If[singsAll=!={},
+
 singsAll=DeleteCases[singsAll,\[Infinity]];
 singsAll=SortBy[singsAll,{Exponent[#,x],LeafCount[#]}&];
 singsAll=Append[singsAll,\[Infinity]];
-];
 
 poles=PFFuchsianQ[inFac,{x,#},"CanonicalGs"->canGs,"DerivativeRules"->dervRls,Sequence@@FilterRules[opt,Options[PFFuchsianQ]]]&/@singsAll;
 
