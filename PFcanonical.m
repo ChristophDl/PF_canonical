@@ -1143,7 +1143,7 @@ inFS=inF//Together//Cancel;
 inFRl=Thread[inF->inFS];
 inFS=SortBy[Union[inFS],LeafCount]//Reverse;
 
-Catch[monitorF[inFSI=Table[temp=FindPrimitive[inFS[[ii1]],x,opt];
+Catch[monitorF[inFSI=Table[temp=FindPrimitive[inFS[[ii1]],x,Sequence@@opt];
 If[temp===$Failed,Throw[Return[$Failed]]];
 temp,{ii1,Length[inFS]}];
 ,ProgressBar[ii1,Length[inFS]]
@@ -3830,7 +3830,7 @@ Return[out];
 ];
 
 
-(* ::Subsection:: *)
+(* ::Subsection::Closed:: *)
 (*3.2.4 PFFuchsify0*)
 
 
@@ -7804,10 +7804,10 @@ monitorF[Do[
 monitorF[Do[
 
 (*If[singsNewTemp=!=singsAll,Print[{singsNewTemp,LOListNewTemp}]];*)
-temp=FindPrimitive[Atemp[[ii4,ii5]],x,"Verbose"->(verb-1),"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"CanonicalGs"->canGs];
+temp=FindPrimitive[Atemp[[ii4,ii5]],x,"Verbose"->(verb-1),"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,"CanonicalGs"->canGs,Sequence@@FilterRules[opt,Options[FindPrimitive]]];
 If[temp===$Failed,
 (*Print[{ii1,ii2,ii3,ii4,ii5,epFactor}];
-AppendTo[Global`tstout,{Atemp[[ii4,ii5]],fromSqrts,dervRls,{singsAll,LOListAll},canGs,DownValues[PFSeriesStorage]}];*)
+AppendTo[Global`tstout,{Atemp[[ii4,ii5]],fromSqrts,dervRls,LOInfo,canGs,DownValues[PFSeriesStorage]}];*)
 (*Throw[Return[$Failed]];*)
 MessagePrint[True,"Defining G["<>ToString[Gcounter]<>"] from element ",{indices[[ii1,ii4]],indices[[ii2,ii5]]},{ii1,ii2,ii3,ii4,ii5}];
 temp=DefinePoleFreeG[Atemp[[ii4,ii5]],x,"SquareRoots"->fromSqrts,"DerivativeRules"->dervRls,Sequence@@FilterRules[opt,Options[DefinePoleFreeG]]]/.{G[0]->G[Gcounter]};
